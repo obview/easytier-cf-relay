@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RelayRoom } from '../src/room.js';
 import { buildPacket, parseHeader } from '../src/packet.js';
-import { buildRpcRequest } from '../src/rpc.js';
+import { buildRpcRequest, handleRpcRequest, handleRpcResponse } from '../src/rpc.js';
 import { protoTypes, toU64Long, longToString } from '../src/proto.js';
 import { randomU64Long } from '../src/proto.js';
 import { PacketType, HeaderFlags } from '../src/constants.js';
@@ -10,6 +10,7 @@ import { PacketType, HeaderFlags } from '../src/constants.js';
 const SERVER_ID = 4294967294;
 const A = 111111; // NAS 类节点：有连接但经 B 的连接转发 RPC
 const B = 222222; // ThinkBook 类节点：直连 relay
+const C = 333333; // 后续加入的新节点
 const X = 999999;
 const NETWORK = 'unit-multihop';
 const DIGEST = 'b'.repeat(64);
@@ -355,4 +356,89 @@ test('F6(审核): Ping addressed to a non-relay peer is not answered/reflected',
   const big = buildPacket(B, SERVER_ID, PacketType.Ping, new Uint8Array(512).fill(2));
   await room._handleSecureMessage(wsB, parseHeader(big), big);
   assert.equal(wsB.sent.length, 0);
+});
+
+test('F3 residual(round2): non-direct multihop source receives later relay topology updates', async () => {
+  const { room, state } = await makeRoom();
+  const wsB = register(room, state, new FakeWs(), B);
+  wsB._secure = makeFakeSecure();
+  wsB._securePhase = 'ready';
+  wsB._secureState = '{}';
+  room.pm.updatePeerInfo(GK, { peerId: B, version: 1, hostname: 'b' }, null, 'direct');
+  room.pm.updatePeerInfo(GK, { peerId: A, version: 1, hostname: 'nas' }, null, 'transit', B);
+  room.pm.updateConnInfo(GK, [
+    { peerId: B, version: 1, connectedPeerIds: [A, SERVER_ID] },
+  ], B);
+  wsB.sent.length = 0;
+  // A 首包（经 B 转发到中继）
+  const first = syncRequestRpc(A, 100, [{ peerId: A, version: 2, hostname: 'nas2' }]);
+  const zc = buildPacket(A, SERVER_ID, PacketType.RpcReq, first);
+  await room._handleSecureMessage(wsB, parseHeader(zc), zc);
+  // 找到中继发给 A 的推送并模拟 A 响应确认（txn 匹配）
+  const types = protoTypes();
+  const pushFrames = wsB.sent.map((f) => ({ f, h: parseHeader(f) }))
+    .filter(({ h }) => h && h.toPeerId === A && h.packetType === PacketType.RpcReq);
+  assert.ok(pushFrames.length >= 1);
+  const pushRpc = types.RpcPacket.decode(
+    pushFrames[0].f.subarray(16, 16 + pushFrames[0].h.len)
+  );
+  const respInner = types.SyncRouteInfoResponse.encode({
+    isInitiator: true, sessionId: toU64Long(100),
+  }).finish();
+  const respWrapper = types.RpcResponse.encode({ response: respInner, runtimeUs: 0 }).finish();
+  const respRpc = types.RpcPacket.encode({
+    fromPeer: A, toPeer: SERVER_ID, transactionId: pushRpc.transactionId,
+    descriptor: pushRpc.descriptor, body: respWrapper, isRequest: false,
+    totalPieces: 1, pieceIdx: 0, compressionInfo: { algo: 1, acceptedAlgo: 1 },
+  }).finish();
+  await handleRpcResponse(
+    room._rpcCtx(), wsB, { fromPeerId: A, toPeerId: SERVER_ID }, respRpc
+  );
+  // 之后 relay 新增成员 C（由 B 的同步请求上报 B 新连接行 B->C）
+  wsB.sent.length = 0;
+  const bReq = buildRpcRequest({
+    fromPeer: B,
+    toPeer: SERVER_ID,
+    descriptor: {
+      protoName: 'OspfRouteRpc', serviceName: 'OspfRouteRpc', methodIndex: 1, domainName: NETWORK,
+    },
+    innerMessage: {
+      type: 'SyncRouteInfoRequest',
+      message: {
+        myPeerId: B,
+        mySessionId: toU64Long(200),
+        isInitiator: true,
+        peerInfos: {
+          items: [
+            { peerId: B, version: 2, hostname: 'b2' },
+            { peerId: C, version: 1, hostname: 'c' },
+          ],
+        },
+        connPeerList: {
+          peerConnInfos: [{
+            peerId: { peerId: B, version: 2 },
+            connectedPeerIds: [A, C, SERVER_ID],
+          }],
+        },
+      },
+    },
+    domainName: NETWORK,
+  });
+  await handleRpcRequest(room._rpcCtx(), wsB, { fromPeerId: B, toPeerId: SERVER_ID }, bReq);
+  // 广播应把新增成员 C 推给非直连逻辑源 A（经 B 连接转发）
+  const laterPushes = wsB.sent.map((f) => ({ f, h: parseHeader(f) }))
+    .filter(({ h }) => h && h.toPeerId === A && h.packetType === PacketType.RpcReq);
+  assert.ok(laterPushes.length >= 1, 'later topology update must be pushed to non-direct A');
+  let foundC = false;
+  for (const { f, h } of laterPushes) {
+    const rpc = types.RpcPacket.decode(f.subarray(16, 16 + h.len));
+    let body = rpc.body;
+    try {
+      const w = types.RpcRequest.decode(rpc.body);
+      if (w.request && w.request.length) body = w.request;
+    } catch { /* ignore */ }
+    const req = types.SyncRouteInfoRequest.decode(body);
+    if ((req.peerInfos?.items || []).some((i) => i.peerId === C)) foundC = true;
+  }
+  assert.equal(foundC, true, 'incremental push to A must include new member C');
 });

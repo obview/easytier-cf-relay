@@ -482,6 +482,13 @@ export class PeerManager {
     const nowMs = Date.now();
     const capRows = this.config.maxRoutesPerGroup;
     const rowList = capRows > 0 ? rows.slice(0, capRows) : rows;
+    const roomCap = Number(this.config.maxPeersPerRoom) > 0
+      ? Number(this.config.maxPeersPerRoom) : 256;
+    const perRowConnectedCap = Math.min(capRows > 0 ? Math.max(capRows, 1024) : 4096,
+      Math.max(256, roomCap));
+    const maxTotalConnected = Math.max(4096, (capRows > 0 ? capRows : 512) * 16);
+    let totalConnected = 0;
+    for (const r of g.connMap.values()) totalConnected += r.connected ? r.connected.size : 0;
     let changed = false;
     for (const row of rowList) {
       const pid = Number(row && row.peerId);
@@ -511,8 +518,11 @@ export class PeerManager {
       const existing = g.connMap.get(pid);
       if (existing && version <= existing.version) continue; // 官方：严格大于才接受
       if (!existing && capRows > 0 && g.connMap.size >= capRows) continue;
+      const baseTotal = totalConnected - (existing && existing.connected ? existing.connected.size : 0);
+      const budget = Math.max(0, maxTotalConnected - baseTotal);
+      const connectedLimit = Math.min(list.length, perRowConnectedCap, budget);
       const connected = new Set();
-      for (const raw of list) {
+      for (const raw of list.slice(0, connectedLimit)) {
         const cid = Number(raw);
         if (Number.isInteger(cid) && cid > 0) connected.add(cid);
       }
@@ -523,6 +533,7 @@ export class PeerManager {
         selfReported,
       });
       changed = true;
+      totalConnected = baseTotal + connected.size;
       this._invalidateRouteTable(g);
     }
     return changed;
@@ -1667,12 +1678,32 @@ export class PeerManager {
         reachableRows.set(pid, row);
       }
     }
-    for (const [pid, row] of reachableRows) {
+    // F2 残余（审核 round2）：派生 bitmap 的节点集合加硬上限，先纳入可达行自身，
+    // 再纳入已知节点邻居（infos/connMap/可达行），最后才用剩余预算纳入未知邻居，
+    // 避免单帧构造数十万节点导致 N² bitmap 内存放大。
+    const maxBitmapNodes = Math.min(3072, Math.max(2048,
+      (this.config.maxRoutesPerGroup > 0 ? this.config.maxRoutesPerGroup : 512) * 4));
+    const addId = (pid) => {
+      if (ids.size >= maxBitmapNodes || ids.has(pid)) return;
       ids.add(pid);
-      for (const cid of row.connected) if (cid > 0) ids.add(cid);
+    };
+    for (const pid of reachableRows.keys()) addId(pid);
+    for (const [, row] of reachableRows) {
+      for (const cid of row.connected) {
+        if (cid <= 0) continue;
+        if (reachableRows.has(cid) || (g.infos && g.infos.has(cid))
+            || (g.connMap && g.connMap.has(cid))) addId(cid);
+      }
+    }
+    for (const [, row] of reachableRows) {
+      for (const cid of row.connected) if (cid > 0) addId(cid);
     }
     const allIds = Array.from(ids).sort((a, b) => a - b);
     const N = allIds.length;
+    if (N * N / 8 > 3072 * 3072 / 8 + 1) {
+      // 防御性兜底：理论上 maxBitmapNodes 已保证不会到这里
+      this._warnVersion(`route bitmap node cap exceeded N=${N}, truncating`);
+    }
     const bitmap = new Uint8Array(Math.ceil((N * N) / 8));
     const idx = new Map(allIds.map((p, i) => [p, i]));
     const setBit = (r, c) => {

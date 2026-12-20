@@ -2240,6 +2240,16 @@ export class RelayRoom {
       const r = this._pushRoute(target, false);
       if (r && typeof r.then === 'function') pending.push(r);
     }
+    // F3 残余（审核 round2）：非直连的逻辑来源（经他人连接转发 RPC 的已知成员）
+    // 同样有 per-peer 同步会话，拓扑变化时按路由表推送增量（buildRoutePush 会
+    // 按 dst_saved/可达性裁剪，无数据时不产生请求，符合 R2）。
+    for (const [pid, session] of g.sessions) {
+      if (pid === excludePeerId) continue;
+      if (g.peers.has(pid)) continue;
+      if (session.pendingTxn) continue;
+      const r = this._pushRouteToPeer(groupKey, pid, false);
+      if (r && typeof r.then === 'function') pending.push(r);
+    }
     if (pending.length) return Promise.all(pending);
   }
 

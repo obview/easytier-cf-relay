@@ -287,3 +287,37 @@ test('K6: oversized sync frame is truncated with warning, connection is not clos
   assert.ok(g.infos.has(A) && g.infos.has(B));
   assert.equal(g.infos.has(X), false, 'excess items truncated');
 });
+
+test('F2 round2: aggregate conn neighbors and derived bitmap nodes are hard-bounded', () => {
+  const pm = makePm({ maxRoutesPerGroup: 50 });
+  const rowPids = [];
+  for (let i = 0; i < 50; i++) {
+    const pid = 1000 + i;
+    rowPids.push(pid);
+    pm.addPeer(GK, pid, { readyState: 1 });
+    pm.updatePeerInfo(GK, { peerId: pid, version: 1, hostname: `p${i}` }, null, 'direct');
+  }
+  // 50 行 × 256 个不同未知邻居：要求聚合存储与派生 bitmap 均被硬上限约束
+  const rows = [];
+  let neighborBase = 50000;
+  for (const pid of rowPids) {
+    const connected = [];
+    for (let c = 0; c < 256; c++) connected.push(neighborBase++);
+    rows.push({ peerId: pid, version: 1, connectedPeerIds: connected });
+  }
+  pm.updateConnInfo(GK, rows, rowPids[0]);
+  const g = pm.getGroup(GK);
+  let totalConnected = 0;
+  for (const row of g.connMap.values()) totalConnected += row.connected.size;
+  assert.ok(totalConnected <= Math.max(4096, 50 * 16),
+    `aggregate connected budget exceeded: ${totalConnected}`);
+  let push;
+  assert.doesNotThrow(() => {
+    push = pm.buildRoutePush(GK, rowPids[0], true, true, 1n);
+  });
+  assert.ok(push && push.connBitmap);
+  assert.ok(push.connBitmap.peerIds.length <= 2048,
+    `bitmap nodes bounded, got ${push.connBitmap.peerIds.length}`);
+  assert.ok(push.connBitmap.bitmap.length <= Math.ceil((2048 * 2048) / 8),
+    `bitmap bytes bounded, got ${push.connBitmap.bitmap.length}`);
+});
