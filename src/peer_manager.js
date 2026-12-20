@@ -749,7 +749,11 @@ export class PeerManager {
       }
     }
 
-    // 2) conn bitmap（星型：全部经服务端中转）
+    // 2) conn bitmap（官方语义：只宣告服务端真实直连的 peer）
+    // 已知信息（infos）里包含他报（transit）条目——那些 peer 并未直连本端，
+    // 若也标成与服务端直连，客户端会把发往它们的包交给本端，而本端没有
+    // 对应连接只能静默丢弃（黑洞）。transit peer 的连接关系由其实际所在
+    // 节点的广播宣告，本端只转告 peer_infos，不替别人认领连接。
     const N = allIds.length;
     const bitmap = new Uint8Array(Math.ceil((N * N) / 8));
     const idx = new Map(allIds.map((p, i) => [p, i]));
@@ -760,7 +764,7 @@ export class PeerManager {
     const serverIdx = idx.get(this.config.serverPeerId);
     for (let i = 0; i < N; i++) {
       setBit(i, i);
-      if (i !== serverIdx) {
+      if (i !== serverIdx && g.peers.has(allIds[i])) {
         setBit(serverIdx, i);
         setBit(i, serverIdx);
       }
