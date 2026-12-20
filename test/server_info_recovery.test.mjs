@@ -175,6 +175,7 @@ test('secure.5: 3 online devices + 2×3660s + wake/deserialize: monotonic versio
     for (const d of devices) g0.infoUpdatedAt.set(d.pid, nowMs - ROUTE_INFO_TTL_MS - 1000);
 
     const wakeSteps = new Set([10, 45, 80, 110]);
+    const bumpTimes = [];
     let maxServerVer = initialVersion;
     let lastVersionIncreaseAt = t0;
     let maxIncreaseGap = 0;
@@ -187,6 +188,8 @@ test('secure.5: 3 online devices + 2×3660s + wake/deserialize: monotonic versio
     const steps = 130;
     for (let step = 1; step <= steps; step++) {
       nowMs = t0 + step * MIN;
+      const prevLastUpdateStep = room.pm.getGroup(GK)
+        ? room.pm.getGroup(GK).serverInfo.lastUpdate : 0;
       const verBeforeStep = room.pm.getGroup(GK)
         ? room.pm.getGroup(GK).serverInfo.version : 0;
       if (wakeSteps.has(step)) {
@@ -219,6 +222,13 @@ test('secure.5: 3 online devices + 2×3660s + wake/deserialize: monotonic versio
       await room.alarm();
       ackAllPending(room, nowMs);
       const g = room.pm.getGroup(GK);
+      if (g.serverInfo.lastUpdate !== prevLastUpdateStep) {
+        bumpTimes.push(nowMs);
+        // 审核 #1：本步结束前版本必须已落盘（alarm flush 保证；窗口内另有余量兜底）
+        const persisted = await state.storage.get('room_state');
+        assert.ok(persisted.serverInfoBaselines[GK].version >= g.serverInfo.version,
+          `step ${step}: bumped version must be persisted by step end`);
+      }
       // 在线设备 RoutePeerInfo 全程不得被删
       for (const d of devices) {
         assert.ok(g.infos.has(d.pid), `step ${step}: online peer ${d.pid} info must stay`);
@@ -268,6 +278,11 @@ test('secure.5: 3 online devices + 2×3660s + wake/deserialize: monotonic versio
     // 每个 3600s 周期都应有版本推进；总时长 130 分钟跨过两次 3600s
     assert.ok(maxIncreaseGap <= PERIOD,
       `serverInfo version must advance at least once per ${PERIOD}ms (max gap=${maxIncreaseGap})`);
+    assert.ok(bumpTimes.length >= 2,
+      `periodic maintainServerInfo bump must occur at least twice (got ${bumpTimes})`);
+    assert.equal(bumpTimes[0], t0 + PERIOD);
+    assert.equal(bumpTimes[1], t0 + 2 * PERIOD);
+    assert.ok(bumpTimes[1] - bumpTimes[0] <= PERIOD);
     assert.ok(maxServerVer >= initialVersion + 2,
       'two periodic refreshes must raise version beyond initial');
     for (const d of devices) {
@@ -283,6 +298,114 @@ test('secure.5: 3 online devices + 2×3660s + wake/deserialize: monotonic versio
   } finally {
     Date.now = realNow;
   }
+});
+
+test('secure.5: without wake, 2×3660s periodic bumps happen every ≤3600s and push to all devices', async () => {
+  const realNow = Date.now;
+  const t0 = 1_800_000_000_000;
+  let nowMs = t0;
+  Date.now = () => nowMs;
+  try {
+    const state = new FakeState();
+    const room = new RelayRoom(state, makeEnv());
+    await room._initPromise;
+    await room._ensureAuditInit();
+    const devices = [
+      { pid: A, sid: 1001, isInitiator: true, ver: 1, nextBump: t0 + PERIOD },
+      { pid: B, sid: 2002, isInitiator: false, ver: 1, nextBump: t0 + PERIOD },
+      { pid: C, sid: 3003, isInitiator: false, ver: 1, nextBump: t0 + PERIOD },
+    ];
+    for (const d of devices) {
+      d.ws = new FakeWs();
+      registerPeer(room, state, d.ws, d.pid);
+      await deliver(room, d.ws, d.pid, d.sid, d.ver, d.isInitiator);
+    }
+    ackAllPending(room, t0);
+    for (const d of devices) d.ws._lastSeen = nowMs;
+    await room.alarm();
+    ackAllPending(room, nowMs);
+    assert.equal(room.pm.getGroup(GK).serverInfo.version, 1);
+    const cursors = new Map(devices.map((d) => [d.pid, d.ws.sent.length]));
+    const bumpTimes = [];
+    const versionsPushed = new Map(devices.map((d) => [d.pid, 0]));
+    for (let step = 1; step <= 130; step++) {
+      nowMs = t0 + step * MIN;
+      const prevLastUpdateStep = room.pm.getGroup(GK).serverInfo.lastUpdate;
+      for (const d of devices) {
+        if (nowMs >= d.nextBump) {
+          d.ver += 1;
+          d.nextBump += PERIOD;
+          await deliver(room, d.ws, d.pid, d.sid, d.ver, d.isInitiator);
+          ackAllPending(room, nowMs);
+        }
+        d.ws._lastSeen = nowMs;
+        d.ws._serverPingPending = false;
+        d.ws._serverPingFailCount = 0;
+      }
+      await room.alarm();
+      ackAllPending(room, nowMs);
+      const g = room.pm.getGroup(GK);
+      const bumped = g.serverInfo.lastUpdate !== prevLastUpdateStep;
+      const persisted = await state.storage.get('room_state');
+      if (bumped) {
+        bumpTimes.push(nowMs);
+        assert.ok(persisted.serverInfoBaselines[GK].version >= g.serverInfo.version,
+          `step ${step}: bumped version persisted before broadcast`);
+      }
+      for (const d of devices) {
+        assert.ok(g.infos.has(d.pid), `step ${step}: online peer ${d.pid} info kept`);
+        const frames = d.ws.sent.slice(cursors.get(d.pid));
+        cursors.set(d.pid, d.ws.sent.length);
+        const pushed = decodeServerInfoPushes(frames);
+        if (pushed.length) {
+          versionsPushed.set(d.pid, Math.max(versionsPushed.get(d.pid), ...pushed));
+        }
+        if (bumped) {
+          assert.ok(pushed.some((v) => v >= g.serverInfo.version),
+            `step ${step}: periodic bump must be pushed to device ${d.pid}`);
+        }
+      }
+      if (bumped) {
+        assert.equal(versionsPushed.get(A), g.serverInfo.version);
+      }
+    }
+    assert.deepEqual(bumpTimes, [t0 + PERIOD, t0 + 2 * PERIOD]);
+    assert.ok(bumpTimes[1] - bumpTimes[0] <= PERIOD);
+    assert.equal(room.pm.getGroup(GK).serverInfo.version, 3);
+    for (const d of devices) {
+      assert.ok(versionsPushed.get(d.pid) >= 3,
+        `device ${d.pid} must have received up to date server version`);
+    }
+    // 设备周期 push（含 responder non-initiator）被接受
+    assert.equal(room.pm.getGroup(GK).infos.get(A).version, 3);
+    assert.equal(room.pm.getGroup(GK).infos.get(B).version, 3);
+    assert.equal(room.pm.getGroup(GK).infos.get(C).version, 3);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('secure.5: responder session rebinds new session generation for direct peer (review #3)', async () => {
+  const state = new FakeState();
+  const room = new RelayRoom(state, makeEnv());
+  await room._initPromise;
+  await room._ensureAuditInit();
+  const ws = new FakeWs();
+  registerPeer(room, state, ws, A);
+  // 先由中继推送预建 responder 会话（双方无角色、dstSessionId=null）
+  await room._pushRoute(ws, true);
+  ackAllPending(room, Date.now());
+  await deliver(room, ws, A, 111, 1, false);
+  let s = room.pm.getSession(GK, A, false);
+  assert.ok(s);
+  assert.equal(s.dstSessionId, '111');
+  assert.equal(room.pm.getGroup(GK).infos.get(A).version, 1);
+  // 设备侧会话重建换了新 generation，仍以 non-initiator 发周期推送：应重绑接纳
+  await deliver(room, ws, A, 222, 2, false);
+  s = room.pm.getSession(GK, A, false);
+  assert.equal(s.dstSessionId, '222');
+  assert.equal(room.pm.getGroup(GK).infos.get(A).version, 2);
+  assert.equal(s.dstIsInitiator, false);
 });
 
 test('secure.5: group cleared/rebuilt keeps version strictly greater (baseline persisted outside group)', () => {
@@ -360,4 +483,47 @@ test('secure.5: secure.4 (v7) persisted state migrates and restore advances vers
   assert.ok(restored[0].version > 3);
   const after = pm2.maintainServerInfo(GK, t0 + 3 * PERIOD + 1);
   assert.ok(after.info.version > restored[0].version);
+});
+
+test('secure.5: unflushed consecutive bumps then restore still exceeds max sent (review #1)', () => {
+  const pm = makePm();
+  const t0 = 1_800_000_000_000;
+  pm.maintainServerInfo(GK, t0); // v1
+  const persisted = pm.toPersisted(); // 持久基线 1
+  pm.maintainServerInfo(GK, t0 + PERIOD); // v2（未落盘）
+  pm.maintainServerInfo(GK, t0 + 2 * PERIOD); // v3（未落盘）
+  assert.equal(pm.getGroup(GK).serverInfo.version, 3);
+  const pm2 = makePm();
+  pm2.loadPersisted(persisted);
+  const restored = pm2.restoreServerInfoHighWater();
+  assert.ok(restored[0].version > 3,
+    `restored baseline ${restored[0].version} must exceed max sent 3`);
+  const next = pm2.maintainServerInfo(GK, t0 + 3 * PERIOD + 1);
+  assert.ok(next.info.version > 3);
+});
+
+test('secure.5: v7 snapshot with lost group (empty-group skip bug) gets time-floor baseline (review #2)', () => {
+  const saved = {
+    v: 7,
+    connVersionHighWater: 1234,
+    server: {
+      instId: { part1: 1, part2: 2, part3: 3, part4: 4 },
+      peerRouteId: '42',
+      startedAt: 123,
+    },
+    digests: { [NETWORK]: DIGEST },
+    groups: {}, // secure.4 曾因空组跳过落盘：分组/版本/身份全丢
+  };
+  const pm = makePm();
+  pm.loadPersisted(saved);
+  pm.restoreConnVersionHighWater();
+  const restored = pm.restoreServerInfoHighWater();
+  assert.equal(restored.length, 1);
+  assert.equal(restored[0].groupKey, GK);
+  assert.ok(restored[0].version > 3,
+    `v7 lost-group migration baseline ${restored[0].version} must exceed old sent version 3`);
+  const st = pm.maintainServerInfo(GK, Date.now());
+  assert.ok(st.info.version > 3);
+  assert.ok(st.info.version > restored[0].version,
+    'first maintain after lost-group restoration bumps above baseline');
 });

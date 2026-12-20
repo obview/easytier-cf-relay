@@ -2484,6 +2484,14 @@ export class RelayRoom {
       if (st.bumped) {
         this._markDirty();
         this.log.info(`server route info bumped group=${gk} version=${st.info.version}`);
+        // secure.5（审核 #1）：版本推进后先落盘再广播，保证已发出的版本不超过
+        // 持久化基线；即便落盘失败仍有 SERVER_INFO_RESTORE_MARGIN 兜底。
+        const flushed = await this._flushState();
+        if (!flushed) {
+          this.log.warn(
+            `server route info flush failed before broadcast group=${gk} version=${st.info.version}`
+          );
+        }
         await this._broadcast(gk, null);
       }
     }

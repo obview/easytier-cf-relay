@@ -113,11 +113,14 @@ test('B6/G7: disconnect/reconnect keeps route+conn entries; aging removes at 90s
   assert.equal(out2.flatMap((x) => x.removed).includes(A), false,
     'online peer info must not be removed by relay time check');
   assert.ok(g.infos.has(A));
-  // 离线后（连接关闭）仍按官方 3660s 死亡层清理
+  // 断线时刷新本地接收时间基线，按官方 90s 不可达/3660s 死亡清理
+  // （secure.5 审核 #6：避免在线豁免期间积旧的 updatedAt 导致断线即删）
   pm.removePeer(GK, A);
-  const out3 = pm.cleanupExpiredRouteInfos(now);
+  assert.equal(pm.cleanupExpiredRouteInfos(now).flatMap((x) => x.removed).includes(A), false,
+    'just-disconnected peer gets unreachable grace window');
+  const out3 = pm.cleanupExpiredRouteInfos(now + ROUTE_INFO_UNREACHABLE_MS + 1000);
   assert.ok(out3.flatMap((x) => x.removed).includes(A),
-    'offline peer with stale info removed at 3660s');
+    'offline peer removed after 90s unreachable window');
 });
 
 test('B7: reachable multi-hop transit entry survives 90s, dies at 3660s', () => {

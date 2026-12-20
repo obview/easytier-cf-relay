@@ -546,14 +546,19 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
       created = true;
     }
   } else if (!isInitiator && directPeer && !session.weAreInitiator
-      && (session.dstSessionId == null || session.dstSessionId === '0')) {
-    // 中继主动推送时 buildRoutePush 会预建 responder 会话（dst_session_id 尚未
-    // 建立）；对端随后以 non-initiator 发来周期推送时，按官方首分支语义把
-    // dst_session_id 对准后再由 admitInbound 接纳，避免被误判 stale。
+      && !session.dstIsInitiator
+      && (session.dstSessionId == null || session.dstSessionId === '0'
+        || session.dstSessionId !== reqSessionIdStr)) {
+    // 中继主动推送时会预建 responder 会话（dst_session_id 未建立），或设备侧
+    // 会话重建后换了新 session id；对端以 non-initiator 发来周期推送时，只要
+    // 双方都无 initiator 角色且来源是已认证直连身份，就按官方首分支语义把
+    // dst_session_id 重绑到新 generation，再由 admitInbound 接纳，避免长期
+    // 收到 Stopped（审核 #3）。已有 initiator 角色冲突仍按官方拒绝 stale。
     pm.updateRemoteState(session, reqSessionIdStr, false);
     recoveredResponder = true;
     ctx.log.debug(
-      `bind responder route sync session from direct peer=${sourcePeerId} sid=${reqSessionIdStr}`
+      `bind responder route sync session from direct peer=${sourcePeerId} ` +
+      `sid=${reqSessionIdStr} (both roles responder)`
     );
   }
   if (session.peerId == null) session.peerId = sourcePeerId;

@@ -52,6 +52,13 @@ export const CONN_VERSION_WARN_THRESHOLD = CONN_VERSION_MAX - 0xffff;
 
 /** 官方 peer_ospf_route.rs:718 UPDATE_PEER_INFO_PERIOD = 3600s */
 export const UPDATE_PEER_INFO_PERIOD_MS = 3600_000;
+/**
+ * 中继自身 RoutePeerInfo 版本恢复余量（同 connVersion high-water 机制）：
+ * 版本推进后到 alarm `_flushState()` 之间可能尚未落盘，恢复时在
+ * max(持久基线, 当前) 上额外加该余量，保证新分配版本严格大于已发出过的最大值。
+ * 每组每小时最多自然推进 1 次（异常/配置变化也远小于该余量）。
+ */
+export const SERVER_INFO_RESTORE_MARGIN = 64;
 /** 官方 VersionAndTouchTime::is_expired（peer_ospf_route.rs:1974-1976）= 60s */
 export const DST_SAVED_TOUCH_MS = 60_000;
 /** 官方 BaseController timeout_ms(3000)（peer_ospf_route.rs:3530-3532） */
@@ -281,6 +288,9 @@ export class PeerManager {
    * （843-862）：内容变化或距上次 last_update 达到 UPDATE_PEER_INFO_PERIOD 时
    * version+1 且 last_update=now；否则保持不变。
    * 版本号分配取 max(st.version+1, 持久基线+1)，uint32 饱和后钳制不回绕。
+   * 注意：官方 847 行为 `d > UPDATE_PEER_INFO_PERIOD`；这里按任务硬约束
+   * 「每 ≤3600s 至少 bump 一次」用 `>=`，在 alarm 粒度下仅提前 ≤1 个 tick，
+   * 属于有意偏离并已记录在 REPORT §13.4。
    * @returns {{info:object, bumped:boolean}}
    */
   maintainServerInfo(groupKey, nowMs = Date.now()) {
@@ -359,7 +369,7 @@ export class PeerManager {
       const base = this.serverInfoBaselines.get(gk) || null;
       const persisted = base ? Math.max(0, Number(base.version) || 0) : 0;
       const maxKnown = Math.max(cur, persisted);
-      const next = Math.min(CONN_VERSION_MAX, maxKnown + 1);
+      const next = Math.min(CONN_VERSION_MAX, maxKnown + SERVER_INFO_RESTORE_MARGIN);
       // 分区身份也固定到基线，避免分组重建后换 route_id 造成客户端 DuplicatePeerId
       this._recordServerInfoBaseline(gk, g, next);
       if (g) {
@@ -488,7 +498,16 @@ export class PeerManager {
     // B6/G7：断线不立即删除 peer_infos/conn_map（官方由 clear_expired_peer 在
     // 90s 不可达或 3660s 死亡时统一 remove_peers）；只停止该 peer 的同步会话（E12）。
     g.sessions.delete(peerId);
-    if (removed) this.bumpAllConnVersions(groupKey);
+    if (removed) {
+      // secure.5（审核 #6）：在线豁免期间 infoUpdatedAt 可能已很旧；断线时刷新
+      // 本地接收时间基线，让离线条目按官方 90s 不可达/3660s 死亡重新起算，
+      // 避免断线后下一轮清扫立即删除（与 B6/G7 重连保留意图一致）。
+      const now = Date.now();
+      if (g.infoUpdatedAt.has(peerId)) g.infoUpdatedAt.set(peerId, now);
+      const row = g.connMap && g.connMap.get(peerId);
+      if (row) row.updatedAt = now;
+      this.bumpAllConnVersions(groupKey);
+    }
     this._invalidateRouteTable(g);
     if (g.peers.size === 0 && g.emptySince == null) {
       g.emptySince = Date.now(); // 启动空分组自动删除计时（含摘要注册一并解除）
@@ -2406,6 +2425,27 @@ export class PeerManager {
             ...((ident || (old && old.instId ? {
               instId: { ...old.instId }, peerRouteId: old.peerRouteId,
             } : null)) || {}),
+          });
+        }
+      }
+      // secure.4（v7）事故迁移兜底：旧版 toPersisted 可能把 infos/connMap 全空的
+      // 分组整组跳过（REPORT §13 根因二），导致 saved.groups 无该组、设备却仍
+      // 缓存旧版本（线上为 3）。对 v7→v8 迁移中「有摘要登记/已恢复连接分组但
+      // 没有版本基线」的组，用时间基下限（复用 conn 版本时间基）首次建立基线，
+      // 保证任何丢失场景下新版本远大于旧值，不会回退。
+      if (version >= 7 && version < 8) {
+        const floor = Math.min(CONN_VERSION_MAX, Math.max(1, this._connVersionTimeFloor()));
+        const seedKeys = new Set();
+        for (const [name, hex] of Object.entries(saved.digests || {})) {
+          seedKeys.add(`${name}:${String(hex)}`);
+        }
+        for (const gk of this.groups.keys()) seedKeys.add(gk);
+        for (const gk of seedKeys) {
+          const cur = this.serverInfoBaselines.get(gk);
+          if (cur && Number(cur.version) > 0) continue;
+          this.serverInfoBaselines.set(gk, {
+            ...(cur || {}),
+            version: floor,
           });
         }
       }
