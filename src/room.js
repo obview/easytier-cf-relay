@@ -38,6 +38,7 @@ import { bytesToHex, randomBytes } from './siphash.js';
 import { createSecureSession, restoreSecureSession } from './wasm_secure.js';
 import {
   parseAllowedNetworks, isNetworkNameAllowed, isDigestAllowed,
+  preservePersistedSendState,
   SECURE_SKIP_ENCRYPT_TYPES, SECURE_PACKET_TYPE,
 } from './secure.js';
 
@@ -329,7 +330,10 @@ export class RelayRoom {
       secureStateErrors: 0,     // attachment 状态持久化失败次数（fail-closed 断连）
       secureAborted: 0,         // 认证完成前客户端主动断开的次数（如 pinned pubkey mismatch）
       rehydrates: 0,            // DEV_FORCE_REHYDRATE 演练次数
+      secureSendPaused: 0,      // 仅 dev 暂停中继加密发送时被抑制的帧数
     };
+    // 仅 dev：暂停中继加密发送（由 /__dev/secure-send + 回环请求设置；生产恒 false）
+    this._devPauseSecureSend = false;
     // v1.7 D5：AuditStore 上报 KV 写失败/预算跳过到宿主计数器
     // （audit 先于 counters 构造，构造后补挂引用）
     this.audit.counters = this.counters;
@@ -636,6 +640,32 @@ export class RelayRoom {
       }
       return Response.json(await this._devForceRehydrate());
     }
+    // 仅 dev：暂停/恢复中继加密发送（加密前返回，不消耗 epoch/seq）
+    if (path === '/internal/dev/secure-send' && request.method === 'POST') {
+      if (!this.config.devForceRehydrate
+          || request.headers.get('x-etcf-dev-loopback') !== '1') {
+        return new Response('Not found', { status: 404 });
+      }
+      const body = await this._readBody(request);
+      this._devPauseSecureSend = body && body.paused === true;
+      this.log.info(`dev secure send paused=${this._devPauseSecureSend}`);
+      return Response.json({ ok: true, paused: this._devPauseSecureSend });
+    }
+    // 仅 dev：主动对全部已认证连接强制全量路由推送（模拟路由变化/RPC 触发）
+    if (path === '/internal/dev/route-push' && request.method === 'POST') {
+      if (!this.config.devForceRehydrate
+          || request.headers.get('x-etcf-dev-loopback') !== '1') {
+        return new Response('Not found', { status: 404 });
+      }
+      let pushed = 0;
+      for (const ws of this.state.getWebSockets()) {
+        if (ws._peerId != null && ws._groupKey && ws._securePhase === 'ready') {
+          this._pushRoute(ws, true);
+          pushed += 1;
+        }
+      }
+      return Response.json({ ok: true, pushed });
+    }
 
     // 官方客户端使用用户配置的 URL 路径（默认 /），官方服务端接受任意路径的
     // WebSocket 升级；这里保持一致 —— 路径过滤由 Worker 入口（index.js）负责。
@@ -749,6 +779,9 @@ export class RelayRoom {
     ws._secureNetworkName = null;
     ws._securePeerId = null;
     ws._secureState = null;
+    // 休眠恢复后内存已 import（epoch+1）但尚未用新 epoch 发过包：标记 pending，
+    // 在第一次加密前才把新 epoch 写入 attachment（见 _syncSecureState/_send）。
+    ws._secureEpochPending = false;
     this._saveAttachment(ws, now);
     this.counters.connsTotal += 1;
     this._selfCountInc('conns'); // v1.7 A5：无凭证自计数（升级接受 = 1 个 DO 请求）
@@ -811,15 +844,20 @@ export class RelayRoom {
         );
         ws._secure = session;
         ws._securePhase = ws._peerId != null ? 'ready' : 'msg1';
-        // import_state 已把发送 epoch +1、序号清零；立即导出新状态覆盖 attachment，
-        // 保证后续再次休眠恢复不会退回旧计数器（nonce 复用防线）。
-        ws._secureState = session.exportState();
-        this._saveAttachment(ws);
-        let restoredEpoch = null;
-        try { restoredEpoch = JSON.parse(ws._secureState).send_epoch; } catch { /* ignore */ }
+        // import_state 已把发送 epoch +1、序号清零，但绝不立即写回 attachment：
+        // 持久化状态中的发送 epoch 只有在该 epoch 实际加密过包之后才推进。
+        // pending 期间其它持久化路径（_touch/rpc saveAttachment/解密后的
+        // _syncSecureState）都会通过 preservePersistedSendState 保留旧发送侧字段。
+        ws._secureState = meta.secureState;
+        ws._secureEpochPending = true;
+        let persistedEpoch = null;
+        let memoryEpoch = null;
+        try { persistedEpoch = JSON.parse(ws._secureState).send_epoch; } catch { /* ignore */ }
+        try { memoryEpoch = JSON.parse(session.exportState()).send_epoch; } catch { /* ignore */ }
         this.log.info(
           `secure state restored from attachment peer=${ws._peerId ?? '?'} ` +
-          `phase=${ws._securePhase} epoch=${restoredEpoch ?? '?'} (send epoch bumped, seq reset)`
+          `phase=${ws._securePhase} persisted_epoch=${persistedEpoch ?? '?'} ` +
+          `memory_epoch=${memoryEpoch ?? '?'} (send epoch bumped in memory only; persisted on first encrypted send)`
         );
       } catch (e) {
         this.counters.secureStateErrors += 1;
@@ -878,16 +916,26 @@ export class RelayRoom {
    * 导出或持久化失败时 fail-closed（返回 false，调用方关闭连接，绝不在
    * 状态未落盘的情况下继续发送导致未来恢复复用 nonce）。
    */
-  _syncSecureState(ws) {
+  _syncSecureState(ws, opts = {}) {
     if (!ws || !ws._secure || ws._securePhase !== 'ready') return true;
+    const useLiveSendEpoch = opts.useLiveSendEpoch === true;
     try {
-      ws._secureState = ws._secure.exportState();
+      let exported = ws._secure.exportState();
+      if (ws._secureEpochPending && !useLiveSendEpoch) {
+        // 恢复后尚未发过加密包：保留上次持久化的发送 epoch/计数器，只落盘
+        // 接收防重放窗口等其它状态，防止无发送唤醒把 epoch 无谓推进。
+        exported = preservePersistedSendState(exported, ws._secureState);
+      }
+      ws._secureState = exported;
     } catch (e) {
       this.counters.secureStateErrors += 1;
       this.log.error(`export secure state failed for peer=${ws._peerId}: ${e && e.message ? e.message : e}`);
       return false;
     }
-    return this._saveAttachment(ws);
+    if (!this._saveAttachment(ws)) return false;
+    // 只有确认新发送状态已持久化后才清除 pending（调用方在加密前先调用）
+    if (useLiveSendEpoch && ws._secureEpochPending) ws._secureEpochPending = false;
+    return true;
   }
 
   _loadAttachment(ws) {
@@ -1607,6 +1655,7 @@ export class RelayRoom {
     // Secure 连接：注册前导出密码学状态（失败 fail-closed，不注册）
     if (ws._secure) {
       ws._securePhase = 'ready';
+      ws._secureEpochPending = false;
       try {
         ws._secureState = ws._secure.exportState();
       } catch (e) {
@@ -1757,9 +1806,27 @@ export class RelayRoom {
     if (ws._secure && ws._securePhase === 'ready') {
       const pktType = bytes.length >= 16 ? bytes[8] : 0;
       if (!SECURE_SKIP_ENCRYPT_TYPES.has(pktType)) {
+        // 仅 dev：暂停中继加密发送（在加密前返回，不推进 epoch/seq，不产生出站）
+        if (this._devPauseSecureSend) {
+          this.counters.secureSendPaused += 1;
+          return;
+        }
         try {
-          bytes = ws._secure.encryptPacket(bytes);
+          const beforeEncrypt = ws._secureEpochPending ? () => {
+            if (!this._syncSecureState(ws, { useLiveSendEpoch: true })) {
+              const err = new Error('secure state not persisted before encrypt');
+              err.code = 'SECURE_STATE_NOT_PERSISTED';
+              throw err;
+            }
+          } : undefined;
+          bytes = ws._secure.encryptPacket(bytes, beforeEncrypt);
         } catch (e) {
+          if (e && e.code === 'SECURE_STATE_NOT_PERSISTED') {
+            ws._securePhase = 'closed';
+            this._close(ws, WS_CLOSE.MALFORMED, 'secure state not persisted');
+            this._cleanupPeer(ws, 'secure-state-error');
+            return;
+          }
           this.counters.secureStateErrors += 1;
           this.log.error(`secure encrypt failed peer=${ws._peerId} type=${pktType}: ${e && e.message ? e.message : e}`);
           ws._securePhase = 'closed';
@@ -2193,16 +2260,12 @@ export class RelayRoom {
       return { ok: false, error: 'disabled' };
     }
     const sockets = this.state.getWebSockets();
-    // 先把当前状态落盘（模拟休眠前已持久化的房间状态）并刷新安全状态
+    // 先把当前状态落盘（模拟休眠前已持久化的房间状态）。
+    // 注意：不导出/回写 live SecurePeer 状态——ws._secureState 已是最近一次
+    // 合法持久化状态（恢复后 pending 期间保留旧发送 epoch），提前 export 会把
+    // 已 bump 但未使用的 epoch 写回 attachment（epoch 漂移缺陷根源）。
     await this._flushState();
     for (const ws of sockets) {
-      if (ws._secure && ws._securePhase === 'ready') {
-        try {
-          ws._secureState = ws._secure.exportState();
-        } catch (e) {
-          this.log.error(`rehydrate export failed peer=${ws._peerId}: ${e && e.message ? e.message : e}`);
-        }
-      }
       this._saveAttachment(ws);
     }
     // 丢弃全部内存 SecurePeer / 房间状态
@@ -2236,11 +2299,12 @@ export class RelayRoom {
       }
       this._restoreSocket(ws);
     }
-    // 对已认证连接强制全量路由推送（走新 epoch 加密通道）
+    // 对已认证连接强制全量路由推送（走新 epoch 加密通道）；仅 dev 暂停开关
+    // 打开时跳过推送，用于验证“恢复但未加密发送”场景不推进持久化 epoch。
     let pushed = 0;
     for (const ws of sockets) {
       if (ws._peerId != null && ws._groupKey && ws._securePhase === 'ready') {
-        this._pushRoute(ws, true);
+        if (!this._devPauseSecureSend) this._pushRoute(ws, true);
         pushed += 1;
       }
     }

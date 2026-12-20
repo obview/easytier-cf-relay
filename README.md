@@ -122,7 +122,7 @@ easytier-core --network-name myteam --network-secret s3cret! \
 | `ALLOWED_NETWORKS` | JSON 数组 `[{"network_name":"...","digest_hex":"<64位hex>"}]`，按「网络名 + 密钥摘要」双校验；空/非法配置 fail-closed（拒绝所有网络） |
 | `REQUIRE_SECURE_MODE` | 默认 `1`：只接 Secure Mode；旧版明文 `HandShake`（type 2）一律断开。设为 `0` 才回退旧模式（不推荐） |
 | `SERVER_NETWORK_NAME` | 中继自身网络名（默认 `public_server`，必须与客户端白名单网络名不同；相等条目会被忽略且 msg2 拒绝同名客户端） |
-| `DEV_FORCE_REHYDRATE` | 仅本地演练：`1` 时 `POST /__dev/rehydrate` 可强制丢弃内存 SecurePeer/房间状态并按 attachment 重建；生产默认不配置，且 Worker 入口仅允许回环地址触发 |
+| `DEV_FORCE_REHYDRATE` | 仅本地演练：`1` 时 `POST /__dev/rehydrate` 可强制丢弃内存 SecurePeer/房间状态并按 attachment 重建；`POST /__dev/secure-send`（body `{"paused":true|false}`）暂停/恢复中继加密发送、`POST /__dev/route-push` 强制全量路由推送；生产默认不配置，且 Worker 入口仅允许回环地址触发 |
 
 - 白名单摘要用本地工具计算（**只从 stdin 读网络名/密钥**，不接受命令行参数、不写文件、不打印密钥）：
 
@@ -137,8 +137,11 @@ easytier-core --network-name myteam --network-secret s3cret! \
   直达中继的 `RpcReq/RpcResp` 必须加密并由 WASM 解密后再进原 RPC/路由处理，中继发出的控制包
   加密后发送，Ping/Pong/Noise/RelayHandshake 不加密，节点间转发包原样透传（不解密/不加密）。
 - 休眠恢复：`SecurePeer.export_state()/import_state()` 把 root key、epoch、计数器与接收防重放
-  窗口存入 WebSocket attachment（上限 16KB）；恢复后强制发送 epoch +1、序号清零，避免
-  AES-GCM nonce 复用。Worker 日志会打印 `secure state restored from attachment ... epoch=...`。
+  窗口存入 WebSocket attachment（上限 16KB）；恢复时内存中发送 epoch +1、序号清零，但**不**立即
+  写回 attachment——只有第一次用新 epoch 加密发送前才先持久化新状态再加密（其余持久化路径在
+  新 epoch 未使用期间保留旧发送侧字段），保证持久化的发送 epoch 只在该 epoch 实际加密过包后
+  才推进，同时绝不复用 (epoch, seq)/nonce。Worker 日志会打印
+  `secure state restored from attachment ... persisted_epoch=... memory_epoch=...`。
 - 本地 Node 垫片（仅当本机 workerd 无法启动时使用，例如 39-bit VA 内核）：`npm run dev:node`
   用 `tools/dev_server.mjs` 加载同一份 `src/room.js` + `wasm/pkg` 在 `127.0.0.1:8787` 提供服务。
 

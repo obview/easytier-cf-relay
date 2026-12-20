@@ -137,6 +137,43 @@ function parseJsonObject(text, context) {
   return value;
 }
 
+const PERSISTED_SEND_STATE_FIELDS = Object.freeze([
+  'send_epoch',
+  'send_seq',
+  'send_epoch_started_ms',
+  'send_packets_since_epoch',
+]);
+
+/**
+ * 休眠恢复后、新 epoch 尚未产出一个加密包之前，导出的 attachment 状态必须保留
+ * 上次已持久化的发送 epoch/计数器（而不是把内存里已 bump 但未使用的新 epoch
+ * 提前写盘）。接收防重放窗口等其它字段仍使用 live 状态，保证解密推进的防重放
+ * 窗口照常落盘。
+ *
+ * 不变量：持久化状态里的发送 epoch 只在该 epoch 已被用来加密至少一个包之后
+ * 才推进；恢复时不写回 bump 后的状态，后续任何 _saveAttachment/_syncSecureState
+ * 都通过本函数保持旧发送侧字段。
+ *
+ * @param {string} liveStateJson 当前内存 SecurePeer.export_state()
+ * @param {string} persistedStateJson 当前 attachment 中已持久化的状态 JSON
+ * @returns {string}
+ */
+export function preservePersistedSendState(liveStateJson, persistedStateJson) {
+  const live = parseJsonObject(liveStateJson, 'live secure state');
+  const persisted = parseJsonObject(persistedStateJson, 'persisted secure state');
+  if (!Number.isInteger(persisted.send_epoch) || persisted.send_epoch < 0
+      || !Array.isArray(persisted.send_seq) || persisted.send_seq.length !== 2) {
+    throw new Error('persisted secure state send fields invalid');
+  }
+  for (const field of PERSISTED_SEND_STATE_FIELDS) {
+    if (!(field in persisted)) {
+      throw new Error(`persisted secure state missing field: ${field}`);
+    }
+    live[field] = persisted[field];
+  }
+  return JSON.stringify(live);
+}
+
 function validPeerId(value) {
   return Number.isInteger(value) && value > 0 && value <= 0xffffffff;
 }
@@ -206,7 +243,14 @@ export class SecureSession {
     return this.impl.decrypt_packet(frame);
   }
 
-  encryptPacket(frame) {
+  /**
+   * 加密发给节点的控制包。
+   * `beforeEncrypt` 在真正调用 WASM 加密前执行：休眠恢复后第一次使用新 epoch
+   * 发送前，宿主用它先 exportState() + 持久化 attachment（预留新 epoch），失败
+   * 抛错则不会继续加密，避免 nonce 在未落盘状态下被使用。
+   */
+  encryptPacket(frame, beforeEncrypt) {
+    if (typeof beforeEncrypt === 'function') beforeEncrypt();
     return this.impl.encrypt_packet(frame);
   }
 

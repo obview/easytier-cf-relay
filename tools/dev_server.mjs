@@ -143,13 +143,36 @@ const server = http.createServer(async (req, res) => {
     res.end(body);
   };
   if (url.pathname === '/health') return sendJson(200, { ok: true });
-  if (url.pathname === '/__dev/rehydrate' && req.method === 'POST') {
+  if ((url.pathname === '/__dev/rehydrate'
+      || url.pathname === '/__dev/secure-send'
+      || url.pathname === '/__dev/route-push') && req.method === 'POST') {
     if (String(env.DEV_FORCE_REHYDRATE || '0') !== '1'
         || !['127.0.0.1', 'localhost', '::1', '[::1]'].includes(url.hostname)) {
       return sendJson(404, { ok: false, error: 'not found' });
     }
-    const r = await room._devForceRehydrate();
-    return sendJson(200, r);
+    if (url.pathname === '/__dev/rehydrate') {
+      return sendJson(200, await room._devForceRehydrate());
+    }
+    if (url.pathname === '/__dev/secure-send') {
+      const body = await new Promise((resolve) => {
+        let raw = '';
+        req.on('data', (c) => { raw += c; });
+        req.on('end', () => resolve(raw));
+      });
+      let parsed = {};
+      try { parsed = JSON.parse(raw || '{}'); } catch { parsed = {}; }
+      room._devPauseSecureSend = parsed.paused === true;
+      room.log.info(`dev secure send paused=${room._devPauseSecureSend}`);
+      return sendJson(200, { ok: true, paused: room._devPauseSecureSend });
+    }
+    let pushed = 0;
+    for (const ws of state.getWebSockets()) {
+      if (ws._peerId != null && ws._groupKey && ws._securePhase === 'ready') {
+        room._pushRoute(ws, true);
+        pushed += 1;
+      }
+    }
+    return sendJson(200, { ok: true, pushed });
   }
   if (url.pathname === '/__dev/stats' && req.method === 'GET') {
     return sendJson(200, room._stats());
@@ -161,7 +184,7 @@ const server = http.createServer(async (req, res) => {
 const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false });
 server.on('upgrade', (req, socket, head) => {
   const url = new URL(req.url, `http://${req.headers.host || `${host}:${port}`}`);
-  if (['/health', '/__dev/rehydrate', '/__dev/stats'].includes(url.pathname)) {
+  if (['/health', '/__dev/rehydrate', '/__dev/secure-send', '/__dev/route-push', '/__dev/stats'].includes(url.pathname)) {
     socket.destroy();
     return;
   }
