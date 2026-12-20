@@ -159,6 +159,7 @@ test('K1/R5: forged plaintext direct packets rejected (server id, unknown member
     syncRequestRpc(A, 100, [{ peerId: A, version: 1 }]));
   await room._handleSecureMessage(wsD, parseHeader(zc), zc);
   assert.equal(room.counters.forgeries, 3);
+  assert.equal(room.counters.secureForgedDirect, 3);
   // 未认证连接（phase msg1）发送 RPC -> 拒绝并关闭
   const wsE = new FakeWs();
   state.acceptWebSocket(wsE);

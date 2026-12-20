@@ -551,6 +551,7 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
         capped += 1;
         if (ctx.counters) ctx.counters.routeCapped = (ctx.counters.routeCapped || 0) + 1;
       } else if (r.rejected) {
+        if (ctx.counters) ctx.counters.routeRejected = (ctx.counters.routeRejected || 0) + 1;
         ctx.log.warn(
           `route info rejected peer=${info.peerId} from=${sourcePeerId} ` +
           `${r.oversized ? '(oversized)' : r.capped ? '(capped)' : '(rejected)'}`
@@ -559,6 +560,7 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
     }
   }
   if (duplicate) {
+    if (ctx.counters) ctx.counters.routeDuplicate = (ctx.counters.routeDuplicate || 0) + 1;
     sendSyncResponse({
       isInitiator: !!session.weAreInitiator,
       sessionId: session.mySessionId,

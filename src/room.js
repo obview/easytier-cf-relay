@@ -297,6 +297,12 @@ export class RelayRoom {
       rateLimited: 0,
       // 分组节点上限拒绝次数（v1.5，DO 层口径）
       groupLimited: 0,
+      // Step 9（K4）：房间满拒绝次数 + 握手拒绝可观测（房间满不再静默关闭）
+      roomFull: 0,
+      // Step 9（K1）：安全直达中继包 from 非法/非已知成员被丢弃次数
+      secureForgedDirect: 0,
+      // Step 9：路由条目被拒绝次数（超限/畸形等）
+      routeRejected: 0,
       // ---- 资源滥用防线计数（全部为内存计数，零写入开销）----
       // 路由表无下一跳丢弃次数（Step 4 C10：官方 send_msg_internal RouteError(None)）
       routeDropped: 0,
@@ -1321,6 +1327,7 @@ export class RelayRoom {
       const fromId = Number(header.fromPeerId);
       if (ws._peerId == null || ws._groupKey == null) {
         this.counters.forgeries += 1;
+        this.counters.secureForgedDirect = (this.counters.secureForgedDirect || 0) + 1;
         this.log.warn(
           `drop secure direct packet from unregistered peer conn_peer=${ws._peerId} ` +
           `claims from=${header.fromPeerId} type=${type}`
@@ -1337,6 +1344,7 @@ export class RelayRoom {
           || (g.connMap && g.connMap.has(fromId))));
         if (!Number.isInteger(fromId) || fromId <= 0 || fromId === serverPeerId || !known) {
           this.counters.forgeries += 1;
+          this.counters.secureForgedDirect = (this.counters.secureForgedDirect || 0) + 1;
           this.log.warn(
             `drop forged secure direct packet: conn_peer=${ws._peerId} ` +
             `claims from=${header.fromPeerId} type=${type}`
@@ -1479,13 +1487,13 @@ export class RelayRoom {
         return;
       }
       if (!info.networkName || info.networkName.length > this.config.maxNetworkNameBytes) {
-        this._rejectSecure(ws, `secure msg1 rejected: bad network name length peer=${info.peerId}`, 'bad network name');
+        this._rejectSecure(ws, `secure msg1 rejected: bad network name length peer=${info.peerId} phase=${phase}`, 'bad network name');
         return;
       }
       if (!isNetworkNameAllowed(this.config.allowedNetworks, info.networkName)) {
         this._rejectSecure(
           ws,
-          `secure handshake rejected: network not allowed network="${info.networkName}" peer=${info.peerId}`,
+          `secure handshake rejected: network not allowed network="${info.networkName}" peer=${info.peerId} phase=${phase}`,
           'network not allowed'
         );
         return;
@@ -1493,7 +1501,7 @@ export class RelayRoom {
       if (info.networkName === this.config.serverNetworkName) {
         this._rejectSecure(
           ws,
-          `secure handshake rejected: client network equals relay network name peer=${info.peerId}`,
+          `secure handshake rejected: client network equals relay network name network="${info.networkName}" peer=${info.peerId} phase=${phase}`,
           'network name conflict'
         );
         return;
@@ -1516,7 +1524,7 @@ export class RelayRoom {
       try {
         msg2 = ws._secure.buildMsg2(this.config.serverNetworkName);
       } catch (e) {
-        this._rejectSecure(ws, `secure msg2 build failed: ${e && e.message ? e.message : e}`, 'secure config error');
+        this._rejectSecure(ws, `secure msg2 build failed peer=${info.peerId} network="${info.networkName}" phase=msg1: ${e && e.message ? e.message : e}`, 'secure config error');
         return;
       }
       ws._securePeerId = info.peerId;
@@ -1540,7 +1548,7 @@ export class RelayRoom {
       if (auth.peerId !== ws._securePeerId || auth.networkName !== ws._secureNetworkName) {
         this._rejectSecure(
           ws,
-          `secure msg3 identity mismatch expected=${ws._securePeerId} got=${auth.peerId}`,
+          `secure msg3 identity mismatch expected=${ws._securePeerId} got=${auth.peerId} network="${auth.networkName}" phase=msg3`,
           'identity mismatch'
         );
         return;
@@ -1548,7 +1556,7 @@ export class RelayRoom {
       if (!isDigestAllowed(this.config.allowedNetworks, auth.networkName, auth.secretDigestHex)) {
         this.counters.secureRejected += 1;
         this.log.warn(
-          `secure handshake rejected: digest mismatch network="${auth.networkName}" peer=${auth.peerId}`
+          `secure handshake rejected: digest mismatch network="${auth.networkName}" peer=${auth.peerId} phase=msg3`
         );
         this.audit.recordSquatSuspect({
           networkName: auth.networkName,
@@ -1613,7 +1621,10 @@ export class RelayRoom {
     if (this.config.requireSecureMode) {
       // 双保险：requireSecureMode=1 时旧版明文握手一律拒绝（正常不会走到这里，
       // 因为 fetch 已为每条连接创建 SecurePeer 并进入安全分支）
-      this.log.warn('legacy plaintext handshake rejected (REQUIRE_SECURE_MODE=1)');
+      this.log.warn(
+        `legacy plaintext handshake rejected (REQUIRE_SECURE_MODE=1) ` +
+        `peer=${header.fromPeerId} network_phase=legacy`
+      );
       this._close(ws, WS_CLOSE.UNSUPPORTED, 'secure mode required');
       return;
     }
@@ -1625,20 +1636,23 @@ export class RelayRoom {
     try {
       req = this.types.HandshakeRequest.decode(payload);
     } catch (e) {
-      this.log.warn(`handshake decode failed: ${e.message}`);
+      this.log.warn(`handshake decode failed peer=${header.fromPeerId} phase=legacy: ${e.message}`);
       this._close(ws, WS_CLOSE.MALFORMED, 'bad handshake');
       return;
     }
     if (Number(req.magic) !== MAGIC) {
+      this.log.warn(`handshake rejected: bad magic peer=${req.myPeerId} phase=legacy`);
       this._close(ws, WS_CLOSE.MALFORMED, 'bad magic');
       return;
     }
     if (Number(req.version) !== VERSION) {
+      this.log.warn(`handshake rejected: bad version peer=${req.myPeerId} phase=legacy`);
       this._close(ws, WS_CLOSE.MALFORMED, 'bad version');
       return;
     }
     const peerId = Number(req.myPeerId);
     if (!Number.isInteger(peerId) || peerId <= 0 || peerId === this.config.serverPeerId) {
+      this.log.warn(`handshake rejected: bad peer id peer=${req.myPeerId} phase=legacy`);
       this._close(ws, WS_CLOSE.MALFORMED, 'bad peer id');
       return;
     }
@@ -1647,7 +1661,7 @@ export class RelayRoom {
     const digestHex = bytesToHex(req.networkSecretDigest || new Uint8Array(0));
     if (!networkName || networkName.length > this.config.maxNetworkNameBytes) {
       this.log.warn(
-        `handshake rejected: bad network name (len=${networkName.length}) peer=${peerId}`
+        `handshake rejected: bad network name (len=${networkName.length}) peer=${peerId} phase=legacy`
       );
       this._close(ws, WS_CLOSE.MALFORMED, 'bad network name');
       return;
@@ -1703,7 +1717,8 @@ export class RelayRoom {
         this.counters.blRejected += 1;
         this._killInc();
         this.log.warn(
-          `handshake rejected (blacklist:${bl.cat}) network="${networkName}" peer=${peerId} value=${bl.value}`
+          `handshake rejected (blacklist:${bl.cat}) network="${networkName}" ` +
+          `peer=${peerId} phase=register value=${bl.value}`
         );
         this._close(ws, WS_CLOSE.BLACKLISTED, 'blacklisted');
         return false;
@@ -1715,7 +1730,7 @@ export class RelayRoom {
     const resolved = resolveGroupKey(this.config, this.pm.digestRegistry, networkName, digestHex);
     if (resolved.error) {
       this.log.warn(
-        `handshake rejected: digest mismatch network="${networkName}" peer=${peerId}`
+        `handshake rejected: digest mismatch network="${networkName}" peer=${peerId} phase=register`
       );
       this.counters.squatSuspect += 1;
       this.audit.recordSquatSuspect({
@@ -1732,6 +1747,13 @@ export class RelayRoom {
     if (this.pm.totalPeers() >= this.config.maxPeersPerRoom) {
       const existing = this.pm.getPeer(groupKey, peerId);
       if (!existing) {
+        // Step 9（K4）：房间满不再静默关闭，补 warn + 计数 + 明确 close reason
+        this.counters.roomFull = (this.counters.roomFull || 0) + 1;
+        this.log.warn(
+          `handshake rejected: room full network="${networkName}" peer=${peerId} ` +
+          `phase=register peers=${this.pm.totalPeers()}/${this.config.maxPeersPerRoom} ` +
+          `code=${WS_CLOSE.ROOM_FULL}`
+        );
         this._close(ws, WS_CLOSE.ROOM_FULL, 'room full');
         return false;
       }
@@ -1742,7 +1764,8 @@ export class RelayRoom {
       if (g && !isReconnect && g.peers.size >= this.config.maxPeersPerGroup) {
         this.counters.groupLimited = (this.counters.groupLimited || 0) + 1;
         this.log.warn(
-          `handshake rejected: group full network="${networkName}" peers=${g.peers.size}/${this.config.maxPeersPerGroup}`
+          `handshake rejected: group full network="${networkName}" peer=${peerId} ` +
+          `phase=register peers=${g.peers.size}/${this.config.maxPeersPerGroup}`
         );
         this._close(ws, WS_CLOSE.GROUP_FULL, 'group full');
         return false;
