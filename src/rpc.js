@@ -394,6 +394,7 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   // 批量路径：bump / emit 由本函数在循环后每帧一次（逐条 bump 为 O(n²)），
   // 审计记录按帧聚合（单帧新增超阈值合并为一条，防洪泛挤爆 routes 记录环）。
   let hasNew = false;
+  let hasChanged = false;
   const newEntries = [];
   let oversized = 0;
   let capped = 0;
@@ -414,6 +415,7 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
         hasNew = true;
         newEntries.push({ peerId: info.peerId, source });
       }
+      if (r.changed) hasChanged = true;
       if (r.oversized) {
         oversized += 1;
         if (ctx.counters) ctx.counters.routeOversized = (ctx.counters.routeOversized || 0) + 1;
@@ -474,8 +476,9 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   // 回推本端路由（客户端会话变化时自动全量）
   await ctx.pushRoute(ws, false);
 
-  // 拓扑有新增成员或真实连接行变化时广播其余成员
-  if (hasNew || connChanged) {
+  // 拓扑有新增成员、既有成员信息版本更新（E14：官方 do_sync_route_info:4229-4231
+  // 更新后 sync_now 传播）或真实连接行变化时广播其余成员
+  if (hasNew || hasChanged || connChanged) {
     await ctx.broadcast(groupKey, fromPeerId);
   }
 }

@@ -1969,6 +1969,16 @@ export class RelayRoom {
     this._send(ws, buildPacket(
       this.config.serverPeerId, ws._peerId, PacketType.RpcReq, rpcBytes
     ));
+    // Step 1（A1/A3/E14）：服务端自身 RoutePeerInfo 内容变化或 3600s 周期刷新导致
+    // 版本递增时，持久化新版本并通知组内其他连接（官方 update_my_infos →
+    // sync_now 广播，peer_ospf_route.rs:4445-4455）。
+    if (built.serverInfoBumped) {
+      this._markDirty();
+      this.log.info(
+        `server route info bumped group=${ws._groupKey} version=${this.pm.buildServerInfo(ws._groupKey).version}`
+      );
+      Promise.resolve(this._broadcast(ws._groupKey, ws._peerId)).catch(() => {});
+    }
   }
 
   _broadcast(groupKey, excludePeerId) {
@@ -2167,6 +2177,16 @@ export class RelayRoom {
     }
 
     // 幽灵节点老化（官方 clear_expired_peer 语义：不可达 90s / 死亡 3660s）
+    // Step 1：服务端自身 RoutePeerInfo 的 3600s 周期/内容变化版本刷新
+    // （官方 update_my_peer_info_routine，peer_ospf_route.rs:4445-4455）
+    for (const gk of Array.from(this.pm.groups.keys())) {
+      const st = this.pm.maintainServerInfo(gk, now);
+      if (st.bumped) {
+        this._markDirty();
+        this.log.info(`server route info bumped group=${gk} version=${st.info.version}`);
+        await this._broadcast(gk, null);
+      }
+    }
     const expiredRoutes = this.pm.cleanupExpiredRouteInfos(now);
     for (const { groupKey, removed } of expiredRoutes) {
       this._markDirty();

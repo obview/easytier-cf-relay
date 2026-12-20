@@ -22,9 +22,11 @@ import {
 } from './constants.js';
 import { randomU64Long, longToString } from './proto.js';
 import { generateNetworkDigest, bytesToHex, randomBytes } from './siphash.js';
-function nowTs() {
-  const ms = Date.now();
+function tsFromMs(ms) {
   return { seconds: Long.fromNumber(Math.floor(ms / 1000)), nanos: (ms % 1000) * 1e6 };
+}
+function nowTs() {
+  return tsFromMs(Date.now());
 }
 
 // 连接行（RouteConnBitmap 的 PeerIdVersion.version）与 foreignNetworkInfos
@@ -47,6 +49,23 @@ export const CONN_VERSION_PERSIST_WINDOW = 16384;
 export const CONN_VERSION_RESTORE_MARGIN = 32768;
 // 接近 uint32 上限（剩余不足 0xffff）时记录一次告警；真正饱和后绝不回绕到 0。
 export const CONN_VERSION_WARN_THRESHOLD = CONN_VERSION_MAX - 0xffff;
+
+/** 官方 peer_ospf_route.rs:718 UPDATE_PEER_INFO_PERIOD = 3600s */
+export const UPDATE_PEER_INFO_PERIOD_MS = 3600_000;
+
+/** base64 -> Uint8Array（Workers 与 Node 均有 atob；非法输入返回 null） */
+function base64ToBytes(b64) {
+  const s = String(b64 ?? '').trim();
+  if (!s) return null;
+  try {
+    const bin = atob(s);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
 
 /** 摘要注册表：同名网络不同摘要的处理 */
 export function resolveGroupKey(config, digestRegistry, networkName, digestHex) {
@@ -144,26 +163,133 @@ export class PeerManager {
   }
 
   /** 服务端 RoutePeerInfo（不含虚拟 IP —— 外部网络中继模式下无需 IP） */
-  buildServerInfo() {
-    const id = this.ensureServerIdentity();
-    return {
+  ensureGroupServerIdentity(g) {
+    if (!g.serverIdentity) {
+      // 官方 foreign_network/mod.rs:101-105 每个外部网络 entry 独立 UUID；
+      // peer_ospf_route.rs:2412 每个 RoutePeer 实例独立随机 peer_route_id。
+      const rb = randomBytes(16);
+      const rdv = new DataView(rb.buffer, rb.byteOffset, rb.byteLength);
+      g.serverIdentity = {
+        instId: {
+          part1: rdv.getUint32(0),
+          part2: rdv.getUint32(4),
+          part3: rdv.getUint32(8),
+          part4: rdv.getUint32(12),
+        },
+        peerRouteId: randomU64Long(),
+      };
+    }
+    return g.serverIdentity;
+  }
+
+  /**
+   * 构造当前服务端 RoutePeerInfo（字段对齐官方 new_updated_self_route_peer_info
+   * peer_ospf_route.rs:773-836：cost=0，noise_static_pubkey，feature_flags 全量）。
+   * 版本/时间戳由 maintainServerInfo 维护（只在内容变化或距上次更新 >3600s 时推进）。
+   */
+  _composeServerInfo(g, version, lastUpdate) {
+    const id = this.ensureGroupServerIdentity(g);
+    const pub = base64ToBytes(this.config.localPublicKey);
+    const avoidRelayData = this.config.avoidRelayData;
+    const info = {
       peerId: this.config.serverPeerId,
       instId: id.instId,
-      cost: 1,
-      version: 1,
-      lastUpdate: nowTs(),
+      // 官方 peer_ospf_route.rs:790 cost = 0
+      cost: 0,
+      version,
+      lastUpdate,
       hostname: this.config.serverHostname,
       easytierVersion: this.config.serverVersionStr,
+      // 官方 peers/context.rs:139-152 + foreign_network/mod.rs:92-99：
+      // support_conn_list_sync 继承父固定 true；中继无 KCP/QUIC 输入与 P2P 能力，
+      // 显式置 noRelayKcp/noRelayQuic/disableP2p=true、needP2p=false；
+      // 共享节点不持网络密钥 → isCredentialPeer=false（REVIEW R5 安全边界保持）。
       featureFlag: {
         isPublicServer: true,
-        avoidRelayData: this.config.avoidRelayData,
+        avoidRelayData,
         kcpInput: false,
-        noRelayKcp: false,
+        noRelayKcp: true,
+        supportConnListSync: true,
+        quicInput: false,
+        noRelayQuic: true,
+        isCredentialPeer: false,
+        needP2p: false,
+        disableP2p: true,
       },
       networkLength: 24,
       peerRouteId: id.peerRouteId,
       groups: [],
     };
+    if (pub && pub.length > 0) info.noiseStaticPubkey = pub;
+    return info;
+  }
+
+  /** 比较用规范化快照：剔除 version / last_update（官方 peer_ospf_route.rs:801-803,852-857） */
+  _serverInfoSnapshot(info) {
+    const { version, lastUpdate, ...rest } = info;
+    return JSON.stringify(rest, (k, v) => {
+      if (v && typeof v === 'object' && typeof v.low === 'number' && typeof v.high === 'number'
+          && typeof v.unsigned === 'boolean') {
+        return longToString(v); // Long
+      }
+      if (v instanceof Uint8Array) return Array.from(v);
+      return v;
+    });
+  }
+
+  /** secure.3（state v6）时代服务端 RoutePeerInfo 的字段快照（用于无缝迁移 bump） */
+  _legacyServerInfoSnapshot(g, identity) {
+    const avoidRelayData = this.config.avoidRelayData;
+    return JSON.stringify({
+      peerId: this.config.serverPeerId,
+      instId: identity.instId,
+      cost: 1,
+      hostname: this.config.serverHostname,
+      easytierVersion: this.config.serverVersionStr,
+      featureFlag: {
+        isPublicServer: true,
+        avoidRelayData,
+        kcpInput: false,
+        noRelayKcp: false,
+      },
+      networkLength: 24,
+      peerRouteId: longToString(identity.peerRouteId),
+      groups: [],
+    });
+  }
+
+  /**
+   * 官方 update_my_peer_info（peer_ospf_route.rs:1506-1551）+ try_update_new_peer_info
+   * （843-862）：内容变化或距上次 last_update > UPDATE_PEER_INFO_PERIOD 时
+   * version+1 且 last_update=now；否则保持不变。
+   * @returns {{info:object, bumped:boolean}}
+   */
+  maintainServerInfo(groupKey, nowMs = Date.now()) {
+    const g = this.ensureGroup(groupKey);
+    if (!g.serverInfo) g.serverInfo = { version: 0, lastUpdate: 0, snapshot: null };
+    const st = g.serverInfo;
+    const existing = st.version > 0
+      ? this._composeServerInfo(g, st.version, tsFromMs(st.lastUpdate || nowMs))
+      : null;
+    const candidate = this._composeServerInfo(g, st.version, tsFromMs(nowMs));
+    const snapshot = this._serverInfoSnapshot(candidate);
+    const periodicDue = st.version > 0
+      && nowMs - (st.lastUpdate || 0) > UPDATE_PEER_INFO_PERIOD_MS;
+    if (st.version === 0 || periodicDue || snapshot !== st.snapshot) {
+      st.version = st.version >= CONN_VERSION_MAX ? CONN_VERSION_MAX : st.version + 1;
+      st.lastUpdate = nowMs;
+      st.snapshot = snapshot;
+      const info = this._composeServerInfo(g, st.version, tsFromMs(st.lastUpdate));
+      return { info, bumped: true };
+    }
+    // 未变化：返回已保存版本与已保存 last_update（不刷新时间戳）
+    const info = existing || this._composeServerInfo(g, st.version, tsFromMs(nowMs));
+    return { info, bumped: false };
+  }
+
+  /** 当前服务端 RoutePeerInfo（必要时按官方规则刷新版本） */
+  buildServerInfo(groupKey, nowMs = Date.now()) {
+    return this.maintainServerInfo(groupKey, nowMs).info;
   }
 
   // ---------- 分组 ----------
@@ -194,6 +320,10 @@ export class PeerManager {
         peerCenter: { globalPeerMap: new Map(), digest: '0', dirty: false },
         networkName: networkName || networkNameOfKey(groupKey),
         emptySince: Date.now(), // 在线节点归零的时刻（用于空分组自动删除）
+        // Step 1：每个客户端网络独立的服务端身份与 RoutePeerInfo 版本状态
+        // （官方 foreign_network/mod.rs:101-105 每 entry 独立 instance_id）
+        serverIdentity: null,
+        serverInfo: { version: 0, lastUpdate: 0, snapshot: null },
       };
       this.groups.set(groupKey, g);
     } else if (networkName) {
@@ -782,6 +912,7 @@ export class PeerManager {
     const session = this.getSession(groupKey, targetPeerId, true);
     session.mySessionId = serverSessionId;
     const fullSync = forceFull || !session.dstSessionId;
+    const serverInfoState = this.maintainServerInfo(groupKey);
 
     // 候选 peer 集合：已连接 + 已知信息 + 目标自身 + 服务端
     const ids = new Set(g.peers.keys());
@@ -803,7 +934,7 @@ export class PeerManager {
     const items = [];
     if (fullSync) session.sentVersions.delete(this.config.serverPeerId);
     {
-      const serverInfo = this.buildServerInfo();
+      const serverInfo = serverInfoState.info;
       const ver = Number(serverInfo.version) || 0;
       const sent = fullSync ? -1 : session.sentVersions.get(this.config.serverPeerId) ?? -1;
       if (ver > sent) {
@@ -896,6 +1027,7 @@ export class PeerManager {
       items,
       connBitmap,
       foreignNetworkInfos,
+      serverInfoBumped: !!serverInfoState.bumped,
     };
   }
 
@@ -1299,12 +1431,29 @@ export class PeerManager {
         connMap,
         networkName: g.networkName || networkNameOfKey(gk),
         emptySince: g.peers.size === 0 ? (g.emptySince ?? Date.now()) : null,
+        ...(g.serverIdentity
+          ? {
+            serverIdentity: {
+              instId: g.serverIdentity.instId,
+              peerRouteId: longToString(g.serverIdentity.peerRouteId),
+            },
+          }
+          : {}),
+        ...(g.serverInfo && g.serverInfo.version > 0
+          ? {
+            serverInfo: {
+              version: g.serverInfo.version,
+              lastUpdate: g.serverInfo.lastUpdate,
+              snapshot: g.serverInfo.snapshot,
+            },
+          }
+          : {}),
       };
     }
     const digests = {};
     for (const [name, hex] of this.digestRegistry) digests[name] = hex;
     return {
-      v: 6,
+      v: 7,
       // 连接行/foreign 版本高水位（uint32）：每次生成版本推进，随房间状态落盘；
       // 恢复时在其上加安全余量（见 restoreConnVersionHighWater）
       connVersionHighWater: this.connVersionHighWater || 0,
@@ -1356,6 +1505,37 @@ export class PeerManager {
       }
       for (const [gk, g] of Object.entries(saved.groups || {})) {
         const group = this.ensureGroup(gk, g.networkName);
+        // Step 1（R6 状态迁移）：v7 起每组持久化独立服务端身份与 RoutePeerInfo
+        // 版本状态；旧 v6 及更早状态没有这些字段时，沿用旧的顶层 serverIdentity
+        // （保证老客户端看到的 inst_id/peer_route_id 不变）并把版本从旧值 1 起算，
+        // 快照填旧格式，使首次内容变化（cost/featureFlag/noise pubkey）立即 bump 到
+        // 2（客户端严格大于才接受，不会版本倒退）。
+        if (version >= 7 && g.serverIdentity && g.serverIdentity.instId) {
+          group.serverIdentity = {
+            instId: g.serverIdentity.instId,
+            peerRouteId: Long.fromString(String(g.serverIdentity.peerRouteId || '0'), true),
+          };
+        } else {
+          const legacy = this.serverIdentity || this.ensureServerIdentity();
+          group.serverIdentity = {
+            instId: { ...legacy.instId },
+            peerRouteId: legacy.peerRouteId,
+          };
+        }
+        if (version >= 7 && g.serverInfo && Number.isInteger(Number(g.serverInfo.version))
+            && Number(g.serverInfo.version) >= 1) {
+          group.serverInfo = {
+            version: Number(g.serverInfo.version),
+            lastUpdate: Number(g.serverInfo.lastUpdate) || Date.now(),
+            snapshot: typeof g.serverInfo.snapshot === 'string' ? g.serverInfo.snapshot : null,
+          };
+        } else {
+          group.serverInfo = {
+            version: 1,
+            lastUpdate: Date.now(),
+            snapshot: this._legacyServerInfoSnapshot(group, group.serverIdentity),
+          };
+        }
         for (const [pidStr, entry] of Object.entries(g.infos || {})) {
           const pid = Number(pidStr);
           if (!Number.isInteger(pid)) continue;
@@ -1423,6 +1603,8 @@ export class PeerManager {
         g.infoReporters.clear();
         if (g.connMap) g.connMap.clear();
         g.serverConnSig = null;
+        g.serverInfo = { version: 0, lastUpdate: 0, snapshot: null };
+        g.serverIdentity = null;
         // 空分组计时归一（有存活连接的组不允许再被空组清扫）
         g.emptySince = g.peers.size === 0 ? Date.now() : null;
       }
