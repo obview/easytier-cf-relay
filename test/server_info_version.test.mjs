@@ -88,7 +88,7 @@ test('server info version persists across restore and never regresses (v7)', () 
   pm.maintainServerInfo(GK, t0);
   pm.maintainServerInfo(GK, t0 + UPDATE_PEER_INFO_PERIOD_MS + 1);
   const saved = pm.toPersisted();
-  assert.equal(saved.v, 7);
+  assert.equal(saved.v, 8);
 
   const pm2 = makeManager();
   pm2.loadPersisted(saved);

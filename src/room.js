@@ -155,7 +155,7 @@ export function buildConfig(env) {
     serverPeerId: int(env, 'SERVER_PEER_ID', 4294967294) >>> 0,
     serverNetworkName,
     serverHostname: str(env, 'SERVER_HOSTNAME', 'easytier-cf-relay'),
-    serverVersionStr: str(env, 'SERVER_VERSION_STR', 'easytier-cf-relay/1.7.0-secure.4'),
+    serverVersionStr: str(env, 'SERVER_VERSION_STR', 'easytier-cf-relay/1.7.0-secure.5'),
     // ---- EasyTier Secure Mode（SharedNode / 共享节点身份）----
     // 中继不持有网络密钥：ALLOWED_NETWORKS = [{"network_name","digest_hex"}]
     // 按 Secret 注入；白名单按「网络名 + 摘要」双校验（msg1 查名、msg3 查摘要）。
@@ -399,6 +399,13 @@ export class RelayRoom {
     // 并先落盘再处理任何请求。客户端跨 DO 驱逐保留已接收的 conn_map 且只接受
     // 严格更大的版本；恢复后新版本严格大于恢复前所有已发出版本（详见 REPORT.md §10）。
     this.pm.restoreConnVersionHighWater();
+    // secure.5（REPORT §13）：中继自身 serverInfo 版本基线取 max(持久值, 当前)+1，
+    // 保证分组重建/DO 唤醒/坏状态兜底后版本永不回退（先于下方首次 flush）。
+    for (const b of this.pm.restoreServerInfoHighWater()) {
+      this.log.info(
+        `server route info baseline restored group=${b.groupKey} version=${b.version}`
+      );
+    }
     this._dirty = true;
     if (!await this._flushState()) {
       this.log.warn(
@@ -2710,6 +2717,11 @@ export class RelayRoom {
     }
     // 模拟新一轮 DO 恢复：highWater 加恢复余量，先持久化再重建连接/推送
     this.pm.restoreConnVersionHighWater();
+    for (const b of this.pm.restoreServerInfoHighWater()) {
+      this.log.info(
+        `server route info baseline restored group=${b.groupKey} version=${b.version}`
+      );
+    }
     this._dirty = true;
     if (!await this._flushState()) {
       this.log.warn(

@@ -125,6 +125,14 @@ export class PeerManager {
     this.digestRegistry = new Map();
     /** 服务端身份（持久化，重启稳定） */
     this.serverIdentity = null;
+    /**
+     * 每组中继自身 RoutePeerInfo 版本基线（持久化到 state v8 顶层，不随分组
+     * 清扫/重建/空组跳过落盘而丢失）。secure.4 线上事故复盘（REPORT §13）：
+     * 分组在 infos/connMap 全空时被 toPersisted 跳过，DO 休眠唤醒后重建分组
+     * 导致 serverInfo.version 从 3 回退到 1；这里把版本高水位与分组服务端身份
+     * 放到独立顶层 Map，恢复时取 max(持久值, 当前)+1，保证永不回退。
+     */
+    this.serverInfoBaselines = new Map();
     /** 连接行/foreign 版本已生成的最大值（uint32；持久化到 state v6） */
     this.connVersionHighWater = 0;
     /** 最近一次成功落盘的 highWater（未落盘窗口 = highWater - 此值） */
@@ -270,29 +278,42 @@ export class PeerManager {
 
   /**
    * 官方 update_my_peer_info（peer_ospf_route.rs:1506-1551）+ try_update_new_peer_info
-   * （843-862）：内容变化或距上次 last_update > UPDATE_PEER_INFO_PERIOD 时
+   * （843-862）：内容变化或距上次 last_update 达到 UPDATE_PEER_INFO_PERIOD 时
    * version+1 且 last_update=now；否则保持不变。
+   * 版本号分配取 max(st.version+1, 持久基线+1)，uint32 饱和后钳制不回绕。
    * @returns {{info:object, bumped:boolean}}
    */
   maintainServerInfo(groupKey, nowMs = Date.now()) {
     const g = this.ensureGroup(groupKey);
     if (!g.serverInfo) g.serverInfo = { version: 0, lastUpdate: 0, snapshot: null };
     const st = g.serverInfo;
+    const baseline = this.serverInfoBaselines.get(groupKey);
+    const baselineVer = baseline && Number.isFinite(baseline.version)
+      ? Number(baseline.version) : 0;
+    if (st.version < baselineVer) {
+      // 恢复/重建后当前组版本不得低于持久基线；快照视为失效以触发一次 bump。
+      st.version = baselineVer;
+      st.snapshot = null;
+    }
     const existing = st.version > 0
       ? this._composeServerInfo(g, st.version, tsFromMs(st.lastUpdate || nowMs))
       : null;
     const candidate = this._composeServerInfo(g, st.version, tsFromMs(nowMs));
     const snapshot = this._serverInfoSnapshot(candidate);
     const periodicDue = st.version > 0
-      && nowMs - (st.lastUpdate || 0) > UPDATE_PEER_INFO_PERIOD_MS;
+      && nowMs - (st.lastUpdate || 0) >= UPDATE_PEER_INFO_PERIOD_MS;
     if (st.version === 0 || periodicDue || snapshot !== st.snapshot) {
-      st.version = st.version >= CONN_VERSION_MAX ? CONN_VERSION_MAX : st.version + 1;
+      const next = Math.max(st.version + 1, baselineVer + 1);
+      st.version = next > CONN_VERSION_MAX ? CONN_VERSION_MAX : next;
       st.lastUpdate = nowMs;
       st.snapshot = snapshot;
+      this._recordServerInfoBaseline(groupKey, g, st.version);
       this._invalidateRouteTable(g);
       const info = this._composeServerInfo(g, st.version, tsFromMs(st.lastUpdate));
       return { info, bumped: true };
     }
+    // 未 bump 也保持基线覆盖当前版本（例如旧测试直接注入 group.serverInfo）
+    if (st.version > baselineVer) this._recordServerInfoBaseline(groupKey, g, st.version);
     // 未变化：返回已保存版本与已保存 last_update（不刷新时间戳）
     const info = existing || this._composeServerInfo(g, st.version, tsFromMs(nowMs));
     return { info, bumped: false };
@@ -303,11 +324,70 @@ export class PeerManager {
     return this.maintainServerInfo(groupKey, nowMs).info;
   }
 
+  /** 记录/合并某组 serverInfo 版本基线与服务端身份（顶层持久化，不随分组清扫删除） */
+  _recordServerInfoBaseline(groupKey, g, version) {
+    if (!groupKey) return;
+    const old = this.serverInfoBaselines.get(groupKey) || null;
+    const v = Number.isFinite(Number(version)) ? Math.max(0, Number(version)) : 0;
+    const id = g && g.serverIdentity
+      ? { instId: { ...g.serverIdentity.instId }, peerRouteId: longToString(g.serverIdentity.peerRouteId) }
+      : (old && old.instId
+        ? { instId: { ...old.instId }, peerRouteId: old.peerRouteId }
+        : null);
+    this.serverInfoBaselines.set(groupKey, {
+      version: Math.max(old ? Number(old.version) || 0 : 0, v),
+      ...(id || {}),
+    });
+  }
+
+  /**
+   * DO 启动/休眠唤醒路径（与 restoreConnVersionHighWater 同款）：把每组版本
+   * 基线抬到 max(持久值, 当前)+1，并同步回当前分组 serverInfo.version。
+   * 原因：版本在推送时可能尚未落盘（alarm flush 30s 节流），恢复时 +1 保证
+   * 新版本严格大于已发出过的最大值，同时保留快照不额外触发周期外推送。
+   * 必须在任何 route push 之前调用（room._init / _devForceRehydrate 已先落盘）。
+   * @returns {{groupKey:string, version:number}[]}
+   */
+  restoreServerInfoHighWater() {
+    const keys = new Set(this.groups.keys());
+    for (const gk of this.serverInfoBaselines.keys()) keys.add(gk);
+    const advanced = [];
+    for (const gk of keys) {
+      const g = this.groups.get(gk) || null;
+      const st = g && g.serverInfo ? g.serverInfo : null;
+      const cur = st ? Math.max(0, Number(st.version) || 0) : 0;
+      const base = this.serverInfoBaselines.get(gk) || null;
+      const persisted = base ? Math.max(0, Number(base.version) || 0) : 0;
+      const maxKnown = Math.max(cur, persisted);
+      const next = Math.min(CONN_VERSION_MAX, maxKnown + 1);
+      // 分区身份也固定到基线，避免分组重建后换 route_id 造成客户端 DuplicatePeerId
+      this._recordServerInfoBaseline(gk, g, next);
+      if (g) {
+        if (!g.serverIdentity) {
+          const b = this.serverInfoBaselines.get(gk);
+          if (b && b.instId) {
+            g.serverIdentity = {
+              instId: { ...b.instId },
+              peerRouteId: Long.fromString(String(b.peerRouteId || '0'), true),
+            };
+          }
+        }
+        if (!g.serverInfo) g.serverInfo = { version: 0, lastUpdate: 0, snapshot: null };
+        if (g.serverInfo.version < next) g.serverInfo.version = next;
+      }
+      advanced.push({ groupKey: gk, version: next });
+    }
+    return advanced;
+  }
+
   // ---------- 分组 ----------
 
   ensureGroup(groupKey, networkName) {
     let g = this.groups.get(groupKey);
     if (!g) {
+      const base = this.serverInfoBaselines.get(groupKey) || null;
+      const baseVersion = base && Number.isFinite(Number(base.version))
+        ? Number(base.version) : 0;
       g = {
         peers: new Map(),
         infos: new Map(),
@@ -333,8 +413,18 @@ export class PeerManager {
         emptySince: Date.now(), // 在线节点归零的时刻（用于空分组自动删除）
         // Step 1：每个客户端网络独立的服务端身份与 RoutePeerInfo 版本状态
         // （官方 foreign_network/mod.rs:101-105 每 entry 独立 instance_id）
-        serverIdentity: null,
-        serverInfo: { version: 0, lastUpdate: 0, snapshot: null },
+        serverIdentity: base && base.instId
+          ? {
+            instId: { ...base.instId },
+            peerRouteId: Long.fromString(String(base.peerRouteId || '0'), true),
+          }
+          : null,
+        // 基线存在而分组被重建时：版本从基线继续，快照置空触发下一次 bump（>基线）
+        serverInfo: {
+          version: baseVersion,
+          lastUpdate: 0,
+          snapshot: null,
+        },
         routeTableCache: null,
       };
       this.groups.set(groupKey, g);
@@ -917,11 +1007,14 @@ export class PeerManager {
     const out = [];
     for (const [gk, g] of this.groups) {
       const removed = [];
-      // B7：不可达判定改用 OSPF 拓扑可达性（官方 route_table.topology_peer_reachable，
-      // peer_ospf_route.rs:3402-3416,265-267）；不再给在线节点豁免（在线节点靠
-      // 自身 3600s 周期刷新保持，停更同样按 3660s 死亡层清理）。
+      // secure.5（REPORT §13）：在线（已认证活连接，g.peers）设备的 RoutePeerInfo
+      // 不得因中继自身清 session/本地时间判断而被判过期删除；离线条目的 3660s
+      // 死亡层/90s 不可达层仍以「接收方本地最后接受该版本的时间」infoUpdatedAt 计
+      // （官方 peer_ospf_route.rs:1390-1402,3402-3416；在线设备会由周期 bump 刷新）。
+      // B7：不可达判定改用 OSPF 拓扑可达性（peer_ospf_route.rs:265-267）。
       const topo = this.buildTopology(g);
       for (const pid of g.infos.keys()) {
+        if (g.peers.has(pid)) continue;
         const age = now - (g.infoUpdatedAt.get(pid) ?? now);
         if (age > this.config.routeInfoTtlMs) {
           removed.push(pid);
@@ -936,6 +1029,7 @@ export class PeerManager {
       if (g.connMap) {
         for (const [pid, row] of g.connMap) {
           if (g.infos.has(pid)) continue;
+          if (g.peers.has(pid)) continue;
           const age = now - (row.updatedAt ?? now);
           if (age > this.config.routeInfoTtlMs
               || (age > this.config.routeInfoUnreachableMs && !topo.reachable.has(pid))) {
@@ -1411,6 +1505,11 @@ export class PeerManager {
     if (!g) return [];
     const removed = [];
     for (const [pid, s] of Array.from(g.sessions)) {
+      // secure.5：中继默认只当 responder（RELAY_INITIATOR_ENABLED=0），
+      // 对端设备可能也是 responder；只要对端仍有已认证活连接就保留会话，
+      // 否则被清掉后对端周期非 initiator 推送会因无 session 被拒（线上
+      // 事故根因之一），破坏 responder-only 模式下的合法同步通道。
+      if (g.peers.has(pid)) continue;
       if (s.dstIsInitiator || s.weAreInitiator) continue;
       if (s.needSyncInitiatorInfo || s.pendingTxn) continue;
       g.sessions.delete(pid);
@@ -2173,7 +2272,11 @@ export class PeerManager {
     const id = this.ensureServerIdentity();
     const groups = {};
     for (const [gk, g] of this.groups) {
-      if (g.infos.size === 0 && !(g.connMap && g.connMap.size)) continue;
+      // secure.5：即使 infos/connMap 暂空，只要分组已有 serverInfo 版本或服务端
+      // 身份也必须落盘，避免休眠唤醒后分组连同版本/身份一起丢失（§13 根因二）。
+      if (g.infos.size === 0 && !(g.connMap && g.connMap.size)
+          && !(g.serverInfo && g.serverInfo.version > 0)
+          && !g.serverIdentity) continue;
       let entries = Array.from(g.infos);
       if (trim && entries.length > trim) {
         entries.sort((a, b) =>
@@ -2229,11 +2332,22 @@ export class PeerManager {
     }
     const digests = {};
     for (const [name, hex] of this.digestRegistry) digests[name] = hex;
+    const serverInfoBaselines = {};
+    for (const [gk, b] of this.serverInfoBaselines) {
+      if (!b) continue;
+      if (!(Number(b.version) > 0) && !b.instId) continue;
+      serverInfoBaselines[gk] = {
+        version: Number(b.version) || 0,
+        ...(b.instId ? { instId: b.instId, peerRouteId: String(b.peerRouteId || '0') } : {}),
+      };
+    }
     return {
-      v: 7,
+      v: 8,
       // 连接行/foreign 版本高水位（uint32）：每次生成版本推进，随房间状态落盘；
       // 恢复时在其上加安全余量（见 restoreConnVersionHighWater）
       connVersionHighWater: this.connVersionHighWater || 0,
+      // 中继自身 RoutePeerInfo 版本基线/组身份（顶层持久化，不随分组清扫丢失）
+      serverInfoBaselines,
       server: {
         instId: id.instId,
         peerRouteId: longToString(id.peerRouteId),
@@ -2247,6 +2361,55 @@ export class PeerManager {
   loadPersisted(saved) {
     if (!saved) return;
     const version = saved.v || 1;
+    // secure.5：在解析分组前先恢复顶层 serverInfo 基线（并兼容 v7 组内字段迁移）。
+    // 放在 try 之外/之前，确保后续分组数据损坏进入 fail-safe 时版本基线仍在。
+    try {
+      if (version >= 8 && saved.serverInfoBaselines
+          && typeof saved.serverInfoBaselines === 'object') {
+        for (const [gk, b] of Object.entries(saved.serverInfoBaselines)) {
+          if (!b || typeof b !== 'object') continue;
+          const v = Number(b.version);
+          if (!Number.isInteger(v) || v < 0 || v > CONN_VERSION_MAX) continue;
+          const old = this.serverInfoBaselines.get(gk) || null;
+          const ident = b.instId && typeof b.instId === 'object'
+            ? { instId: { ...b.instId }, peerRouteId: String(b.peerRouteId || '0') }
+            : (old && old.instId
+              ? { instId: { ...old.instId }, peerRouteId: old.peerRouteId }
+              : null);
+          this.serverInfoBaselines.set(gk, {
+            version: Math.max(old ? Number(old.version) || 0 : 0, v),
+            ...(ident || {}),
+          });
+        }
+      }
+      // v6/v7 迁移：从已持久化分组提取版本/身份（不超过 uint32）
+      for (const [gk, g] of Object.entries(saved.groups || {})) {
+        if (!g || typeof g !== 'object') continue;
+        const gv = Number(g.serverInfo && g.serverInfo.version);
+        if (Number.isInteger(gv) && gv >= 1 && gv <= CONN_VERSION_MAX) {
+          const old = this.serverInfoBaselines.get(gk) || null;
+          let ident = null;
+          if (g.serverIdentity && g.serverIdentity.instId) {
+            ident = {
+              instId: { ...g.serverIdentity.instId },
+              peerRouteId: String(g.serverIdentity.peerRouteId || '0'),
+            };
+          } else if (version < 7 && saved.server && saved.server.instId) {
+            // v6 及更早：顶层 server 身份即该组身份（loadPersisted 原迁移逻辑）
+            ident = {
+              instId: { ...saved.server.instId },
+              peerRouteId: String(saved.server.peerRouteId || '0'),
+            };
+          }
+          this.serverInfoBaselines.set(gk, {
+            version: Math.max(old ? Number(old.version) || 0 : 0, gv),
+            ...((ident || (old && old.instId ? {
+              instId: { ...old.instId }, peerRouteId: old.peerRouteId,
+            } : null)) || {}),
+          });
+        }
+      }
+    } catch { /* 基线预载失败不阻断原有迁移逻辑 */ }
     try {
       // v6：读取持久化 highWater；旧状态（v5 及更早）兼容迁移：
       // 若含 connVersionEpoch，旧方案已发出版本上界为 (epoch<<16)|0xffff，
@@ -2287,10 +2450,16 @@ export class PeerManager {
         // （保证老客户端看到的 inst_id/peer_route_id 不变）并把版本从旧值 1 起算，
         // 快照填旧格式，使首次内容变化（cost/featureFlag/noise pubkey）立即 bump 到
         // 2（客户端严格大于才接受，不会版本倒退）。
+        const baseline = this.serverInfoBaselines.get(gk) || null;
         if (version >= 7 && g.serverIdentity && g.serverIdentity.instId) {
           group.serverIdentity = {
             instId: g.serverIdentity.instId,
             peerRouteId: Long.fromString(String(g.serverIdentity.peerRouteId || '0'), true),
+          };
+        } else if (baseline && baseline.instId) {
+          group.serverIdentity = {
+            instId: { ...baseline.instId },
+            peerRouteId: Long.fromString(String(baseline.peerRouteId || '0'), true),
           };
         } else {
           const legacy = this.serverIdentity || this.ensureServerIdentity();
@@ -2306,6 +2475,13 @@ export class PeerManager {
             lastUpdate: Number(g.serverInfo.lastUpdate) || Date.now(),
             snapshot: typeof g.serverInfo.snapshot === 'string' ? g.serverInfo.snapshot : null,
           };
+        } else if (version >= 8 && baseline && Number(baseline.version) >= 1) {
+          // v8 状态分组级 serverInfo 缺失（旧 bug 丢组）时用顶层基线恢复，快照置空触发 bump
+          group.serverInfo = {
+            version: Number(baseline.version),
+            lastUpdate: Date.now(),
+            snapshot: null,
+          };
         } else {
           group.serverInfo = {
             version: 1,
@@ -2313,6 +2489,7 @@ export class PeerManager {
             snapshot: this._legacyServerInfoSnapshot(group, group.serverIdentity),
           };
         }
+        this._recordServerInfoBaseline(gk, group, group.serverInfo.version);
         for (const [pidStr, entry] of Object.entries(g.infos || {})) {
           const pid = Number(pidStr);
           if (!Number.isInteger(pid)) continue;
@@ -2379,8 +2556,20 @@ export class PeerManager {
         g.infoReporters.clear();
         if (g.connMap) g.connMap.clear();
         g.serverConnSig = null;
-        g.serverInfo = { version: 0, lastUpdate: 0, snapshot: null };
-        g.serverIdentity = null;
+        // 兜底：保留该组持久版本基线/身份，版本不得回退（下次 bump 严格大于旧值）
+        const gk = this._keyOfGroup(g);
+        const base = gk ? this.serverInfoBaselines.get(gk) : null;
+        g.serverInfo = {
+          version: base ? Number(base.version) || 0 : 0,
+          lastUpdate: 0,
+          snapshot: null,
+        };
+        g.serverIdentity = base && base.instId
+          ? {
+            instId: { ...base.instId },
+            peerRouteId: Long.fromString(String(base.peerRouteId || '0'), true),
+          }
+          : null;
         // 空分组计时归一（有存活连接的组不允许再被空组清扫）
         g.emptySince = g.peers.size === 0 ? Date.now() : null;
       }

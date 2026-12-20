@@ -207,10 +207,15 @@ test('E12: idle sessions with no role and no pending work are cleaned up', () =>
   const pm = makePm();
   pm.addPeer(GK, A, { readyState: 1 });
   const idle = pm.getSession(GK, A, true);
-  const removed = pm.cleanupIdleSessions(GK);
-  assert.deepEqual(removed, [A]);
+  // secure.5：在线已认证直连对端的 responder-only 会话保留（避免周期非
+  // initiator 推送因中继清 session 被拒；REPORT §13）
+  assert.deepEqual(pm.cleanupIdleSessions(GK), []);
+  assert.ok(pm.getSession(GK, A, false));
+  // 已不在线的会话仍按 E12 清理
+  pm.getGroup(GK).peers.delete(A);
+  assert.deepEqual(pm.cleanupIdleSessions(GK), [A]);
   assert.equal(pm.getSession(GK, A, false), undefined);
-  // 有角色或需要同步的会话保留
+  // 离线会话有角色/pending/need_sync 时仍保留
   const s = pm.getSession(GK, A, true);
   s.dstIsInitiator = true;
   assert.deepEqual(pm.cleanupIdleSessions(GK), []);

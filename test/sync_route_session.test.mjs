@@ -180,15 +180,34 @@ function responseRpcForPush(responderId, push, sessionId, isInitiator, extra = {
 
 // ---------------------------------------------------------------------------
 
-test('E1/F4: non-initiator without session gets error=Stopped and no session is created', async () => {
+test('E1/F4: multi-hop non-initiator without session gets Stopped; direct peer calls recover responder session', async () => {
   const { room, state } = await makeRoom();
   const wsA = new FakeWs();
+  const wsB = new FakeWs();
   registerPeer(room, state, wsA, A);
-  await deliverReq(room, wsA, syncRequestRpc(A, 100, { isInitiator: false }));
-  const resps = decodedResponses(wsA);
+  registerPeer(room, state, wsB, B);
+  // 多跳逻辑源 B 经 A 的连接发来非 initiator 请求且无 session：仍按官方 stale 规则拒绝
+  await deliverReq(
+    room, wsA, syncRequestRpc(B, 100, { isInitiator: false }),
+    { fromPeerId: A, toPeerId: SERVER_ID }
+  );
+  const resps = decodedResponses(wsB);
   assert.equal(resps.length, 1);
   assert.equal(resps[0].resp.error, 1);
-  assert.equal(room.pm.getSession(GK, A, false), undefined);
+  assert.equal(room.pm.getSession(GK, B, false), undefined);
+  // secure.5：已认证直连身份（source == conn == header.from）的非 initiator
+  // 周期推送在 DO 唤醒丢会话后可重建 responder 会话并接纳（REPORT §13）
+  await deliverReq(room, wsA, syncRequestRpc(A, 100, {
+    isInitiator: false,
+    items: [{ peerId: A, version: 1, hostname: 'a' }],
+  }));
+  const respsA = decodedResponses(wsA);
+  assert.ok(respsA.length >= 1);
+  assert.equal(respsA[respsA.length - 1].resp.error ?? null, null);
+  const sA = room.pm.getSession(GK, A, false);
+  assert.ok(sA);
+  assert.equal(sA.dstSessionId, '100');
+  assert.equal(room.pm.getGroup(GK).infos.get(A).version, 1);
 });
 
 test('E1/F7: initiator creates session; response carries local role and session id', async () => {

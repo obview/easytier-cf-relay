@@ -512,18 +512,49 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   // E1/E2/F4：会话建立/准入（官方 do_sync_route_info:4067-4077,4103-4113）
   let session = pm.getSession(groupKey, sourcePeerId, false);
   let created = false;
+  let recoveredResponder = false;
+  const directPeer = sourcePeerId === ws._peerId
+    && headerFrom === ws._peerId && sourcePeerId !== ctx.config.serverPeerId
+    && g.peers.has(sourcePeerId);
   if (!session) {
     if (!isInitiator) {
-      ctx.log.debug(`ignore stale route sync from non-initiator without session from=${sourcePeerId}`);
-      sendSyncResponse({
-        isInitiator: false,
-        sessionId: toU64Long(ws._serverSessionId),
-        error: 1, // Stopped
-      });
-      return;
+      // secure.5（REPORT §13）：DO 休眠/驱逐会丢内存会话（官方是常驻进程无此问题），
+      // 已认证直连设备的周期非 initiator 推送若因会话丢失被拒，中继就收不到
+      // 设备自身的 RoutePeerInfo 周期 bump，3660s 后被误判过期。这里只对
+      // 「已认证连接的直连身份」（sourcePeerId == ws._peerId == header.from）重建
+      // responder 会话并接纳；多跳逻辑源仍按官方 stale session 规则返回 Stopped。
+      if (!directPeer) {
+        ctx.log.debug(`ignore stale route sync from non-initiator without session from=${sourcePeerId}`);
+        sendSyncResponse({
+          isInitiator: false,
+          sessionId: toU64Long(ws._serverSessionId),
+          error: 1, // Stopped
+        });
+        return;
+      }
+      session = pm.getSession(groupKey, sourcePeerId, true);
+      // 等价于已有 responder 会话首分支：把本端 dst_session_id 对准对端会话
+      // 后走 admitInbound 接受（后续仍校验 session generation）。
+      pm.updateRemoteState(session, reqSessionIdStr, false);
+      created = true;
+      recoveredResponder = true;
+      ctx.log.debug(
+        `recover responder route sync session from direct peer=${sourcePeerId} sid=${reqSessionIdStr}`
+      );
+    } else {
+      session = pm.getSession(groupKey, sourcePeerId, true);
+      created = true;
     }
-    session = pm.getSession(groupKey, sourcePeerId, true);
-    created = true;
+  } else if (!isInitiator && directPeer && !session.weAreInitiator
+      && (session.dstSessionId == null || session.dstSessionId === '0')) {
+    // 中继主动推送时 buildRoutePush 会预建 responder 会话（dst_session_id 尚未
+    // 建立）；对端随后以 non-initiator 发来周期推送时，按官方首分支语义把
+    // dst_session_id 对准后再由 admitInbound 接纳，避免被误判 stale。
+    pm.updateRemoteState(session, reqSessionIdStr, false);
+    recoveredResponder = true;
+    ctx.log.debug(
+      `bind responder route sync session from direct peer=${sourcePeerId} sid=${reqSessionIdStr}`
+    );
   }
   if (session.peerId == null) session.peerId = sourcePeerId;
   const beforeSessionId = session.dstSessionId;
@@ -540,7 +571,8 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
     });
     return;
   }
-  const stateChanged = beforeSessionId !== session.dstSessionId
+  const stateChanged = recoveredResponder
+    || beforeSessionId !== session.dstSessionId
     || beforeDstInitiator !== session.dstIsInitiator;
   session.rpc_rx_count = (session.rpc_rx_count || 0) + 1;
   session.lastContact = nowMs;

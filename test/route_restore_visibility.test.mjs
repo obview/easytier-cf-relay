@@ -299,7 +299,7 @@ test('restore: new node B join pushes conn row with server<->B edge whose versio
     'restore must advance connVersionHighWater');
   assert.equal(room2.pm.connVersionHighWater, (await storage.get('room_state')).connVersionHighWater,
     'new highWater must be persisted before serving');
-  assert.equal((await storage.get('room_state')).v, 7);
+  assert.equal((await storage.get('room_state')).v, 8);
 
   // 恢复后 A 的下一次 OSPF 同步请求：中继应发送版本严格大于恢复前的新 conn 行
   await handleRpcRequest(
