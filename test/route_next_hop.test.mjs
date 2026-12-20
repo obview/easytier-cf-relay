@@ -165,3 +165,19 @@ test('C10: LATENCY_FIRST flag switches to least-cost policy', async () => {
   assert.equal(pm.getGatewayPeerId(GK, D, 'least-hop'), B, 'least-hop prefers 2-hop path');
   assert.equal(pm.getGatewayPeerId(GK, D, 'least-cost'), C, 'least-cost prefers low latency 3-hop path');
 });
+
+test('F7(审核): least-cost can bypass direct peer when alternate path is cheaper', () => {
+  const pm = makePm();
+  pm.addPeer(GK, C, { readyState: 1 });
+  pm.addPeer(GK, D, { readyState: 1 });
+  pm.updatePeerInfo(GK, { peerId: C, version: 1 }, null, 'direct');
+  pm.updatePeerInfo(GK, { peerId: D, version: 1 }, null, 'direct');
+  pm.updateConnInfo(GK, [{ peerId: C, version: 1, connectedPeerIds: [D] }], C);
+  // server->D 延迟高（500ms），server->C 1ms + C->D 1ms 更便宜
+  pm.reportPeers(GK, SERVER_ID, {
+    directPeers: { [String(C)]: { latencyMs: 1 }, [String(D)]: { latencyMs: 500 } },
+  });
+  pm.reportPeers(GK, C, { directPeers: { [String(D)]: { latencyMs: 1 } } });
+  assert.equal(pm.getGatewayPeerId(GK, D, 'least-hop'), D, 'least-hop keeps direct short-circuit');
+  assert.equal(pm.getGatewayPeerId(GK, D, 'least-cost'), C, 'least-cost chooses cheaper 2-hop path');
+});

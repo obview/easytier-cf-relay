@@ -236,3 +236,39 @@ test('E12: removePeer deletes only session, route entries remain until aging', (
   assert.ok(pm.getGroup(GK).infos.has(A));
   assert.equal(pm.getGroup(GK).sessions.has(A), false);
 });
+
+test('F5(审核): needSyncInitiatorInfo consumed once via existing alarm; no infinite retry', async () => {
+  const { room, state } = await makeRoom();
+  const wsA = register(room, state, new FakeWs(), A);
+  room.pm.updatePeerInfo(GK, { peerId: A, version: 1, hostname: 'a' }, null, 'direct');
+  // 手工建立会话并标记 needSync；清空 saved 模拟失败后待补发数据
+  const s = room.pm.getSession(GK, A, true);
+  s.dstSessionId = '100';
+  s.dstIsInitiator = true;
+  s.savedPeerInfo.clear();
+  s.pendingTxn = null;
+  s.needSyncInitiatorInfo = true;
+  s.lastNeedSyncAt = 0;
+  wsA.sent.length = 0;
+  await room.alarm();
+  assert.ok(wsA.sent.some((f) => {
+    const h = parseHeader(f); return h && h.packetType === PacketType.RpcReq;
+  }), 'alarm must resend pending route data for needSync session');
+  assert.equal(s.needSyncInitiatorInfo, false, 'needSync flag consumed');
+  // 无未确认数据时：set needSync -> alarm 不发送且清标
+  s.pendingTxn = null;
+  // 把所有信息标记为已 saved，模拟无数据可发
+  s.savedPeerInfo.set(SERVER_ID, { version: 999, touchAt: Date.now() });
+  const g = room.pm.getGroup(GK);
+  const serverRow = room.pm._serverConnRow(g);
+  s.savedConn.set(SERVER_ID, { version: serverRow.version, touchAt: Date.now() });
+  s.lastNeedSyncAt = 0;
+  s.needSyncAttempts = 0;
+  s.needSyncInitiatorInfo = true;
+  wsA.sent.length = 0;
+  await room.alarm();
+  assert.equal(wsA.sent.filter((f) => {
+    const h = parseHeader(f); return h && h.packetType === PacketType.RpcReq;
+  }).length, 0, 'no data -> no resync request');
+  assert.equal(s.needSyncInitiatorInfo, false);
+});

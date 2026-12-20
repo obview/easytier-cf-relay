@@ -491,19 +491,27 @@ export class PeerManager {
       // B8（官方 fill_empty_peer_info，peer_ospf_route.rs:1282-1309,1434-1465）：
       // conn bitmap/list 引用的所有 peer（行自身 + connected）先建 version=0 占位
       // info/conn 行，后续可经 missing 列表向发送方补要详情。
-      this._fillEmptyPeerInfo(g, pid, nowMs);
-      for (const rawCid of row.connectedPeerIds || []) {
-        const cid = Number(rawCid);
-        if (Number.isInteger(cid) && cid > 0) this._fillEmptyPeerInfo(g, cid, nowMs);
+      // F2（审核）：占位条目同样受 maxRoutesPerGroup 约束，且限制单行 connected
+      // 处理量，防止单帧绕过条目上限灌爆内存/持久化。
+      const connectedCap = capRows > 0 ? Math.max(capRows, 1024) : 4096;
+      const rawConnected = row.connectedPeerIds || [];
+      const list = rawConnected.slice(0, connectedCap);
+      const fillCap = capRows > 0 ? capRows : 0;
+      const saturated = () => fillCap > 0 && g.infos.size >= fillCap && g.connMap.size >= fillCap;
+      this._fillEmptyPeerInfo(g, pid, nowMs, fillCap);
+      if (!saturated()) {
+        for (const rawCid of list) {
+          const cid = Number(rawCid);
+          if (!Number.isInteger(cid) || cid <= 0) continue;
+          if (saturated()) break;
+          this._fillEmptyPeerInfo(g, cid, nowMs, fillCap);
+        }
       }
       const selfReported = pid === reporterPid;
       const existing = g.connMap.get(pid);
       if (existing && version <= existing.version) continue; // 官方：严格大于才接受
       if (!existing && capRows > 0 && g.connMap.size >= capRows) continue;
       const connected = new Set();
-      const connectedCap = capRows > 0 ? Math.max(capRows, 1024) : Infinity;
-      const rawConnected = row.connectedPeerIds || [];
-      const list = connectedCap === Infinity ? rawConnected : rawConnected.slice(0, connectedCap);
       for (const raw of list) {
         const cid = Number(raw);
         if (Number.isInteger(cid) && cid > 0) connected.add(cid);
@@ -521,10 +529,11 @@ export class PeerManager {
   }
 
   /** 官方 fill_empty_peer_info（peer_ospf_route.rs:1282-1309）：补 version=0 占位 */
-  _fillEmptyPeerInfo(g, pid, nowMs = Date.now()) {
+  _fillEmptyPeerInfo(g, pid, nowMs = Date.now(), cap = 0) {
     if (!Number.isInteger(pid) || pid <= 0 || pid === this.config.serverPeerId) return;
     if (!g.connMap) g.connMap = new Map();
     if (!g.infos.has(pid)) {
+      if (cap > 0 && g.infos.size >= cap) return;
       g.infos.set(pid, {
         peerId: pid,
         cost: 0,
@@ -539,6 +548,7 @@ export class PeerManager {
       g.infoUpdatedAt.set(pid, nowMs);
     }
     if (!g.connMap.has(pid)) {
+      if (cap > 0 && g.connMap.size >= cap) return;
       g.connMap.set(pid, {
         connected: new Set(),
         version: 0,
@@ -985,7 +995,9 @@ export class PeerManager {
     const now = Date.now();
     return {
       peerId,
-      mySessionId: null, // 本端会话 id（Long）
+      // F3（审核）：会话 id 归 per-peer 会话所有（官方 SyncRouteSession:2050
+      // 节点级随机 id），不绑定到某条 ws 连接
+      mySessionId: randomU64Long(),
       dstSessionId: null, // 对端会话 id（十进制字符串；null 等价官方 0）
       weAreInitiator: false,
       dstIsInitiator: false,
@@ -1010,6 +1022,8 @@ export class PeerManager {
       // 在途出站 RPC 事务（F8/E10；单一在途，响应/超时重试后释放）
       pendingTxn: null,
       needSyncInitiatorInfo: false,
+      needSyncAttempts: 0,
+      lastNeedSyncAt: 0,
       // 兼容 Step 7 前保留的 foreign 签名去重
       lastForeignSig: null,
     };
@@ -1171,6 +1185,8 @@ export class PeerManager {
       isInitiator: !!built.isInitiator,
       expectedDstSessionId: session.dstSessionId,
       cursorAt: nowMs,
+      stateRevision: session.stateRevision,
+      snapshotIsInitiator: session.weAreInitiator,
     };
     if (built && built.isInitiator) session.lastInitiatorSyncAt = nowMs;
     session.needSyncInitiatorInfo = false;
@@ -1213,6 +1229,7 @@ export class PeerManager {
     session.lastSyncSuccAt = pending.cursorAt;
     session.lastContact = nowMs;
     session.lastTouch = nowMs;
+    session.needSyncAttempts = 0;
     result.committed = true;
 
     // F6：请求缺失数据（清 saved 入 pending 队列，绕过时间游标直到确认）
@@ -1221,6 +1238,17 @@ export class PeerManager {
       ? resp.missingConnPeerIds.map(Number) : [];
     for (const pid of missingPeer) {
       if (!Number.isInteger(pid) || pid === peerId) continue;
+      if (pid === this.config.serverPeerId) {
+        const st = g.serverInfo;
+        const ver = st ? Number(st.version) || 0 : 0;
+        if (ver > 0) {
+          session.savedPeerInfo.delete(pid);
+          session.expiredPeerInfo.add(pid);
+          session.unreachablePeerInfo.set(pid, ver);
+          result.needResend = true;
+        }
+        continue;
+      }
       const info = g.infos.get(pid);
       if (!info || !(Number(info.version) > 0)) continue;
       session.savedPeerInfo.delete(pid);
@@ -1421,7 +1449,7 @@ export class PeerManager {
       if (!e || !e.directPeers) return 1;
       const dp = e.directPeers[String(dst)] || e.directPeers[dst];
       const ms = dp && Number(dp.latencyMs);
-      if (Number.isFinite(ms) && ms > 0) return Math.min(Math.max(1, Math.round(ms)), 1_000_000);
+      if (Number.isFinite(ms) && ms > 0) return Math.min(Math.max(1, Math.round(ms)), 3_600_000);
       return 1;
     };
     const avoidOf = (pid) => {
@@ -1514,8 +1542,14 @@ export class PeerManager {
     const g = this.groups.get(groupKey);
     if (!g) return null;
     if (dstPeerId === this.config.serverPeerId) return dstPeerId;
-    // 直连在线优先（官方 :312-318）
-    if (g.peers.has(dstPeerId)) return dstPeerId;
+    // F7（审核）：官方仅 LeastHop 策略直连短路（peer_map.rs:312-318）；
+    // LeastCost（LATENCY_FIRST）按路由表代价选择（直连无路由节点才回落直连）。
+    if (g.peers.has(dstPeerId)) {
+      if (policy !== 'least-cost') return dstPeerId;
+      const directTable = this.buildRouteTable(g);
+      const directNext = directTable.nextHopCost.get(dstPeerId);
+      return directNext ?? dstPeerId;
+    }
     const table = this.buildRouteTable(g);
     const map = policy === 'least-cost' ? table.nextHopCost : table.nextHop;
     return map.get(dstPeerId) ?? null;
@@ -1556,13 +1590,12 @@ export class PeerManager {
     const g = this.ensureGroup(groupKey);
     const session = this.getSession(groupKey, targetPeerId, true);
     session.peerId = targetPeerId;
-    if (serverSessionId != null) session.mySessionId = serverSessionId;
     const ignoreSaved = !!forceFull || !session.dstSessionId;
     if (!ignoreSaved && nowMs - (session.lastCleanAt || 0) > DST_SAVED_TOUCH_MS) {
       this.cleanDstSavedMap(session, nowMs);
     }
     const serverInfoState = this.maintainServerInfo(groupKey);
-    if (session.mySessionId == null) session.mySessionId = serverSessionId;
+    if (session.mySessionId == null) session.mySessionId = serverSessionId || randomU64Long();
 
     const topo = this.buildTopology(g);
     const reachable = topo.reachable;

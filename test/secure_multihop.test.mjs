@@ -122,14 +122,15 @@ test('K1/R5: plaintext direct RPC from known member A via B connection is accept
 
   assert.equal(room.counters.forgeries, 0, 'must not be rejected as forged');
   assert.ok(room.counters.forwardedFrom >= 1);
-  assert.ok(room.pm.getSession(GK, A, false), 'session created for logical source A');
+  const sessionA = room.pm.getSession(GK, A, false);
+  assert.ok(sessionA, 'session created for logical source A');
   assert.equal(room.pm.getGroup(GK).infos.get(A)?.version, 1);
   // 响应按路由表直接送达 A 的连接（A 直连 wsA）
   const resps = decodeResponses(wsA.sent);
   assert.equal(resps.length, 1);
   assert.equal(resps[0].error ?? null, null);
-  // 会话在经 B 连接转入时建立，服务端会话 id 取该连接的 serverSessionId
-  assert.equal(longToString(resps[0].sessionId), longToString(wsB._serverSessionId));
+  // F3：会话 id 归 per-peer 会话所有（随机），不绑定连接 id
+  assert.equal(longToString(resps[0].sessionId), longToString(sessionA.mySessionId));
 });
 
 test('K1/R5: forged plaintext direct packets rejected (server id, unknown member, unregistered)', async () => {
@@ -273,4 +274,85 @@ test('K1: decrypted envelope mismatch is dropped without processing', async () =
   await room._handleSecureMessage(wsB, parseHeader(encFrame), encFrame);
   assert.equal(wsB.readyState, 1);
   assert.equal(room.pm.getGroup(GK)?.infos?.get(B)?.version ?? undefined, undefined);
+});
+
+test('F3(审核): multihop logical source receives reply + reverse route push via next hop', async () => {
+  const { room, state } = await makeRoom();
+  const wsB = register(room, state, new FakeWs(), B);
+  wsB._secure = makeFakeSecure();
+  wsB._securePhase = 'ready';
+  wsB._secureState = '{}';
+  // A 未直连中继，仅通过 B 的连接可达：A info v1 + B 连接行 B->A
+  room.pm.updatePeerInfo(GK, { peerId: B, version: 1, hostname: 'b' }, null, 'direct');
+  room.pm.updatePeerInfo(GK, { peerId: A, version: 1, hostname: 'nas' }, null, 'transit', B);
+  room.pm.updateConnInfo(GK, [
+    { peerId: B, version: 1, connectedPeerIds: [A, SERVER_ID] },
+  ], B);
+  wsB.sent.length = 0;
+  const inner = syncRequestRpc(A, 100, [{ peerId: A, version: 2, hostname: 'nas2' }]);
+  const zc = buildPacket(A, SERVER_ID, PacketType.RpcReq, inner);
+  await room._handleSecureMessage(wsB, parseHeader(zc), zc);
+  const toA = wsB.sent.map((f) => ({ f, h: parseHeader(f) }))
+    .filter(({ h }) => h && h.toPeerId === A);
+  assert.ok(toA.some(({ h }) => h.packetType === PacketType.RpcResp),
+    'SyncRouteInfoResponse routed to next hop B toward A');
+  const pushFrames = toA.filter(({ h }) => h.packetType === PacketType.RpcReq);
+  assert.ok(pushFrames.length >= 1, 'reverse route push also routed via B to A');
+  const sessionA = room.pm.getSession(GK, A, false);
+  assert.ok(sessionA);
+  const types = protoTypes();
+  const rpc = types.RpcPacket.decode(
+    pushFrames[0].f.subarray(16, 16 + pushFrames[0].h.len)
+  );
+  let body = rpc.body;
+  try {
+    const w = types.RpcRequest.decode(rpc.body);
+    if (w.request && w.request.length) body = w.request;
+  } catch { /* ignore */ }
+  const pushReq = types.SyncRouteInfoRequest.decode(body);
+  assert.equal(longToString(pushReq.mySessionId), longToString(sessionA.mySessionId));
+  assert.equal(pushReq.isInitiator, false);
+});
+
+test('F6(审核): encrypted multihop direct RPC dropped; placeholder-only member rejected', async () => {
+  const { room, state } = await makeRoom();
+  const wsA = register(room, state, new FakeWs(), A);
+  const wsB = register(room, state, new FakeWs(), B);
+  wsB._secure = makeFakeSecure();
+  wsB._securePhase = 'ready';
+  const inner = syncRequestRpc(A, 100, [{ peerId: A, version: 1, hostname: 'nas' }]);
+  const encZc = buildPacket(A, SERVER_ID, PacketType.RpcReq, inner, { flags: ENCRYPTED });
+  const droppedBefore = room.counters.secureDropped;
+  await room._handleSecureMessage(wsB, parseHeader(encZc), encZc);
+  assert.equal(room.counters.secureDropped, droppedBefore + 1);
+  assert.equal(room.pm.getSession(GK, A, false), undefined);
+  assert.equal(room.pm.getGroup(GK)?.infos?.get(A) ?? null, null);
+
+  // 仅 version=0 占位条目的 X 不构成已知成员
+  const g = room.pm.ensureGroup(GK);
+  room.pm._fillEmptyPeerInfo(g, X, Date.now());
+  assert.equal(g.infos.get(X).version, 0);
+  const forgeBefore = room.counters.forgeries;
+  const zcX = buildPacket(X, SERVER_ID, PacketType.RpcReq,
+    syncRequestRpc(X, 100, [{ peerId: X, version: 1, hostname: 'x' }]));
+  await room._handleSecureMessage(wsB, parseHeader(zcX), zcX);
+  assert.equal(room.counters.forgeries, forgeBefore + 1);
+  assert.equal(room.pm.getSession(GK, X, false), undefined);
+});
+
+test('F6(审核): Ping addressed to a non-relay peer is not answered/reflected', async () => {
+  const { room, state } = await makeRoom();
+  const wsB = register(room, state, new FakeWs(), B);
+  const wsA = register(room, state, new FakeWs(), A);
+  wsB._secure = makeFakeSecure();
+  wsB._securePhase = 'ready';
+  wsB.sent.length = 0;
+  const ping = buildPacket(B, A, PacketType.Ping, new Uint8Array(8).fill(1));
+  await room._handleSecureMessage(wsB, parseHeader(ping), ping);
+  assert.equal(wsB.sent.length, 0);
+  assert.equal(wsA.sent.length, 0);
+  // 直达中继的超大 Ping payload 不回显
+  const big = buildPacket(B, SERVER_ID, PacketType.Ping, new Uint8Array(512).fill(2));
+  await room._handleSecureMessage(wsB, parseHeader(big), big);
+  assert.equal(wsB.sent.length, 0);
 });

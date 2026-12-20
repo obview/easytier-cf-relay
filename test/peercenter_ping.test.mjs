@@ -199,6 +199,41 @@ test('J2: relay Pong replies with reply=true window report preserving seq; inval
   assert.deepEqual(Array.from(payloadOf(pong2.f, pong2.h.len)), Array.from(junk));
 });
 
+test('J2/F9: bandwidth 40B ETBW layout matches Rust encode_window_report vector', () => {
+  const payload = encodeWindowReport(7, {
+    estimatedTxBps: 80_000_000n,
+    txBps: 100_000_000n,
+    rxBps: 20_000_000n,
+    sampleWindowUs: 1_000_000,
+  }, false);
+  // 官方 tunnel/bandwidth.rs 测试向量（seq=7, est=80M, tx=100M, rx=20M, window=1s）
+  const expected = [
+    7, 0, 0, 0,
+    0x45, 0x54, 0x42, 0x57,
+    2, 0, 0, 0,
+    0x00, 0xb4, 0xc4, 0x04, 0, 0, 0, 0,
+    0x00, 0xe1, 0xf5, 0x05, 0, 0, 0, 0,
+    0x00, 0x2d, 0x31, 0x01, 0, 0, 0, 0,
+    0x40, 0x42, 0x0f, 0x00,
+  ];
+  assert.equal(payload.length, 40);
+  assert.deepEqual(Array.from(payload), expected);
+  const dec = decodeWindowReport(payload, false);
+  assert.equal(dec.seq, 7);
+  assert.equal(dec.estimatedTxBps, 80_000_000n);
+  assert.equal(dec.txBps, 100_000_000n);
+  assert.equal(dec.rxBps, 20_000_000n);
+  assert.equal(dec.sampleWindowUs, 1_000_000);
+  assert.equal(decodeWindowReport(payload, true), null, 'reply flag must match');
+  // reply=true 变体仅 bit9 不同
+  const reply = encodeWindowReport(7, {
+    estimatedTxBps: 80_000_000n, txBps: 100_000_000n, rxBps: 20_000_000n, sampleWindowUs: 1_000_000,
+  }, true);
+  assert.equal(reply[9], 1);
+  const expReply = expected.slice(); expReply[9] = 1;
+  assert.deepEqual(Array.from(reply), expReply);
+});
+
 test('J3/J4: relay idle Ping uses 40B window report; matching Pong clears pending; 5 failures close', async () => {
   const { room, state } = await makeRoom({
     SERVER_PING_IDLE_MS: '1000',
@@ -218,6 +253,13 @@ test('J3/J4: relay idle Ping uses 40B window report; matching Pong clears pendin
   assert.ok(report, 'relay Ping payload must be a valid 40B window report request');
   const seq = report.seq;
   assert.equal(wsA._serverPingPending, true);
+  // 先回一个错误 seq 的 Pong：不得清除 pending（F9：seq 校验真正生效）
+  const wrongPongPayload = encodeWindowReport((seq + 1) >>> 0, {
+    estimatedTxBps: 0n, txBps: 0n, rxBps: 0n, sampleWindowUs: 0,
+  }, true);
+  await room.webSocketMessage(wsA,
+    buildPacket(A, SERVER_ID, PacketType.Pong, wrongPongPayload));
+  assert.equal(wsA._serverPingPending, true, 'wrong seq must not clear pending');
   // 回 Pong（reply=true 同 seq）→ 清除 pending/fail
   const pongPayload = encodeWindowReport(seq, {
     estimatedTxBps: 0n, txBps: 0n, rxBps: 0n, sampleWindowUs: 0,

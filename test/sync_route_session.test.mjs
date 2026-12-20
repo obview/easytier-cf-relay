@@ -204,9 +204,10 @@ test('E1/F7: initiator creates session; response carries local role and session 
   assert.equal(resps.length, 1);
   assert.equal(resps[0].resp.error ?? null, null);
   assert.equal(resps[0].resp.isInitiator, false);
-  assert.equal(longToString(resps[0].resp.sessionId), longToString(wsA._serverSessionId));
   const session = room.pm.getSession(GK, A, false);
   assert.ok(session);
+  // F3（审核）：session id 归 per-peer 会话所有（随机），不再绑定连接 id
+  assert.equal(longToString(resps[0].resp.sessionId), longToString(session.mySessionId));
   assert.equal(session.dstSessionId, '100');
   assert.equal(session.dstIsInitiator, true);
   assert.equal(session.weAreInitiator, false);
@@ -556,4 +557,162 @@ test('B8: updateConnInfo fills empty version=0 placeholders for referenced peers
   assert.equal(g.infos.get(C).version, 0);
   assert.equal(g.connMap.get(C).version, 0);
   assert.equal(g.infos.get(C).peerId, C);
+});
+
+test('F1(审核): pre-created session + reconnect first initiator request triggers reverse route push', async () => {
+  const { room, state } = await makeRoom();
+  const wsA = new FakeWs();
+  registerPeer(room, state, wsA, A);
+  // 模拟 relay 已有（持久化/重连前）A 的同版本 info/conn，客户端新连接上报版本不更高
+  room.pm.updatePeerInfo(GK, { peerId: A, version: 1, hostname: 'a' }, null, 'direct');
+  room.pm.updateConnInfo(GK, [
+    { peerId: A, version: 1, connectedPeerIds: [A, SERVER_ID] },
+  ], A);
+  wsA.sent.length = 0;
+  // 握手阶段初始推送：会话已预建、对端无 session → 客户端回 Stopped
+  await room._pushRoute(wsA, true, { forceSend: true });
+  const push0 = decodedPushes(wsA)[0];
+  assert.ok(push0, 'handshake push creates session and pending txn');
+  const session = room.pm.getSession(GK, A, false);
+  assert.ok(session);
+  await handleRpcResponse(
+    room._rpcCtx(), wsA, { fromPeerId: A, toPeerId: SERVER_ID },
+    responseRpcForPush(A, push0, 0, false, { error: 1 })
+  );
+  assert.equal(session.pendingTxn, null, 'Stopped clears pending');
+  wsA.sent.length = 0;
+  // 重连后首个 initiator 请求：内容版本完全没变，但 session generation 由 null→500
+  await deliverReq(room, wsA, syncRequestRpc(A, 500, {
+    isInitiator: true,
+    items: [{ peerId: A, version: 1, hostname: 'a' }],
+    connRows: [{ peerId: A, version: 1, connectedPeerIds: [A, SERVER_ID] }],
+  }));
+  const pushes = decodedPushes(wsA);
+  assert.ok(pushes.length >= 1, 'stateChanged must trigger reverse push even without version change');
+  const req = pushes[0].req;
+  assert.ok((req.peerInfos?.items || []).some((i) => i.peerId === SERVER_ID),
+    'reverse push must include relay RoutePeerInfo');
+  assert.ok(req.connBitmap || req.connPeerList, 'reverse push must include conn table');
+});
+
+test('F2(审核): placeholder fill and conn rows are bounded by maxRoutesPerGroup', async () => {
+  const { room, state } = await makeRoom();
+  // 用较小上限验证：构造 30 个未知 id 的连接表，不得无界灌入 infos/connMap
+  const prevCap = room.pm.config.maxRoutesPerGroup;
+  room.pm.config.maxRoutesPerGroup = 8;
+  try {
+    const wsA = new FakeWs();
+    registerPeer(room, state, wsA, A);
+    const ids = [A];
+    for (let i = 0; i < 30; i++) ids.push(50000 + i);
+    const n = ids.length;
+    const bitmap = new Uint8Array(Math.ceil((n * n) / 8));
+    for (let c = 0; c < n; c++) {
+      const i = 0 * n + c;
+      bitmap[(i / 8) | 0] |= 1 << (i % 8);
+    }
+    wsA.sent.length = 0;
+    await deliverReq(room, wsA, syncRequestRpc(A, 100, {
+      isInitiator: true,
+      items: [{ peerId: A, version: 1, hostname: 'a' }],
+      bitmap: {
+        peerIds: ids.map((pid) => ({ peerId: pid, version: 1 })),
+        bitmap,
+      },
+    }));
+    const g = room.pm.getGroup(GK);
+    assert.ok(g.infos.size <= 8, `infos bounded, got ${g.infos.size}`);
+    assert.ok(g.connMap.size <= 8, `connMap bounded, got ${g.connMap.size}`);
+  } finally {
+    room.pm.config.maxRoutesPerGroup = prevCap;
+  }
+});
+
+test('F2(审核): malformed conn bitmap (short bytes / too many ids) rejected without state change', async () => {
+  const { room, state } = await makeRoom();
+  const wsA = new FakeWs();
+  registerPeer(room, state, wsA, A);
+  wsA.sent.length = 0;
+  const ids = [];
+  for (let i = 0; i < 10; i++) ids.push(60000 + i);
+  await deliverReq(room, wsA, syncRequestRpc(A, 100, {
+    isInitiator: true,
+    items: [{ peerId: A, version: 1 }],
+    bitmap: {
+      peerIds: ids.map((pid) => ({ peerId: pid, version: 1 })),
+      bitmap: new Uint8Array(1), // 需要 ceil(100/8)=13 字节
+    },
+  }));
+  const resp = decodedResponses(wsA)[0].resp;
+  assert.equal(resp.error, 1);
+  assert.equal(room.pm.getGroup(GK)?.infos?.has(A) ?? false, false, 'no state updated on malformed');
+  assert.equal(wsA.readyState, 1);
+});
+
+test('F4(审核): unmatched/stale response txn must not mutate session or clear pending', async () => {
+  const { room, state } = await makeRoom();
+  const wsA = new FakeWs();
+  registerPeer(room, state, wsA, A);
+  await deliverReq(room, wsA, syncRequestRpc(A, 100, {
+    isInitiator: true,
+    items: [{ peerId: A, version: 1, hostname: 'a' }],
+  }));
+  const push = decodedPushes(wsA)[0];
+  assert.ok(push);
+  const session = room.pm.getSession(GK, A, false);
+  const txnBefore = session.pendingTxn.txnId;
+  assert.ok(session.savedPeerInfo.size === 0);
+  // 用一个不匹配的事务号响应（伪造/迟到），且带新的 session id：应完全忽略
+  const types = protoTypes();
+  const inner = types.SyncRouteInfoResponse.encode({
+    isInitiator: false, sessionId: toU64Long(999),
+  }).finish();
+  const wrapper = types.RpcResponse.encode({ response: inner, runtimeUs: 0 }).finish();
+  const rpc = types.RpcPacket.encode({
+    fromPeer: A, toPeer: SERVER_ID, transactionId: 424242,
+    descriptor: push.raw.descriptor, body: wrapper, isRequest: false,
+    totalPieces: 1, pieceIdx: 0, compressionInfo: { algo: 1, acceptedAlgo: 1 },
+  }).finish();
+  await handleRpcResponse(room._rpcCtx(), wsA, { fromPeerId: A, toPeerId: SERVER_ID }, rpc);
+  assert.equal(session.dstSessionId, '100', 'session id unchanged');
+  assert.equal(session.pendingTxn.txnId, txnBefore, 'pending txn kept');
+  assert.equal(session.savedPeerInfo.size, 0);
+});
+
+test('F8(审核): missing_peer_ids=[relay] clears saved server info and resends it', async () => {
+  const { room, state } = await makeRoom();
+  const wsA = new FakeWs();
+  registerPeer(room, state, wsA, A);
+  const wsB = new FakeWs();
+  registerPeer(room, state, wsB, B);
+  room.pm.updatePeerInfo(GK, { peerId: B, version: 1, hostname: 'b' }, null, 'direct');
+  await deliverReq(room, wsA, syncRequestRpc(A, 100, {
+    isInitiator: true,
+    items: [{ peerId: A, version: 1, hostname: 'a' }],
+  }));
+  const push1 = decodedPushes(wsA)[0];
+  assert.ok(push1);
+  await handleRpcResponse(
+    room._rpcCtx(), wsA, { fromPeerId: A, toPeerId: SERVER_ID },
+    responseRpcForPush(A, push1, 100, true)
+  );
+  const session = room.pm.getSession(GK, A, false);
+  assert.ok(session.savedPeerInfo.has(SERVER_ID));
+  // 需要先有一个新 pending 才能带 missing 响应：制造一次增量
+  room.pm.updatePeerInfo(GK, { peerId: B, version: 2, hostname: 'b2' }, null, 'direct');
+  wsA.sent.length = 0;
+  await room._pushRoute(wsA, false);
+  const push2 = decodedPushes(wsA)[0];
+  assert.ok(push2);
+  wsA.sent.length = 0;
+  await handleRpcResponse(
+    room._rpcCtx(), wsA, { fromPeerId: A, toPeerId: SERVER_ID },
+    responseRpcForPush(A, push2, 100, true, { missingPeerIds: [SERVER_ID] })
+  );
+  assert.equal(session.savedPeerInfo.has(SERVER_ID), false);
+  assert.ok(session.unreachablePeerInfo.has(SERVER_ID));
+  // 成功响应处理发现 missing 后会立即补发（handleRpcResponse triggerPush）
+  const pushes3 = decodedPushes(wsA);
+  assert.ok(pushes3.length >= 1);
+  assert.ok((pushes3[0].req.peerInfos?.items || []).some((i) => i.peerId === SERVER_ID));
 });

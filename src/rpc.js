@@ -397,8 +397,15 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
     return;
   }
   const g = pm.ensureGroup(groupKey);
-  const knownMember = (pid) => g.peers.has(pid) || g.infos.has(pid)
-    || (g.connMap && g.connMap.has(pid));
+  // F6（审核）：已知成员口径收紧——在线连接，或 version>0 的真实 info/conn 条目；
+  // 仅 version=0 占位条目不构成「已知成员」（防先占位再冒名）。
+  const knownMember = (pid) => {
+    if (g.peers.has(pid)) return true;
+    const info = g.infos.get(pid);
+    if (info && (Number(info.version) || 0) > 0) return true;
+    const conn = g.connMap && g.connMap.get(pid);
+    return !!(conn && (Number(conn.version) || 0) > 0);
+  };
   const validSource = Number.isInteger(sourcePeerId) && sourcePeerId > 0
     && sourcePeerId <= 0xffffffff && sourcePeerId !== ctx.config.serverPeerId;
   if (!validSource) {
@@ -474,6 +481,24 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   // K6/B10：单帧条目数上限改为可配置运维护栏——默认 1024；超出时告警+计数并
   // 截断处理，不再整帧断连（官方协议无此硬上限，安全上限只防滥用）。
   const maxSyncItems = ctx.config.maxSyncItems ?? MAX_SYNC_ITEMS;
+
+  // F2（审核）：解析/校验连接表并限制规模（bitmap n² 长度校验、行数/邻居数上限），
+  // 畸形帧在更新任何状态之前拒绝（官方 MalformatRpcPacket 同口径）。
+  const maxConnRows = maxSyncItems > 0 ? maxSyncItems : 1024;
+  const maxConnNeighbors = Math.max(
+    Number(ctx.config.maxRoutesPerGroup) > 0 ? Number(ctx.config.maxRoutesPerGroup) : 0, 1024
+  );
+  const connParsed = extractConnRowsChecked(req, maxConnRows, maxConnNeighbors);
+  if (connParsed.malformed) {
+    if (ctx.counters) ctx.counters.routeMalformed = (ctx.counters.routeMalformed || 0) + 1;
+    ctx.log.warn(`SyncRouteInfo malformed conn bitmap/list from=${sourcePeerId}, reject`);
+    sendSyncResponse({
+      isInitiator: false,
+      sessionId: toU64Long(ws._serverSessionId),
+      error: 1,
+    });
+    return;
+  }
   if (maxSyncItems > 0 && items.length > maxSyncItems) {
     if (ctx.counters) ctx.counters.routeFlooded = (ctx.counters.routeFlooded || 0) + 1;
     ctx.log.warn(
@@ -498,12 +523,11 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
       return;
     }
     session = pm.getSession(groupKey, sourcePeerId, true);
-    session.mySessionId = toU64Long(ws._serverSessionId);
     created = true;
-  } else if (session.mySessionId == null) {
-    session.mySessionId = toU64Long(ws._serverSessionId);
   }
   if (session.peerId == null) session.peerId = sourcePeerId;
+  const beforeSessionId = session.dstSessionId;
+  const beforeDstInitiator = session.dstIsInitiator;
   if (!pm.admitInbound(session, reqSessionIdStr, isInitiator)) {
     ctx.log.debug(
       `ignore route sync from stale session generation from=${sourcePeerId} ` +
@@ -516,6 +540,8 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
     });
     return;
   }
+  const stateChanged = beforeSessionId !== session.dstSessionId
+    || beforeDstInitiator !== session.dstIsInitiator;
   session.rpc_rx_count = (session.rpc_rx_count || 0) + 1;
   session.lastContact = nowMs;
 
@@ -573,7 +599,7 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   // 官方语义：存下并转发设备上报的真实连接行（connBitmap / connPeerList
   // 两种格式，魔改版 update_conn_info 双支持）。旧实现忽略该字段、自己编
   // 星形表，导致真实拓扑断流、没连中继的设备被黑洞。
-  const connRows = extractConnRows(req);
+  const connRows = connParsed.rows;
   const connChanged = pm.updateConnInfo(groupKey, connRows, sourcePeerId);
   // E9：对端请求中带来的版本记为对端已持有（不再回显）
   pm.updateDstSavedFromRequest(
@@ -620,10 +646,13 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
 
   // 需要向对端反推本端路由：仅在有新数据/新会话/missing 请求时（避免每次
   // 10s 周期请求都触发一次推送，REVIEW R2 额度约束）
-  if (sourcePeerId === ws._peerId
-      && (created || hasNew || hasChanged || connChanged
-        || missingPeerIds.length > 0 || missingConnPeerIds.length > 0)) {
-    await ctx.pushRoute(ws, false);
+  if (created || stateChanged || hasNew || hasChanged || connChanged
+      || missingPeerIds.length > 0 || missingConnPeerIds.length > 0) {
+    if (sourcePeerId === ws._peerId) {
+      await ctx.pushRoute(ws, false);
+    } else if (ctx.pushRouteToPeer) {
+      await ctx.pushRouteToPeer(groupKey, sourcePeerId, false);
+    }
   }
 }
 
@@ -634,38 +663,57 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
  * - connPeerList: peerConnInfos[{peerId:{peerId,version}, connectedPeerIds}]。
  * 返回 [{peerId, version, connectedPeerIds}]，校验/防投毒在 PeerManager。
  */
-export function extractConnRows(req) {
+export function extractConnRowsChecked(req, maxRows = 0, maxConnected = 0) {
   const rows = [];
-  if (!req) return rows;
+  let malformed = false;
+  if (!req) return { rows, malformed };
+  if (maxRows <= 0) maxRows = 4096;
+  if (maxConnected <= 0) maxConnected = 4096;
   if (req.connBitmap && Array.isArray(req.connBitmap.peerIds)) {
     const ids = req.connBitmap.peerIds;
     const bitmap = req.connBitmap.bitmap || new Uint8Array(0);
     const n = ids.length;
-    for (let r = 0; r < n; r++) {
-      const connectedPeerIds = [];
-      for (let c = 0; c < n; c++) {
-        const i = r * n + c;
-        const byte = bitmap[(i / 8) | 0] || 0;
-        if ((byte >> (i % 8)) & 1) connectedPeerIds.push(Number(ids[c].peerId));
+    const needBytes = Math.ceil((n * n) / 8);
+    if (n > 2048 || (n > 0 && bitmap.length < needBytes)) {
+      malformed = true;
+    } else {
+      const rowCap = Math.min(n, maxRows);
+      for (let r = 0; r < rowCap; r++) {
+        const connectedPeerIds = [];
+        for (let c = 0; c < n; c++) {
+          const i = r * n + c;
+          const byte = bitmap[(i / 8) | 0] || 0;
+          if ((byte >> (i % 8)) & 1) {
+            connectedPeerIds.push(Number(ids[c].peerId));
+            if (connectedPeerIds.length >= maxConnected) break;
+          }
+        }
+        rows.push({
+          peerId: Number(ids[r].peerId),
+          version: Number(ids[r].version) || 0,
+          connectedPeerIds,
+        });
       }
-      rows.push({
-        peerId: Number(ids[r].peerId),
-        version: Number(ids[r].version) || 0,
-        connectedPeerIds,
-      });
     }
   }
   if (req.connPeerList && Array.isArray(req.connPeerList.peerConnInfos)) {
-    for (const info of req.connPeerList.peerConnInfos) {
+    const list = req.connPeerList.peerConnInfos;
+    const rowCap = Math.min(list.length, maxRows);
+    for (let i = 0; i < rowCap; i++) {
+      const info = list[i];
       if (!info || !info.peerId) continue;
       rows.push({
         peerId: Number(info.peerId.peerId),
         version: Number(info.peerId.version) || 0,
-        connectedPeerIds: (info.connectedPeerIds || []).map(Number),
+        connectedPeerIds: (info.connectedPeerIds || []).slice(0, maxConnected).map(Number),
       });
     }
   }
-  return rows;
+  return { rows, malformed };
+}
+
+export function extractConnRows(req) {
+  return extractConnRowsChecked(req).rows;
 }
 
 /**
@@ -779,7 +827,7 @@ async function handleGetGlobalPeerMap(ctx, ws, header, rpcPacket, innerBody) {
     snapshot = ctx.pm.buildGlobalPeerMapSnapshot(groupKey);
     digest = pc.digest;
   }
-  const resp = buildRpcResponse({
+  let resp = buildRpcResponse({
     fromPeer: ctx.config.serverPeerId,
     toPeer: header.fromPeerId,
     reqPacket: rpcPacket,
@@ -788,7 +836,45 @@ async function handleGetGlobalPeerMap(ctx, ws, header, rpcPacket, innerBody) {
       message: { globalPeerMap: snapshot, digest: toU64Long(digest) },
     },
   });
-  ctx.send(ws, buildZC(ctx, header.fromPeerId, PacketType.RpcResp, resp));
+  let zc = buildZC(ctx, header.fromPeerId, PacketType.RpcResp, resp);
+  // F9（审核）：超大 GetGlobalPeerMap 响应不能被出站硬闸静默丢弃（H7），
+  // 必要时逐轮裁剪 directPeers 并重算摘要，保证始终有合法响应。
+  for (let attempt = 0;
+    zc.length > ctx.config.maxMessageBytes && attempt < 6;
+    attempt++) {
+    const trimmed = {};
+    for (const [k, v] of Object.entries(snapshot)) {
+      const dp = v.directPeers || {};
+      const keys = Object.keys(dp);
+      const keep = {};
+      for (let i = 0; i < keys.length; i += 2) keep[keys[i]] = dp[keys[i]];
+      trimmed[k] = { directPeers: keep };
+    }
+    snapshot = trimmed;
+    digest = await computePeerCenterDigest(snapshot);
+    resp = buildRpcResponse({
+      fromPeer: ctx.config.serverPeerId,
+      toPeer: header.fromPeerId,
+      reqPacket: rpcPacket,
+      innerMessage: {
+        type: 'GetGlobalPeerMapResponse',
+        message: { globalPeerMap: snapshot, digest: toU64Long(digest) },
+      },
+    });
+    zc = buildZC(ctx, header.fromPeerId, PacketType.RpcResp, resp);
+  }
+  if (zc.length > ctx.config.maxMessageBytes) {
+    if (ctx.counters) ctx.counters.peerMapOversized = (ctx.counters.peerMapOversized || 0) + 1;
+    ctx.log.warn(`GetGlobalPeerMap response oversized after trim from=${header.fromPeerId}`);
+    resp = buildRpcResponse({
+      fromPeer: ctx.config.serverPeerId,
+      toPeer: header.fromPeerId,
+      reqPacket: rpcPacket,
+      innerMessage: { type: 'GetGlobalPeerMapResponse', message: {} },
+    });
+    zc = buildZC(ctx, header.fromPeerId, PacketType.RpcResp, resp);
+  }
+  ctx.send(ws, zc);
 }
 
 /**
@@ -837,6 +923,31 @@ export async function handleRpcResponse(ctx, ws, header, payload) {
   if (!session) return;
   const txnId = longToString(rpcPacket.transactionId);
   const now = Date.now();
+  const triggerPush = () => {
+    if (responder === ws._peerId) {
+      if (ctx.pushRoute && ws && (ws.readyState === undefined || ws.readyState === 1)) {
+        Promise.resolve(ctx.pushRoute(ws, false)).catch(() => {});
+      }
+    } else if (ctx.pushRouteToPeer) {
+      Promise.resolve(ctx.pushRouteToPeer(groupKey, responder, false)).catch(() => {});
+    }
+  };
+  // F4（审核）：官方 sync_route_with_peer（peer_ospf_route.rs:3559-3567）只处理属于
+  // 当前在途请求且请求快照仍有效的响应；迟到/重复/伪造事务号响应一律忽略，
+  // 不得改写会话状态或清 pending。
+  const pendingMatched = session.pendingTxn
+    && String(session.pendingTxn.txnId) === txnId ? session.pendingTxn : null;
+  if (!pendingMatched) {
+    ctx.log.debug(`ignore unmatched route sync response from=${responder} txn=${txnId}`);
+    return;
+  }
+  if (pendingMatched.stateRevision !== session.stateRevision
+      || pendingMatched.snapshotIsInitiator !== session.weAreInitiator) {
+    session.pendingTxn = null;
+    ctx.log.debug(`discard stale route sync response snapshot from=${responder} txn=${txnId}`);
+    triggerPush();
+    return;
+  }
 
   if (wrapperError != null) {
     ctx.pm.failPendingPush(groupKey, responder, txnId, 2, now);
@@ -859,8 +970,7 @@ export async function handleRpcResponse(ctx, ws, header, payload) {
   }
 
   // F11：session id 变化立即清空 dst_saved（不再用 1s 冷却忽略会话变化）
-  const pendingBefore = session.pendingTxn && String(session.pendingTxn.txnId) === txnId
-    ? session.pendingTxn : null;
+  const pendingBefore = pendingMatched;
   ctx.pm.updateRemoteState(session, longToString(resp.sessionId), !!resp.isInitiator);
   session.lastContact = now;
   if (pendingBefore && !session.pendingTxn) session.pendingTxn = pendingBefore;
@@ -869,9 +979,7 @@ export async function handleRpcResponse(ctx, ws, header, payload) {
     if (commit.needResend) {
       ctx.log.debug(`route sync response missing data from=${responder}, resending`);
     }
-    if (ctx.pushRoute && ws && (ws.readyState === undefined || ws.readyState === 1)) {
-      Promise.resolve(ctx.pushRoute(ws, false)).catch(() => {});
-    }
+    triggerPush();
   }
 }
 

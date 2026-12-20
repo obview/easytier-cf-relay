@@ -998,9 +998,6 @@ export class RelayRoom {
   _touch(ws, now) {
     ws._lastSeen = now;
     ws._serverPingSent = false;
-    // 官方 PeerConnPinger：收到任何入站消息证明连接活跃，清 Pong 等待/失败计数
-    ws._serverPingPending = false;
-    ws._serverPingFailCount = 0;
     // 节流同步 lastSeen 到 attachment（休眠唤醒后仍可判定空闲）。
     // 说明：EasyTier 的 Ping payload 带自增 seq，无法用 setWebSocketAutoResponse
     // 做精确匹配的自动应答（该 API 仅支持固定字节的请求-应答模板），
@@ -1076,6 +1073,12 @@ export class RelayRoom {
       this.counters.errors += 1;
       this._close(ws, WS_CLOSE.MALFORMED, 'malformed');
       return;
+    }
+    // 官方 PeerConnPinger：非 Pong 的入站消息证明连接活跃，清 Pong 等待/失败计数；
+    // Pong 交给 _handlePong 校验 seq 后再清（F9 审核）。
+    if (header.packetType !== PacketType.Pong) {
+      ws._serverPingPending = false;
+      ws._serverPingFailCount = 0;
     }
 
     // EasyTier Secure Mode（Noise XX，SharedNode 身份）：本连接一律走安全桥。
@@ -1339,9 +1342,22 @@ export class RelayRoom {
         // from==连接对端且 to==对端 加密（peer_conn.rs:161-164），经他人连接转发到
         // 中继的明文 RPC 保持明文到达并被本地处理（peer_manager.rs:3259-3405）。
         // 安全边界（R5）：from 必须是本组已知成员 peer id，且不得为中继自身/非法值。
+        // F6（审核）：已知成员收紧为在线连接或 version>0 的真实条目，占位不算；
+        // 多跳明文包若带 ENCRYPTED 标志（官方过滤器不会加密此类包）直接丢弃。
+        if (header.flags & HeaderFlags.ENCRYPTED) {
+          this.counters.secureDropped += 1;
+          this.log.debug(
+            `drop encrypted multihop direct packet conn_peer=${ws._peerId} ` +
+            `from=${fromId} type=${type}`
+          );
+          return;
+        }
         const g = this.pm.getGroup(ws._groupKey);
-        const known = !!(g && (g.peers.has(fromId) || g.infos.has(fromId)
-          || (g.connMap && g.connMap.has(fromId))));
+        const knownInfo = g ? g.infos.get(fromId) : null;
+        const knownConn = g && g.connMap ? g.connMap.get(fromId) : null;
+        const known = !!(g && (g.peers.has(fromId)
+          || (knownInfo && (Number(knownInfo.version) || 0) > 0)
+          || (knownConn && (Number(knownConn.version) || 0) > 0)));
         if (!Number.isInteger(fromId) || fromId <= 0 || fromId === serverPeerId || !known) {
           this.counters.forgeries += 1;
           this.counters.secureForgedDirect = (this.counters.secureForgedDirect || 0) + 1;
@@ -1457,12 +1473,9 @@ export class RelayRoom {
     }
 
     // 发往其他节点：逐字节透传（不解密/不加密）
-    if (type === SECURE_PACKET_TYPE.Ping) {
-      if (header.flags & HeaderFlags.ENCRYPTED) return;
-      this._handlePing(ws, header, payloadOf(buf, header.len));
-      return;
-    }
-    if (type === SECURE_PACKET_TYPE.Pong) return;
+    // F6（审核）：Ping/Pong 是物理连接级活性包，仅处理 to==server 的直达分支；
+    // to!=server 的 Ping/Pong 直接丢弃，避免被利用做载荷反射/放大。
+    if (type === SECURE_PACKET_TYPE.Ping || type === SECURE_PACKET_TYPE.Pong) return;
     if (type === PacketType.Data || type === PacketType.KcpSrc || type === PacketType.KcpDst) {
       if (!this.config.relayData) return;
       this._forward(ws, header, buf);
@@ -1832,6 +1845,11 @@ export class RelayRoom {
     // J2（官方 peer_conn.rs:1492-1508 + tunnel/bandwidth.rs）：合法 40B 窗口报告
     // 请求 Ping 用同 seq 生成 reply=true 响应（中继带 0 统计）；其它 payload 原样回显。
     // liveness 探针回显由 _send/_forward 统一附着（v1.7 B4）。
+    // F6（审核）：限制回显 payload 大小，防放大/反射
+    if (payload && payload.length > 256) {
+      this.log.debug(`drop oversized Ping payload len=${payload.length} from=${header.fromPeerId}`);
+      return;
+    }
     let replyPayload = payload;
     const report = decodeWindowReport(payload, false);
     if (report) {
@@ -2118,52 +2136,97 @@ export class RelayRoom {
     this._pushRouteNow(ws, forceFull, opts);
   }
 
+  /**
+   * 按逻辑 peer id 推送路由（F3）：直连 peer 走其 socket（_send 加密边界），
+   * 非直连（K1 多跳逻辑源）经 _sendToPeerByRoute 按下一跳转发。
+   */
+  _pushRouteToPeer(groupKey, peerId, forceFull, opts = null) {
+    if (groupKey == null || peerId == null) return;
+    const estimate = this.pm.connVersionPushEstimate(groupKey);
+    if (this.pm.connVersionNeedsFlushBeforePush(estimate)) {
+      return this._flushState().then((ok) => {
+        if (!ok) {
+          this.log.warn(
+            `route push deferred: conn version highWater not persisted group=${groupKey}`
+          );
+          return;
+        }
+        const recheck = this.pm.connVersionPushEstimate(groupKey);
+        if (this.pm.connVersionNeedsFlushBeforePush(recheck)) {
+          return this._pushRouteToPeer(groupKey, peerId, forceFull, opts);
+        }
+        const direct = this.pm.getPeer(groupKey, peerId) || null;
+        this._pushRouteNowForPeer(groupKey, peerId, forceFull, opts, direct);
+      });
+    }
+    const direct = this.pm.getPeer(groupKey, peerId) || null;
+    this._pushRouteNowForPeer(groupKey, peerId, forceFull, opts, direct);
+  }
+
   _pushRouteNow(ws, forceFull, opts = null) {
     if (ws._peerId == null || ws._groupKey == null) return;
+    this._pushRouteNowForPeer(ws._groupKey, ws._peerId, forceFull, opts, ws);
+  }
+
+  _pushRouteNowForPeer(groupKey, peerId, forceFull, opts = null, directWs = null) {
     const now = Date.now();
-    const existingSession = this.pm.getSession(ws._groupKey, ws._peerId, false);
+    const existingSession = this.pm.getSession(groupKey, peerId, false);
     // F8/E10：同一会话只允许一个在途推送事务；等响应或 alarm 重试/超时后再推
     if (existingSession && existingSession.pendingTxn) return;
+    const session = existingSession || this.pm.getSession(groupKey, peerId, true);
     const built = this.pm.buildRoutePush(
-      ws._groupKey, ws._peerId, forceFull,
-      ws._weAreInitiator, ws._serverSessionId || (ws._serverSessionId = randomU64Long()), now,
+      groupKey, peerId, forceFull,
+      !!session.weAreInitiator, session.mySessionId, now,
       opts
     );
-    if (!built) return;
+    if (!built) {
+      if (session.needSyncInitiatorInfo) session.needSyncInitiatorInfo = false;
+      return;
+    }
     // wire 层重组：有原始字节的 RoutePeerInfo 逐字节搬运（保留未知字段）
     const innerBytes = encodeRoutePush(built);
     const txnId = randomU64Long();
+    const domain = (directWs && directWs._domainName)
+      || (() => {
+        const idx = String(groupKey).lastIndexOf(':');
+        return idx > 0 ? String(groupKey).slice(0, idx) : String(groupKey);
+      })();
     const rpcBytes = buildRpcRequest({
       fromPeer: this.config.serverPeerId,
-      toPeer: ws._peerId,
+      toPeer: peerId,
       transactionId: txnId,
       descriptor: {
         // 官方语义：proto_name = prost 服务短名，与 service_name 相同
         protoName: 'OspfRouteRpc',
         serviceName: 'OspfRouteRpc',
         methodIndex: 1, // 官方 1-based：SyncRouteInfo 是 OspfRouteRpc 的第 1 个方法
-        domainName: ws._domainName || '',
+        domainName: domain,
       },
       innerBytes,
-      domainName: ws._domainName || 'public_server',
+      domainName: domain || 'public_server',
     });
     if (!this._devPauseSecureSend) {
       this.pm.recordPendingPush(
-        ws._groupKey, ws._peerId, longToString(txnId), rpcBytes, built, now
+        groupKey, peerId, longToString(txnId), rpcBytes, built, now
       );
     }
-    this._send(ws, buildPacket(
-      this.config.serverPeerId, ws._peerId, PacketType.RpcReq, rpcBytes
-    ));
+    const packet = buildPacket(
+      this.config.serverPeerId, peerId, PacketType.RpcReq, rpcBytes
+    );
+    if (directWs && directWs._peerId === peerId) {
+      this._send(directWs, packet);
+    } else {
+      this._sendToPeerByRoute(groupKey, peerId, packet);
+    }
     // Step 1（A1/A3/E14）：服务端自身 RoutePeerInfo 内容变化或 3600s 周期刷新导致
     // 版本递增时，持久化新版本并通知组内其他连接（官方 update_my_infos →
     // sync_now 广播，peer_ospf_route.rs:4445-4455）。
     if (built.serverInfoBumped) {
       this._markDirty();
       this.log.info(
-        `server route info bumped group=${ws._groupKey} version=${this.pm.buildServerInfo(ws._groupKey).version}`
+        `server route info bumped group=${groupKey} version=${this.pm.buildServerInfo(groupKey).version}`
       );
-      Promise.resolve(this._broadcast(ws._groupKey, ws._peerId)).catch(() => {});
+      Promise.resolve(this._broadcast(groupKey, peerId)).catch(() => {});
     }
   }
 
@@ -2205,6 +2268,8 @@ export class RelayRoom {
       send: (ws, bytes) => this._send(ws, bytes),
       sendToPeer: (groupKey, toPeerId, bytes) => this._sendToPeerByRoute(groupKey, toPeerId, bytes),
       pushRoute: (ws, forceFull) => this._pushRoute(ws, forceFull),
+      pushRouteToPeer: (groupKey, peerId, forceFull) =>
+        this._pushRouteToPeer(groupKey, peerId, forceFull),
       broadcast: (groupKey, excludePeerId) => this._broadcast(groupKey, excludePeerId),
       close: (ws, code, reason) => this._close(ws, code, reason),
       // 冷却戳写入后由 RPC 层立即持久化（防休眠重启丢失）
@@ -2410,12 +2475,10 @@ export class RelayRoom {
     // session_task/clean_dst_saved_map/clear_stale_dst_initiator 语义）
     const syncMaint = this.pm.routeSyncMaintenance(now);
     for (const r of syncMaint.retries) {
-      const target = this.pm.getPeer(r.groupKey, r.peerId);
-      if (!target || target.readyState !== WS_OPEN) continue;
       this.log.info(
         `route push retry group=${r.groupKey} peer=${r.peerId} attempt=${r.attempt}`
       );
-      this._send(target, buildPacket(
+      this._sendToPeerByRoute(r.groupKey, r.peerId, buildPacket(
         this.config.serverPeerId, r.peerId, PacketType.RpcReq, r.rpcBytes
       ));
     }
@@ -2430,10 +2493,7 @@ export class RelayRoom {
             `relay initiator elected group=${gk} peer=${el.current} prev=${el.previous}`
           );
           if (el.current != null) {
-            const target = this.pm.getPeer(gk, el.current);
-            if (target && target.readyState === WS_OPEN) {
-              await this._pushRoute(target, false, { forceSend: true });
-            }
+            await this._pushRouteToPeer(gk, el.current, false, { forceSend: true });
           }
         }
       }
@@ -2442,11 +2502,34 @@ export class RelayRoom {
         if (!g) continue;
         for (const [pid, session] of Array.from(g.sessions)) {
           if (!session.weAreInitiator) continue;
-          const target = this.pm.getPeer(gk, pid);
-          if (!target || target.readyState !== WS_OPEN) continue;
           if (session.pendingTxn) continue;
           if (now - (session.lastInitiatorSyncAt || 0) < 10_000) continue;
-          await this._pushRoute(target, false, { forceSend: true });
+          await this._pushRouteToPeer(gk, pid, false, { forceSend: true });
+        }
+      }
+    }
+    // F5（审核）：消费 needSyncInitiatorInfo——失败/超限后最多再补发 2 轮
+    // （每轮仍受事务 3 次尝试约束），无未确认数据时 build 返回 null 即清标，
+    // 不产生无限重试/额外高频唤醒（复用本 alarm，REVIEW R2）。
+    for (const gk of Array.from(this.pm.groups.keys())) {
+      const g = this.pm.getGroup(gk);
+      if (!g) continue;
+      for (const [pid, session] of Array.from(g.sessions)) {
+        if (!session.needSyncInitiatorInfo || session.pendingTxn) continue;
+        if (now - (session.lastNeedSyncAt || 0) < 3000) continue;
+        if ((session.needSyncAttempts || 0) >= 2) {
+          session.needSyncInitiatorInfo = false;
+          this.log.warn(
+            `route sync resync attempts exhausted group=${gk} peer=${pid}`
+          );
+          continue;
+        }
+        session.lastNeedSyncAt = now;
+        session.needSyncAttempts = (session.needSyncAttempts || 0) + 1;
+        await this._pushRouteToPeer(gk, pid, false, null);
+        const cur = this.pm.getSession(gk, pid, false);
+        if (cur && cur.needSyncInitiatorInfo && !cur.pendingTxn) {
+          cur.needSyncInitiatorInfo = false;
         }
       }
     }
