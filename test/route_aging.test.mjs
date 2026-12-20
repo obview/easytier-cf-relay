@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PeerManager } from '../src/peer_manager.js';
 import { ROUTE_INFO_TTL_MS, ROUTE_INFO_UNREACHABLE_MS } from '../src/constants.js';
 import { RelayRoom } from '../src/room.js';
-import { handleRpcRequest, buildRpcRequest } from '../src/rpc.js';
+import { handleRpcRequest, buildRpcRequest, encodeRoutePush } from '../src/rpc.js';
 import { toU64Long } from '../src/proto.js';
 import { protoTypes } from '../src/proto.js';
 import { buildPacket } from '../src/packet.js';
@@ -190,6 +190,12 @@ test('C7: connPeerList chosen when target supports it and is smaller; bitmap oth
   const pushList = pm.buildRoutePush(GK, A, true, true, null);
   assert.ok(pushList.connPeerList, 'target supports conn list -> peer list used');
   assert.equal(pushList.connBitmap, null);
+  // 回归：protoTypes 必须导出 RouteConnPeerList，encodeRoutePush 能编码 peerList
+  const encoded = encodeRoutePush(pushList);
+  const decoded = protoTypes().SyncRouteInfoRequest.decode(encoded);
+  assert.ok(decoded.connPeerList, 'encoded SyncRouteInfoRequest must carry connPeerList');
+  assert.equal(decoded.connPeerList.peerConnInfos.length,
+    pushList.connPeerList.peerConnInfos.length);
   assert.deepEqual(
     pushList.connPeerList.peerConnInfos.map((r) => r.peerId.peerId).sort(),
     [SERVER_ID, B].sort()

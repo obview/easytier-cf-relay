@@ -38,6 +38,7 @@ export function protoTypes() {
     SyncRouteInfoResponse: gen.peer_rpc.SyncRouteInfoResponse,
     RoutePeerInfo: gen.peer_rpc.RoutePeerInfo,
     RouteConnBitmap: gen.peer_rpc.RouteConnBitmap,
+    RouteConnPeerList: gen.peer_rpc.RouteConnPeerList,
     RoutePeerInfos: gen.peer_rpc.RoutePeerInfos,
     RouteForeignNetworkInfos: gen.peer_rpc.RouteForeignNetworkInfos,
     ReportPeersRequest: gen.peer_rpc.ReportPeersRequest,
