@@ -33,7 +33,7 @@ import { AuditStore, utcDayStamp } from './audit.js';
 import {
   protoTypes, buildRpcRequest, encodeRoutePush, handleRpcRequest, handleRpcResponse,
 } from './rpc.js';
-import { toU64Long, randomU64Long } from './proto.js';
+import { toU64Long, randomU64Long, longToString } from './proto.js';
 import { bytesToHex, randomBytes } from './siphash.js';
 import { createSecureSession, restoreSecureSession } from './wasm_secure.js';
 import {
@@ -1145,7 +1145,7 @@ export class RelayRoom {
         return;
       case PacketType.RpcResp:
         if (header.toPeerId === this.config.serverPeerId || header.toPeerId === 0) {
-          handleRpcResponse(this._rpcCtx(), ws, header, payload);
+          await handleRpcResponse(this._rpcCtx(), ws, header, payload);
           return;
         }
         this._forward(ws, header, buf);
@@ -1359,7 +1359,7 @@ export class RelayRoom {
         if (type === SECURE_PACKET_TYPE.RpcReq) {
           await handleRpcRequest(this._rpcCtx(), ws, clearHeader, clearPayload);
         } else {
-          handleRpcResponse(this._rpcCtx(), ws, clearHeader, clearPayload);
+          await handleRpcResponse(this._rpcCtx(), ws, clearHeader, clearPayload);
         }
         return;
       }
@@ -1946,16 +1946,22 @@ export class RelayRoom {
 
   _pushRouteNow(ws, forceFull) {
     if (ws._peerId == null || ws._groupKey == null) return;
+    const now = Date.now();
+    const existingSession = this.pm.getSession(ws._groupKey, ws._peerId, false);
+    // F8/E10：同一会话只允许一个在途推送事务；等响应或 alarm 重试/超时后再推
+    if (existingSession && existingSession.pendingTxn) return;
     const built = this.pm.buildRoutePush(
       ws._groupKey, ws._peerId, forceFull,
-      ws._weAreInitiator, ws._serverSessionId
+      ws._weAreInitiator, ws._serverSessionId, now
     );
     if (!built) return;
     // wire 层重组：有原始字节的 RoutePeerInfo 逐字节搬运（保留未知字段）
     const innerBytes = encodeRoutePush(built);
+    const txnId = randomU64Long();
     const rpcBytes = buildRpcRequest({
       fromPeer: this.config.serverPeerId,
       toPeer: ws._peerId,
+      transactionId: txnId,
       descriptor: {
         // 官方语义：proto_name = prost 服务短名，与 service_name 相同
         protoName: 'OspfRouteRpc',
@@ -1966,6 +1972,11 @@ export class RelayRoom {
       innerBytes,
       domainName: ws._domainName || 'public_server',
     });
+    if (!this._devPauseSecureSend) {
+      this.pm.recordPendingPush(
+        ws._groupKey, ws._peerId, longToString(txnId), rpcBytes, built, now
+      );
+    }
     this._send(ws, buildPacket(
       this.config.serverPeerId, ws._peerId, PacketType.RpcReq, rpcBytes
     ));
@@ -2186,6 +2197,20 @@ export class RelayRoom {
         this.log.info(`server route info bumped group=${gk} version=${st.info.version}`);
         await this._broadcast(gk, null);
       }
+    }
+    // Step 2：在途推送超时重试（每事务最多 3 次尝试，REVIEW R2 额度约束；
+    // 另做 60s dst_saved 过期清理与 45s stale initiator 清理，官方
+    // session_task/clean_dst_saved_map/clear_stale_dst_initiator 语义）
+    const syncMaint = this.pm.routeSyncMaintenance(now);
+    for (const r of syncMaint.retries) {
+      const target = this.pm.getPeer(r.groupKey, r.peerId);
+      if (!target || target.readyState !== WS_OPEN) continue;
+      this.log.info(
+        `route push retry group=${r.groupKey} peer=${r.peerId} attempt=${r.attempt}`
+      );
+      this._send(target, buildPacket(
+        this.config.serverPeerId, r.peerId, PacketType.RpcReq, r.rpcBytes
+      ));
     }
     const expiredRoutes = this.pm.cleanupExpiredRouteInfos(now);
     for (const { groupKey, removed } of expiredRoutes) {

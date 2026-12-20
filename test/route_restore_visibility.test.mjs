@@ -66,10 +66,13 @@ class FakeWs {
   close(code, reason) { this.readyState = 3; this.closed = { code, reason }; }
 }
 
+let activeRoom = null;
+
 async function makeRoom(state) {
   const room = new RelayRoom(state, makeEnv());
   await room._initPromise;
   await room._ensureAuditInit();
+  activeRoom = room;
   return room;
 }
 
@@ -223,6 +226,17 @@ class ClientRouteState {
 function drainPushes(ws, client) {
   for (const req of decodeRoutePushes(ws.sent)) client.apply(req);
   ws.sent.length = 0;
+  if (activeRoom && ws._groupKey != null && ws._peerId != null) {
+    const s = activeRoom.pm.getSession(ws._groupKey, ws._peerId, false);
+    if (s && s.pendingTxn) {
+      const pending = s.pendingTxn;
+      const sid = s.dstSessionId || '1001';
+      const isInit = s.dstIsInitiator;
+      activeRoom.pm.updateRemoteState(s, sid, isInit);
+      if (!s.pendingTxn) s.pendingTxn = pending;
+      activeRoom.pm.commitPendingPush(ws._groupKey, ws._peerId, pending.txnId, {}, Date.now());
+    }
+  }
 }
 
 async function seedPreRestoreRoom() {
@@ -389,6 +403,17 @@ test('route push flushes highWater before sending when unsaved window would be e
     syncRequestBytes(PEER_A, 1001n, [peerInfo(PEER_A, { hostname: 'et-cfr-a' })])
   );
   const sentBefore = wsA.sent.length;
+  {
+    const s = room.pm.getSession(wsA._groupKey, wsA._peerId, false);
+    if (s && s.pendingTxn) {
+      const pending = s.pendingTxn;
+      const sid = s.dstSessionId || '1001';
+      const isInit = s.dstIsInitiator;
+      room.pm.updateRemoteState(s, sid, isInit);
+      if (!s.pendingTxn) s.pendingTxn = pending;
+      room.pm.commitPendingPush(wsA._groupKey, wsA._peerId, pending.txnId, {}, Date.now());
+    }
+  }
   const persistedBefore = (await storage.get('room_state')).connVersionHighWater;
   // 模拟未落盘窗口刚好达到上限：下一次推送若不先落盘就会越界
   room.pm.connVersionHighWater = persistedBefore + CONN_VERSION_PERSIST_WINDOW;

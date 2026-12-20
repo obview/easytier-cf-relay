@@ -234,16 +234,31 @@ test('E14: existing member info update (v1 -> v2) is broadcast to other members'
     const hdr = parseHeader(frame);
     await handler(ws, hdr, frame.subarray(16, 16 + hdr.len));
   };
+  const ackAll = () => {
+    for (const ws of [wsA, wsB]) {
+      const s = room.pm.getSession(ws._groupKey, ws._peerId, false);
+      if (!s || !s.pendingTxn) continue;
+      const pending = s.pendingTxn;
+      const sid = s.dstSessionId || '1';
+      const isInit = s.dstIsInitiator;
+      room.pm.updateRemoteState(s, sid, isInit);
+      if (!s.pendingTxn) s.pendingTxn = pending;
+      room.pm.commitPendingPush(ws._groupKey, ws._peerId, pending.txnId, {}, Date.now());
+    }
+  };
   await deliver(wsA, syncReq(A, 1001, { peerId: A, version: 1, hostname: 'a' }));
+  ackAll();
   wsB.sent.length = 0;
 
   // A 再次上报 v1（等版本）→ 不应广播
   await deliver(wsA, syncReq(A, 1001, { peerId: A, version: 1, hostname: 'a' }));
+  ackAll();
   assert.equal(decodeSyncPushes(wsB.sent).filter((r) => (r.peerInfos?.items || []).some((i) => i.peerId === A)).length, 0);
   wsB.sent.length = 0;
 
   // A 上报 v2 → 应立即向 B 推送 A v2
   await deliver(wsA, syncReq(A, 1001, { peerId: A, version: 2, hostname: 'a-v2' }));
+  ackAll();
   const pushes = decodeSyncPushes(wsB.sent);
   const found = pushes.some((r) => (r.peerInfos?.items || []).some((i) => i.peerId === A && i.version === 2));
   assert.ok(found, 'B should receive A v2 update immediately');

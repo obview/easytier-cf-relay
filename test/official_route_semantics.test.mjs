@@ -76,6 +76,8 @@ test('连接行版本严格递增才接受；他报不得覆盖直连成员自�
   const gk = 'net:digest';
   pm.addPeer(gk, A, { readyState: 1 });
   pm.addPeer(gk, B, { readyState: 1 });
+  pm.updatePeerInfo(gk, { peerId: A, version: 1 }, null, 'direct');
+  pm.updatePeerInfo(gk, { peerId: B, version: 1 }, null, 'direct');
   assert.equal(pm.updateConnInfo(gk, [
     { peerId: B, version: 5, connectedPeerIds: [B, C] },
   ], B), true);
@@ -146,6 +148,7 @@ test('真实连接行跨持久化恢复不丢（休眠/唤醒）', () => {
   const pm2 = makeManager();
   pm2.loadPersisted(saved);
   pm2.addPeer(gk, A, { readyState: 1 });
+  pm2.restorePeer(gk, B, { readyState: 1 });
   const push = pm2.buildRoutePush(gk, A, true, true, null);
   assert.equal(edge(push, B, C), 1);
   assert.equal(rowVersion(push, B), 5);

@@ -52,6 +52,14 @@ export const CONN_VERSION_WARN_THRESHOLD = CONN_VERSION_MAX - 0xffff;
 
 /** 官方 peer_ospf_route.rs:718 UPDATE_PEER_INFO_PERIOD = 3600s */
 export const UPDATE_PEER_INFO_PERIOD_MS = 3600_000;
+/** 官方 VersionAndTouchTime::is_expired（peer_ospf_route.rs:1974-1976）= 60s */
+export const DST_SAVED_TOUCH_MS = 60_000;
+/** 官方 BaseController timeout_ms(3000)（peer_ospf_route.rs:3530-3532） */
+export const ROUTE_RETRY_TIMEOUT_MS = 3_000;
+/** REVIEW R2：每事务最多 3 次尝试（首发送 + 最多 2 次重试） */
+export const ROUTE_MAX_ATTEMPTS = 3;
+/** 官方 INITIATOR_SESSION_LIVENESS_TIMEOUT = 45s（peer_ospf_route.rs:1984） */
+export const INITIATOR_LIVENESS_TIMEOUT_MS = 45_000;
 
 /** base64 -> Uint8Array（Workers 与 Node 均有 atob；非法输入返回 null） */
 function base64ToBytes(b64) {
@@ -464,6 +472,7 @@ export class PeerManager {
     if (!Array.isArray(rows) || rows.length === 0) return false;
     const g = this.ensureGroup(groupKey);
     if (!g.connMap) g.connMap = new Map();
+    const nowMs = Date.now();
     const capRows = this.config.maxRoutesPerGroup > 0
       ? this.config.maxRoutesPerGroup : 256;
     let changed = false;
@@ -472,6 +481,14 @@ export class PeerManager {
       const version = Number(row && row.version);
       if (!Number.isInteger(pid) || pid <= 0 || pid === this.config.serverPeerId) continue;
       if (!Number.isInteger(version) || version < 0 || version > CONN_VERSION_MAX) continue;
+      // B8（官方 fill_empty_peer_info，peer_ospf_route.rs:1282-1309,1434-1465）：
+      // conn bitmap/list 引用的所有 peer（行自身 + connected）先建 version=0 占位
+      // info/conn 行，后续可经 missing 列表向发送方补要详情。
+      this._fillEmptyPeerInfo(g, pid, nowMs);
+      for (const rawCid of row.connectedPeerIds || []) {
+        const cid = Number(rawCid);
+        if (Number.isInteger(cid) && cid > 0) this._fillEmptyPeerInfo(g, cid, nowMs);
+      }
       const selfReported = pid === reporterPid;
       const existing = g.connMap.get(pid);
       if (!selfReported && g.peers.has(pid)) continue; // 直连成员只认自报
@@ -493,6 +510,35 @@ export class PeerManager {
       changed = true;
     }
     return changed;
+  }
+
+  /** 官方 fill_empty_peer_info（peer_ospf_route.rs:1282-1309）：补 version=0 占位 */
+  _fillEmptyPeerInfo(g, pid, nowMs = Date.now()) {
+    if (!Number.isInteger(pid) || pid <= 0 || pid === this.config.serverPeerId) return;
+    if (!g.connMap) g.connMap = new Map();
+    if (!g.infos.has(pid)) {
+      g.infos.set(pid, {
+        peerId: pid,
+        cost: 0,
+        version: 0,
+        lastUpdate: tsFromMs(nowMs),
+        easytierVersion: '',
+        networkLength: 24,
+        peerRouteId: Long.fromNumber(0, true),
+        groups: [],
+      });
+      g.infoSource.set(pid, 'transit');
+      g.infoUpdatedAt.set(pid, nowMs);
+    }
+    if (!g.connMap.has(pid)) {
+      g.connMap.set(pid, {
+        connected: new Set(),
+        version: 0,
+        updatedAt: nowMs,
+        selfReported: false,
+        placeholder: true,
+      });
+    }
   }
 
   /** 服务端自身连接行：只标真实直连的 peer；集合变化才推进版本。 */
@@ -772,6 +818,68 @@ export class PeerManager {
     return { isNew: false, changed: false, rejected: false };
   }
 
+  /**
+   * 官方 check_duplicate_peer_id（peer_ospf_route.rs:1329-1361）：
+   * - 收到自称本端（server）peer id、route_id 不同且版本更高 → DuplicatePeerId；
+   * - 对端（逻辑源）自报自身条目 route_id 与本地已有不同且版本更低 → DuplicatePeerId。
+   * 中继作为 public server 不 panic，返回错误码由响应带回（F3/B5）。
+   */
+  checkDuplicatePeerId(groupKey, sourcePeerId, info) {
+    if (!info || typeof info.peerId !== 'number') return null;
+    const g = this.ensureGroup(groupKey);
+    const pid = info.peerId;
+    const incomingVer = Number(info.version) || 0;
+    const incomingRid = longToString(info.peerRouteId);
+    if (pid === this.config.serverPeerId) {
+      const id = this.ensureGroupServerIdentity(g);
+      const currentVersion = g.serverInfo ? Number(g.serverInfo.version) || 0 : 0;
+      if (incomingRid !== longToString(id.peerRouteId) && incomingVer > currentVersion) {
+        return 'duplicate';
+      }
+      return null;
+    }
+    if (pid === sourcePeerId) {
+      const existing = g.infos.get(pid);
+      if (!existing) return null;
+      const existingRid = longToString(existing.peerRouteId);
+      const existingVer = Number(existing.version) || 0;
+      if (incomingRid !== existingRid && incomingVer < existingVer) return 'duplicate';
+    }
+    return null;
+  }
+
+  /**
+   * 官方 collect_missing_peer_ids（peer_ospf_route.rs:2972-3035）：
+   * 基于接受的 conn_info 收集引用到的 peer id，报告本地缺失（无记录或 version=0）
+   * 的 peer_info / conn 行。session.missingPeerIds 作为跨请求闩锁保留直到补齐。
+   */
+  collectMissingPeerIds(groupKey, session, connRows) {
+    const g = this.ensureGroup(groupKey);
+    const missing = session.missingPeerIds;
+    for (const row of connRows || []) {
+      if (!row) continue;
+      if (Number.isInteger(row.peerId)) missing.add(Number(row.peerId));
+      for (const cid of row.connectedPeerIds || []) {
+        if (Number.isInteger(cid)) missing.add(Number(cid));
+      }
+    }
+    if (missing.size === 0) return { missingPeerIds: [], missingConnPeerIds: [] };
+    const missingPeerIds = [];
+    const missingConnPeerIds = [];
+    for (const pid of Array.from(missing)) {
+      if (pid === this.config.serverPeerId) { missing.delete(pid); continue; }
+      const info = g.infos.get(pid);
+      const conn = g.connMap ? g.connMap.get(pid) : null;
+      if (!info && !conn) { missing.delete(pid); continue; }
+      const missingInfo = !info || (Number(info.version) || 0) === 0;
+      const missingConn = !conn || (Number(conn.version) || 0) === 0;
+      if (missingInfo) missingPeerIds.push(pid);
+      if (missingConn) missingConnPeerIds.push(pid);
+      if (!missingInfo && !missingConn) missing.delete(pid);
+    }
+    return { missingPeerIds, missingConnPeerIds };
+  }
+
   // ---------- 路由条目老化（幽灵清除，官方 clear_expired_peer 语义） ----------
 
   /**
@@ -854,32 +962,339 @@ export class PeerManager {
     const g = this.ensureGroup(groupKey);
     let s = g.sessions.get(peerId);
     if (!s && create) {
-      s = {
-        mySessionId: null, // 本端（服务端）会话 id，按连接存在；此处缓存最近一次
-        dstSessionId: null, // 对端会话 id
-        sentVersions: new Map(),
-        lastBitmapSig: null,
-        lastForeignSig: null,
-        lastTouch: Date.now(),
-      };
+      s = this._newSession(peerId);
       g.sessions.set(peerId, s);
     }
     if (s) s.lastTouch = Date.now();
     return s;
   }
 
+  /** 新建 per-peer 路由同步会话状态（对齐官方 SyncRouteSession 字段，
+   *  peer_ospf_route.rs:1989-2030；只保留内存态，会话角色随重连重建） */
+  _newSession(peerId) {
+    const now = Date.now();
+    return {
+      peerId,
+      mySessionId: null, // 本端会话 id（Long）
+      dstSessionId: null, // 对端会话 id（十进制字符串；null 等价官方 0）
+      weAreInitiator: false,
+      dstIsInitiator: false,
+      stateRevision: 0,
+      lastContact: now,
+      lastTouch: now,
+      lastSyncSuccAt: null,
+      lastCleanAt: now,
+      // dst_saved_*：VersionAndTouchTime（60s 未 touch 过期，E8）
+      savedPeerInfo: new Map(),
+      savedConn: new Map(),
+      savedForeign: new Map(),
+      // 不可达/缺失待补发队列（E11）
+      unreachablePeerInfo: new Map(),
+      unreachableConn: new Map(),
+      // 因 saved 过期而需绕过 last_sync_succ_timestamp 游标的 peer（E8+E13）
+      expiredPeerInfo: new Set(),
+      expiredConn: new Set(),
+      // 连接表引用但本地缺数据的 peer（F6）
+      missingPeerIds: new Set(),
+      // 在途出站 RPC 事务（F8/E10；单一在途，响应/超时重试后释放）
+      pendingTxn: null,
+      needSyncInitiatorInfo: false,
+      // 兼容 Step 7 前保留的 foreign 签名去重
+      lastForeignSig: null,
+    };
+  }
+
   /**
-   * 对端 SyncRouteInfoResponse 确认。会话 id 变化 -> 全量重同步。
+   * 官方 update_remote_state_locked（peer_ospf_route.rs:2203-2227）：
+   * session_id 变化清空 dst_saved / 待补发 / missing；角色变化更新状态；
+   * 两者任一变化递增 state_revision。
    */
-  onRouteSessionAck(groupKey, peerId, remoteSessionId) {
-    const s = this.getSession(groupKey, peerId, true);
-    const idStr = longToString(remoteSessionId);
-    if (s.dstSessionId !== idStr) {
-      s.dstSessionId = idStr;
-      s.sentVersions.clear();
-      s.lastBitmapSig = null;
-      s.lastForeignSig = null;
+  updateRemoteState(session, sessionIdStr, isInitiator) {
+    const sid = sessionIdStr == null ? null : String(sessionIdStr);
+    const sessionIdChanged = sid !== session.dstSessionId;
+    const initiatorChanged = !!isInitiator !== session.dstIsInitiator;
+    if (sessionIdChanged) {
+      session.dstSessionId = sid;
+      session.savedPeerInfo.clear();
+      session.savedConn.clear();
+      session.savedForeign.clear();
+      session.unreachablePeerInfo.clear();
+      session.unreachableConn.clear();
+      session.expiredPeerInfo.clear();
+      session.expiredConn.clear();
+      session.missingPeerIds.clear();
+      session.lastSyncSuccAt = null;
+      session.pendingTxn = null;
     }
+    if (initiatorChanged) session.dstIsInitiator = !!isInitiator;
+    if (sessionIdChanged || initiatorChanged) session.stateRevision += 1;
+    return { sessionIdChanged, initiatorChanged };
+  }
+
+  /** 官方 admit_inbound_locked（peer_ospf_route.rs:2232-2253） */
+  admitInbound(session, sessionIdStr, isInitiator) {
+    const current = session.dstSessionId;
+    const sid = sessionIdStr == null ? null : String(sessionIdStr);
+    if (sid === current && current != null) {
+      this.updateRemoteState(session, sid, isInitiator);
+      return true;
+    }
+    if ((current == null || current === '0') && !isInitiator && session.weAreInitiator) {
+      this.updateRemoteState(session, sid, false);
+      return true;
+    }
+    if (!isInitiator || session.dstIsInitiator) return false;
+    this.updateRemoteState(session, sid, true);
+    return true;
+  }
+
+  /** 官方 clear_dst_initiator_if_session_unchanged_locked（:2272-2282） */
+  clearDstInitiatorIfSessionUnchanged(session, expectedDstSessionId) {
+    if (session.dstSessionId !== expectedDstSessionId) return false;
+    this.updateRemoteState(session, expectedDstSessionId, false);
+    return true;
+  }
+
+  /** 官方 response 错误处理：Stopped 且我方非 initiator 时清对端 initiator 角色 */
+  handleRouteResponseError(session, pending, errorCode) {
+    if (errorCode === 1) { // SyncRouteInfoError.Stopped
+      if (pending && !pending.isInitiator) {
+        this.clearDstInitiatorIfSessionUnchanged(session, pending.expectedDstSessionId);
+      }
+      return 'stopped';
+    }
+    if (errorCode === 0) { // DuplicatePeerId（public server 容错，不 panic）
+      return 'duplicate';
+    }
+    session.needSyncInitiatorInfo = true;
+    return 'error';
+  }
+
+  // ----- dst_saved（VersionAndTouchTime，60s 过期） -----
+
+  _savedSet(map, key, version, nowMs) {
+    const v = Number(version) || 0;
+    const old = map.get(key);
+    if (!old) {
+      map.set(key, { version: v, touchAt: nowMs });
+    } else {
+      if (v > old.version) old.version = v;
+      old.touchAt = nowMs;
+    }
+  }
+
+  _savedTouch(map, key, nowMs) {
+    const e = map.get(key);
+    if (e) e.touchAt = nowMs;
+    return e;
+  }
+
+  checkSavedPeerInfo(session, peerId, version, nowMs) {
+    if (!version || peerId === session.peerId) return true;
+    const e = this._savedTouch(session.savedPeerInfo, peerId, nowMs);
+    return !!e && e.version >= version;
+  }
+
+  checkSavedConn(session, peerId, version, nowMs) {
+    if (!version || peerId === session.peerId) return true;
+    const e = this._savedTouch(session.savedConn, peerId, nowMs);
+    return !!e && e.version >= version;
+  }
+
+  checkSavedForeign(session, key, version, nowMs) {
+    if (!version) return true;
+    const e = this._savedTouch(session.savedForeign, key, nowMs);
+    return !!e && e.version >= version;
+  }
+
+  /** 收到对端请求：对端已持有请求中数据的版本（E9，官方 :4158,4169,4186） */
+  updateDstSavedFromRequest(session, peerInfos, connRows, foreignInfos, fromPeerId, nowMs) {
+    for (const info of peerInfos || []) {
+      if (!info || typeof info.peerId !== 'number' || info.peerId === fromPeerId) continue;
+      this._savedSet(session.savedPeerInfo, info.peerId, Number(info.version) || 0, nowMs);
+    }
+    for (const row of connRows || []) {
+      if (!row || row.peerId === fromPeerId || row.peerId === this.config.serverPeerId) continue;
+      this._savedSet(session.savedConn, row.peerId, Number(row.version) || 0, nowMs);
+    }
+    const infos = foreignInfos && Array.isArray(foreignInfos.infos) ? foreignInfos.infos : [];
+    for (const it of infos) {
+      if (!it || !it.key || !it.value) continue;
+      if (Number(it.key.peerId) === fromPeerId) continue;
+      const key = `${Number(it.key.peerId)}:${String(it.key.networkName || '')}`;
+      this._savedSet(session.savedForeign, key, Number(it.value.version) || 0, nowMs);
+    }
+  }
+
+  /** 官方 clean_dst_saved_map（:2308-2320）：60s 未 touch 的条目过期重发 */
+  cleanDstSavedMap(session, nowMs) {
+    for (const [pid, e] of session.savedPeerInfo) {
+      if (nowMs - e.touchAt > DST_SAVED_TOUCH_MS) {
+        session.savedPeerInfo.delete(pid);
+        session.expiredPeerInfo.add(pid);
+      }
+    }
+    for (const [pid, e] of session.savedConn) {
+      if (nowMs - e.touchAt > DST_SAVED_TOUCH_MS) {
+        session.savedConn.delete(pid);
+        session.expiredConn.add(pid);
+      }
+    }
+    for (const [k, e] of session.savedForeign) {
+      if (nowMs - e.touchAt > DST_SAVED_TOUCH_MS) session.savedForeign.delete(k);
+    }
+    session.lastCleanAt = nowMs;
+  }
+
+  // ----- 在途事务 / 重试（F8/E10/E6；REVIEW R2：上限 3 次、仅待确认时） -----
+
+  recordPendingPush(groupKey, peerId, txnId, rpcBytes, built, nowMs = Date.now()) {
+    const session = this.getSession(groupKey, peerId, true);
+    session.pendingTxn = {
+      txnId: String(txnId),
+      rpcBytes,
+      createdAt: nowMs,
+      lastAttemptAt: nowMs,
+      attempts: 1,
+      sent: built.sent || { peerInfos: [], connRows: [], foreign: [] },
+      isInitiator: !!built.isInitiator,
+      expectedDstSessionId: session.dstSessionId,
+      cursorAt: nowMs,
+    };
+    session.needSyncInitiatorInfo = false;
+    return session.pendingTxn;
+  }
+
+  /** 成功响应：提交 dst_saved、推进 last_sync_succ_timestamp、处理 missing（F5/F6） */
+  commitPendingPush(groupKey, peerId, txnId, resp, nowMs = Date.now()) {
+    const g = this.groups.get(groupKey);
+    const session = g ? g.sessions.get(peerId) : null;
+    const result = { committed: false, needResend: false };
+    if (!session || !session.pendingTxn) return result;
+    if (String(session.pendingTxn.txnId) !== String(txnId)) return result;
+    const pending = session.pendingTxn;
+    session.pendingTxn = null;
+    const sent = pending.sent || { peerInfos: [], connRows: [], foreign: [] };
+    for (const it of sent.peerInfos || []) {
+      if (!it || it.peerId === peerId) continue;
+      this._savedSet(session.savedPeerInfo, it.peerId, it.version, nowMs);
+      session.expiredPeerInfo.delete(it.peerId);
+      const pendingVer = session.unreachablePeerInfo.get(it.peerId);
+      if (pendingVer != null && (Number(it.version) || 0) >= pendingVer) {
+        session.unreachablePeerInfo.delete(it.peerId);
+      }
+      session.missingPeerIds.delete(it.peerId);
+    }
+    for (const it of sent.connRows || []) {
+      if (!it || it.peerId === peerId) continue;
+      this._savedSet(session.savedConn, it.peerId, it.version, nowMs);
+      session.expiredConn.delete(it.peerId);
+      const pendingVer = session.unreachableConn.get(it.peerId);
+      if (pendingVer != null && (Number(it.version) || 0) >= pendingVer) {
+        session.unreachableConn.delete(it.peerId);
+      }
+    }
+    for (const it of sent.foreign || []) {
+      if (!it || !it.key) continue;
+      this._savedSet(session.savedForeign, it.key, it.version, nowMs);
+    }
+    session.lastSyncSuccAt = pending.cursorAt;
+    session.lastContact = nowMs;
+    session.lastTouch = nowMs;
+    result.committed = true;
+
+    // F6：请求缺失数据（清 saved 入 pending 队列，绕过时间游标直到确认）
+    const missingPeer = Array.isArray(resp.missingPeerIds) ? resp.missingPeerIds.map(Number) : [];
+    const missingConn = Array.isArray(resp.missingConnPeerIds)
+      ? resp.missingConnPeerIds.map(Number) : [];
+    for (const pid of missingPeer) {
+      if (!Number.isInteger(pid) || pid === peerId) continue;
+      const info = g.infos.get(pid);
+      if (!info || !(Number(info.version) > 0)) continue;
+      session.savedPeerInfo.delete(pid);
+      session.expiredPeerInfo.add(pid);
+      session.unreachablePeerInfo.set(pid, Number(info.version));
+      result.needResend = true;
+    }
+    for (const pid of missingConn) {
+      if (!Number.isInteger(pid) || pid === peerId) continue;
+      const serverRow = pid === this.config.serverPeerId ? this._serverConnRow(g) : null;
+      const row = serverRow || (g.connMap ? g.connMap.get(pid) : null);
+      if (!row || !(Number(row.version) > 0)) continue;
+      session.savedConn.delete(pid);
+      session.expiredConn.add(pid);
+      session.unreachableConn.set(pid, Number(row.version));
+      result.needResend = true;
+    }
+    return result;
+  }
+
+  /** 处理错误响应（F5） */
+  failPendingPush(groupKey, peerId, txnId, errorCode, nowMs = Date.now()) {
+    const g = this.groups.get(groupKey);
+    const session = g ? g.sessions.get(peerId) : null;
+    if (!session || !session.pendingTxn) return null;
+    if (String(session.pendingTxn.txnId) !== String(txnId)) return null;
+    const pending = session.pendingTxn;
+    const action = this.handleRouteResponseError(session, pending, errorCode);
+    if (action === 'error') {
+      // 非 Stopped/Duplicate 的失败：保留在途事务等待 alarm 重试（总上限 3 次）
+      pending.lastAttemptAt = nowMs;
+      return action;
+    }
+    session.pendingTxn = null;
+    return action;
+  }
+
+  /**
+   * alarm 周期维护：
+   * - 超时未确认的推送最多重试到 ROUTE_MAX_ATTEMPTS（3 次），超限放弃；
+   * - 60s 过期清理 dst_saved_map（E8）；
+   * - 响应方 45s 无交互清 stale dst initiator（E7，Step 6 启用）。
+   * @returns {{retries:{groupKey:string,peerId:number,rpcBytes:Uint8Array,attempt:number}[]}}
+   */
+  routeSyncMaintenance(nowMs = Date.now()) {
+    const retries = [];
+    for (const [gk, g] of this.groups) {
+      for (const [pid, session] of g.sessions) {
+        if (session.pendingTxn) {
+          const p = session.pendingTxn;
+          if (nowMs - p.lastAttemptAt > ROUTE_RETRY_TIMEOUT_MS) {
+            if (p.attempts >= ROUTE_MAX_ATTEMPTS) {
+              session.pendingTxn = null;
+              session.needSyncInitiatorInfo = true;
+              this._warnVersion(
+                `route push txn=${p.txnId} peer=${pid} group=${gk} failed after ${p.attempts} attempts`
+              );
+            } else {
+              p.attempts += 1;
+              p.lastAttemptAt = nowMs;
+              retries.push({
+                groupKey: gk, peerId: pid, rpcBytes: p.rpcBytes, attempt: p.attempts,
+              });
+            }
+          }
+        }
+        if (nowMs - (session.lastCleanAt || 0) > DST_SAVED_TOUCH_MS) {
+          this.cleanDstSavedMap(session, nowMs);
+        }
+        if (this.clearStaleDstInitiator(session, nowMs)) {
+          this._warnVersion(
+            `initiator route sync liveness timeout peer=${pid} group=${gk} ` +
+            '(45s without contact, clearing stale initiator role)'
+          );
+        }
+      }
+    }
+    return { retries };
+  }
+
+  /** 官方 clear_stale_dst_initiator（peer_ospf_route.rs:2291-2306） */
+  clearStaleDstInitiator(session, nowMs) {
+    if (!session.dstIsInitiator || session.weAreInitiator) return false;
+    if (nowMs - (session.lastContact || 0) < INITIATOR_LIVENESS_TIMEOUT_MS) return false;
+    this.updateRemoteState(session, session.dstSessionId, false);
+    return true;
   }
 
   _maybeCleanSessions() {
@@ -896,71 +1311,157 @@ export class PeerManager {
   // ---------- 路由推送构造 ----------
 
   /**
+   * 构建 OSPF 有向拓扑（官方 peer_ospf_route.rs:296-350 build_peer_graph_from_snapshot）：
+   * 节点 = 服务端自身 + peer_infos 中 version != 0 的 peer；边 = 各节点 conn_map
+   * 行（服务端自身行取当前直连 peers）中指向已存在节点的 connected_peers。
+   * @returns {{nodes:Set<number>, adj:Map<number,Set<number>>, reachable:Set<number>}}
+   */
+  buildTopology(g) {
+    const myId = this.config.serverPeerId;
+    const nodes = new Set([myId]);
+    for (const [pid, info] of g.infos) {
+      if ((Number(info && info.version) || 0) !== 0) nodes.add(pid);
+    }
+    const adj = new Map();
+    const addEdges = (src, connected) => {
+      let set = adj.get(src);
+      if (!set) { set = new Set(); adj.set(src, set); }
+      for (const dst of connected || []) {
+        if (dst !== src && nodes.has(dst)) set.add(dst);
+      }
+    };
+    const serverRow = this._serverConnRow(g);
+    addEdges(myId, serverRow.connected);
+    if (g.connMap) {
+      for (const [pid, row] of g.connMap) {
+        if (nodes.has(pid)) addEdges(pid, row.connected);
+      }
+    }
+    // BFS 从服务端自身出发求可达集合（官方 route_table.topology_peer_reachable）
+    const reachable = new Set([myId]);
+    const queue = [myId];
+    while (queue.length) {
+      const cur = queue.shift();
+      for (const nxt of adj.get(cur) || []) {
+        if (!reachable.has(nxt)) {
+          reachable.add(nxt);
+          queue.push(nxt);
+        }
+      }
+    }
+    return { nodes, adj, reachable };
+  }
+
+  /** 官方 OspfRouteTable::topology_peer_reachable（peer_ospf_route.rs:265-267） */
+  topologyPeerReachable(g, peerId, topo = null) {
+    if (peerId === this.config.serverPeerId) return true;
+    const t = topo || this.buildTopology(g);
+    return t.reachable.has(peerId);
+  }
+
+  /**
    * 构造发往 targetPeerId 的路由推送中间结构（由上层 wire 重组为字节）。
+   * 对齐官方 build_route_info/build_conn_info/build_foreign_network_info
+   * （peer_ospf_route.rs:3073-3237）：
+   * - 发送前不提交 dst_saved（E10），只返回本次携带版本供调用方在 RPC 成功后提交；
+   * - 跳过已确认版本（60s touch 过期，E8）与不可达节点（记录待补发，E11）；
+   * - 新于上次成功同步游标的条目才随增量发送（E13）；
+   * - 不发 version=0 的占位 peer info（check_saved_peer_info_update_to_date）。
    *
    * @param {string} groupKey
    * @param {number} targetPeerId
    * @param {boolean} forceFull
    * @param {boolean} weAreInitiator 本端在该会话中的角色
    * @param {Long} serverSessionId 本端（服务端）在该连接上的会话 id
-   * @returns {{myPeerId:number, mySessionId:Long, isInitiator:boolean,
-   *            items:{info:object, raw:Uint8Array|null}[],
-   *            connBitmap:object|null, foreignNetworkInfos:object|null}|null}
+   * @param {number} [nowMs]
    */
-  buildRoutePush(groupKey, targetPeerId, forceFull, weAreInitiator, serverSessionId) {
+  buildRoutePush(groupKey, targetPeerId, forceFull, weAreInitiator, serverSessionId, nowMs = Date.now()) {
     const g = this.ensureGroup(groupKey);
     const session = this.getSession(groupKey, targetPeerId, true);
-    session.mySessionId = serverSessionId;
-    const fullSync = forceFull || !session.dstSessionId;
+    session.peerId = targetPeerId;
+    if (serverSessionId != null) session.mySessionId = serverSessionId;
+    const ignoreSaved = !!forceFull || !session.dstSessionId;
+    if (!ignoreSaved && nowMs - (session.lastCleanAt || 0) > DST_SAVED_TOUCH_MS) {
+      this.cleanDstSavedMap(session, nowMs);
+    }
     const serverInfoState = this.maintainServerInfo(groupKey);
+    if (session.mySessionId == null) session.mySessionId = serverSessionId;
 
-    // 候选 peer 集合：已连接 + 已知信息 + 目标自身 + 服务端
-    const ids = new Set(g.peers.keys());
-    for (const pid of g.infos.keys()) ids.add(pid);
+    const topo = this.buildTopology(g);
+    const reachable = topo.reachable;
+
+    // 1) 增量 peer_infos（server 自身 + 客户端信息；不发 version=0 stub）
+    const items = [];
+    const sentPeerInfos = [];
+    const includedPids = new Set();
+    const tryIncludeInfo = (pid, info, raw, localUpdate) => {
+      if (!info) return;
+      const ver = Number(info.version) || 0;
+      if (ver <= 0 || pid === targetPeerId) return;
+      if (!ignoreSaved) {
+        const bypassCursor = session.unreachablePeerInfo.has(pid)
+          || session.expiredPeerInfo.has(pid) || session.missingPeerIds.has(pid);
+        if (session.lastSyncSuccAt != null && !bypassCursor
+            && (Number(localUpdate) || 0) < session.lastSyncSuccAt) {
+          return;
+        }
+        if (this.checkSavedPeerInfo(session, pid, ver, nowMs)) return;
+      }
+      if (!reachable.has(pid)) {
+        session.unreachablePeerInfo.set(pid, ver);
+        return;
+      }
+      if (includedPids.has(pid)) return;
+      includedPids.add(pid);
+      items.push({ info, raw });
+      sentPeerInfos.push({ peerId: pid, version: ver });
+    };
+    tryIncludeInfo(
+      this.config.serverPeerId, serverInfoState.info, null,
+      g.serverInfo ? g.serverInfo.lastUpdate : nowMs
+    );
+    const sortedInfoPids = Array.from(g.infos.keys()).sort((a, b) => a - b);
+    for (const pid of sortedInfoPids) {
+      tryIncludeInfo(pid, g.infos.get(pid), g.rawInfos.get(pid) ?? null,
+        g.infoUpdatedAt.get(pid) || 0);
+    }
+    // E11：此前因不可达/缺失未发送的条目，恢复可达或补发时重新尝试
+    for (const [pid] of Array.from(session.unreachablePeerInfo)) {
+      const info = pid === this.config.serverPeerId
+        ? serverInfoState.info : g.infos.get(pid);
+      if (!info) {
+        session.unreachablePeerInfo.delete(pid);
+        continue;
+      }
+      if (!ignoreSaved && this.checkSavedPeerInfo(session, pid, Number(info.version) || 0, nowMs)) {
+        session.unreachablePeerInfo.delete(pid);
+        continue;
+      }
+      tryIncludeInfo(pid, info, pid === this.config.serverPeerId ? null : (g.rawInfos.get(pid) ?? null),
+        pid === this.config.serverPeerId ? (g.serverInfo ? g.serverInfo.lastUpdate : nowMs)
+          : (g.infoUpdatedAt.get(pid) || 0));
+    }
+
+    // 2) conn bitmap：只包含可达的 conn_map 行及其 connected peers（C5/C6），
+    // 版本号原样转发（C2/C3）；仅在存在未确认变更或全量时携带（E10）。
+    const serverRow = this._serverConnRow(g);
+    const ids = new Set([this.config.serverPeerId]);
+    const reachableRows = new Map();
+    reachableRows.set(this.config.serverPeerId, serverRow);
     if (g.connMap) {
       for (const [pid, row] of g.connMap) {
-        ids.add(pid);
-        for (const cid of row.connected) ids.add(cid);
+        if (!reachable.has(pid)) {
+          if ((Number(row.version) || 0) > 0) session.unreachableConn.set(pid, row.version);
+          continue;
+        }
+        reachableRows.set(pid, row);
       }
     }
-    ids.add(targetPeerId);
-    ids.add(this.config.serverPeerId);
-    const sortedIds = Array.from(ids)
-      .filter((p) => p !== this.config.serverPeerId)
-      .sort((a, b) => a - b);
-    const allIds = [this.config.serverPeerId, ...sortedIds];
-
-    // 1) 增量 peer_infos（server 自身 + 已上报的客户端信息；不发 stub）
-    const items = [];
-    if (fullSync) session.sentVersions.delete(this.config.serverPeerId);
-    {
-      const serverInfo = serverInfoState.info;
-      const ver = Number(serverInfo.version) || 0;
-      const sent = fullSync ? -1 : session.sentVersions.get(this.config.serverPeerId) ?? -1;
-      if (ver > sent) {
-        items.push({ info: serverInfo, raw: null });
-        session.sentVersions.set(this.config.serverPeerId, ver);
-      }
+    for (const [pid, row] of reachableRows) {
+      ids.add(pid);
+      for (const cid of row.connected) if (cid > 0) ids.add(cid);
     }
-    for (const pid of sortedIds) {
-      if (pid === targetPeerId) continue; // 不回显目标自身
-      const info = g.infos.get(pid);
-      if (!info) continue;
-      const ver = Number(info.version) || 0;
-      const sent = fullSync ? -1 : session.sentVersions.get(pid) ?? -1;
-      if (ver > sent) {
-        items.push({ info, raw: g.rawInfos.get(pid) ?? null });
-        session.sentVersions.set(pid, ver);
-      }
-    }
-
-    // 2) conn bitmap（官方语义，照魔改版 peer_ospf_route.rs 还原）：
-    // 每行 = 该设备上报的真实直连集合（connMap 原样合并转发，版本号用
-    // 设备自己的）；服务端只补自己一行，只标真实直连的 peer。
-    // 没有上报行的 peer 给 version=0 的对角行（官方 build bitmap 对
-    // 仅作为 dst 出现的 peer 同样以 version 0 列入），绝不替别人认领
-    // 连接——旧星形表把 transit peer 画成直连服务端，客户端把包交给
-    // 中继后被静默丢弃（黑洞），且大版本号覆盖设备真实行致拓扑断流。
+    const allIds = Array.from(ids).sort((a, b) => a - b);
     const N = allIds.length;
     const bitmap = new Uint8Array(Math.ceil((N * N) / 8));
     const idx = new Map(allIds.map((p, i) => [p, i]));
@@ -968,11 +1469,8 @@ export class PeerManager {
       const i = r * N + c;
       bitmap[(i / 8) | 0] |= 1 << (i % 8);
     };
-    const serverRow = this._serverConnRow(g);
     const peerIdVersions = allIds.map((pid) => {
-      let row;
-      if (pid === this.config.serverPeerId) row = serverRow;
-      else row = (g.connMap && g.connMap.get(pid)) || null;
+      const row = reachableRows.get(pid) || null;
       const r = idx.get(pid);
       setBit(r, r);
       if (row) {
@@ -983,39 +1481,70 @@ export class PeerManager {
       }
       return { peerId: pid, version: row ? row.version : 0 };
     });
-    const bitmapSig = peerIdVersions.map((p) => `${p.peerId}:${p.version}`).join(',') + '|' + bytesToHex(bitmap);
+    let connDirty = ignoreSaved;
+    for (const pid of reachableRows.keys()) {
+      if (pid === targetPeerId) continue;
+      const row = reachableRows.get(pid);
+      const ver = Number(row.version) || 0;
+      if (ver <= 0) continue;
+      if (ignoreSaved || !this.checkSavedConn(session, pid, ver, nowMs)
+          || session.unreachableConn.has(pid) || session.expiredConn.has(pid)) {
+        connDirty = true;
+      }
+    }
+    for (const [pid] of Array.from(session.unreachableConn)) {
+      if (!reachableRows.has(pid)) continue;
+      connDirty = true;
+      const row = reachableRows.get(pid);
+      if (!ignoreSaved && this.checkSavedConn(session, pid, Number(row.version) || 0, nowMs)) {
+        session.unreachableConn.delete(pid);
+      }
+    }
     let connBitmap = null;
-    if (fullSync || bitmapSig !== session.lastBitmapSig) {
-      session.lastBitmapSig = bitmapSig;
+    const sentConn = [];
+    if (connDirty) {
       connBitmap = { peerIds: peerIdVersions, bitmap };
+      for (const p of peerIdVersions) {
+        if (p.peerId === targetPeerId || !(Number(p.version) > 0)) continue;
+        sentConn.push({ peerId: p.peerId, version: Number(p.version) });
+      }
     }
 
     // 3) foreign network infos（对端可见的其他成员，签名去重）
+    const sortedIds = Array.from(ids).filter((p) => p !== this.config.serverPeerId);
     const foreignPeerIds = sortedIds.filter(
       (p) => p !== targetPeerId && g.peers.has(p)
     );
     const foreignSig = foreignPeerIds.join(',');
     let foreignNetworkInfos = null;
-    if (fullSync || foreignSig !== session.lastForeignSig) {
-      session.lastForeignSig = foreignSig;
+    const sentForeign = [];
+    if (ignoreSaved || foreignSig !== session.lastForeignSig) {
       const foreignVersion = this._nextForeignVersion(g, targetPeerId);
-      foreignNetworkInfos = {
-        infos: [
-          {
-            key: {
-              peerId: this.config.serverPeerId,
-              networkName: this.config.serverNetworkName,
+      const key = `${this.config.serverPeerId}:${this.config.serverNetworkName}`;
+      if (!ignoreSaved && this.checkSavedForeign(session, key, foreignVersion, nowMs)) {
+        // saved 中已是该版本则无需重发；保留签名避免下一次重复生成
+        session.lastForeignSig = foreignSig;
+      } else {
+        session.lastForeignSig = foreignSig;
+        sentForeign.push({ key, version: foreignVersion });
+        foreignNetworkInfos = {
+          infos: [
+            {
+              key: {
+                peerId: this.config.serverPeerId,
+                networkName: this.config.serverNetworkName,
+              },
+              value: {
+                foreignPeerIds,
+                lastUpdate: tsFromMs(nowMs),
+                version: foreignVersion,
+                networkSecretDigest: new Uint8Array(32),
+                myPeerIdForThisNetwork: this.config.serverPeerId,
+              },
             },
-            value: {
-              foreignPeerIds,
-              lastUpdate: nowTs(),
-              version: foreignVersion,
-              networkSecretDigest: new Uint8Array(32),
-              myPeerIdForThisNetwork: this.config.serverPeerId,
-            },
-          },
-        ],
-      };
+          ],
+        };
+      }
     }
 
     if (items.length === 0 && !connBitmap && !foreignNetworkInfos) return null;
@@ -1027,6 +1556,7 @@ export class PeerManager {
       items,
       connBitmap,
       foreignNetworkInfos,
+      sent: { peerInfos: sentPeerInfos, connRows: sentConn, foreign: sentForeign },
       serverInfoBumped: !!serverInfoState.bumped,
     };
   }
