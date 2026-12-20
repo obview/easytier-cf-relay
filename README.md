@@ -46,6 +46,7 @@
 ## 功能
 
 - **协议兼容**：字节级对齐官方实现（握手 / OSPF 路由同步 / PeerCenter / 包转发）
+- **Secure Mode（共享节点）**：支持 EasyTier 魔改版 Noise XX 接入；Worker 不持有网络密钥，客户端用 `peer_public_key` 锁定中继公钥；`ALLOWED_NETWORKS` 按网络名+摘要双校验；旧版明文握手默认拒绝；休眠恢复发送 epoch+1 防 nonce 复用（见下文「Secure Mode（共享节点）」）
 - **纯 P2P 优先**：宣告 `avoid_relay_data`，客户端优先直连，中继只做兜底（可完全关闭）
 - **网络隔离**：网络名 + 密钥摘要（SipHash-1-3，与官方同算法）分组隔离，支持 `NETWORK_SECRETS` 服务端密钥校验
 - **幽灵节点六重防线**：握手超时 / 空闲超时 / 主动探活（连接级）+
@@ -103,6 +104,70 @@ easytier-core --network-name myteam --network-secret s3cret! \
 ```
 
 本地开发：`npm run dev`（修改配置见 `wrangler.toml`，敏感变量可用 `npx wrangler secret put`）启动 wrangler dev，用官方客户端连接 `ws://127.0.0.1:8787/` 验证。
+
+---
+
+## Secure Mode（共享节点）
+
+本分支（`secure-mode`）在保留原中继能力的基础上，支持 EasyTier 魔改版（`2.7.0-custom-0fefd3bb`）
+客户端以 **Secure Mode（Noise XX）** 接入，中继以 **共享节点（SharedNode）** 身份出现：
+**Worker 不持有网络密钥**，客户端通过 `peer_public_key` 锁定 Worker 的固定 X25519 公钥。
+
+### 服务端配置（敏感项用 `wrangler secret put` 注入）
+
+| 配置项 | 说明 |
+|---|---|
+| `LOCAL_PRIVATE_KEY` | Worker 的 X25519 私钥（base64，32 字节）。**只通过 Secret 注入**，不进仓库/日志 |
+| `LOCAL_PUBLIC_KEY` | 对应 X25519 公钥（base64，32 字节），客户端 `peer_public_key` 填它 |
+| `ALLOWED_NETWORKS` | JSON 数组 `[{"network_name":"...","digest_hex":"<64位hex>"}]`，按「网络名 + 密钥摘要」双校验；空/非法配置 fail-closed（拒绝所有网络） |
+| `REQUIRE_SECURE_MODE` | 默认 `1`：只接 Secure Mode；旧版明文 `HandShake`（type 2）一律断开。设为 `0` 才回退旧模式（不推荐） |
+| `SERVER_NETWORK_NAME` | 中继自身网络名（默认 `public_server`，必须与客户端白名单网络名不同；相等条目会被忽略且 msg2 拒绝同名客户端） |
+| `DEV_FORCE_REHYDRATE` | 仅本地演练：`1` 时 `POST /__dev/rehydrate` 可强制丢弃内存 SecurePeer/房间状态并按 attachment 重建；生产默认不配置，且 Worker 入口仅允许回环地址触发 |
+
+- 白名单摘要用本地工具计算（**只从 stdin 读网络名/密钥**，不接受命令行参数、不写文件、不打印密钥）：
+
+  ```bash
+  printf '%s\n%s\n' "$NETWORK_NAME" "$NETWORK_SECRET" | node tools/digest.mjs
+  ```
+
+- 本地开发在 `.dev.vars`（已 gitignore，chmod 600）中配置上述变量；生成 Worker 密钥对可运行
+  `scripts/generate-keypair.mjs` 并重定向到权限 600 的文件（脚本会把私钥写到 stdout）。
+- 中继行为：客户端 msg1 校验 `network_name` 白名单，msg2 按 `fg-<客户端网络名>` + `role_hint=2`
+  + 无 proof 应答（不泄露中继真实网络名），msg3 取出 `secret_digest` 校验白名单；认证后
+  直达中继的 `RpcReq/RpcResp` 必须加密并由 WASM 解密后再进原 RPC/路由处理，中继发出的控制包
+  加密后发送，Ping/Pong/Noise/RelayHandshake 不加密，节点间转发包原样透传（不解密/不加密）。
+- 休眠恢复：`SecurePeer.export_state()/import_state()` 把 root key、epoch、计数器与接收防重放
+  窗口存入 WebSocket attachment（上限 16KB）；恢复后强制发送 epoch +1、序号清零，避免
+  AES-GCM nonce 复用。Worker 日志会打印 `secure state restored from attachment ... epoch=...`。
+- 本地 Node 垫片（仅当本机 workerd 无法启动时使用，例如 39-bit VA 内核）：`npm run dev:node`
+  用 `tools/dev_server.mjs` 加载同一份 `src/room.js` + `wasm/pkg` 在 `127.0.0.1:8787` 提供服务。
+
+### 客户端配置片段（TOML）
+
+```toml
+[network_identity]
+network_name = "my-network"
+network_secret = "<network secret>"
+
+[secure_mode]
+enabled = true
+
+[[peer]]
+uri = "wss://<your-worker>.workers.dev/"
+peer_public_key = "<Worker LOCAL_PUBLIC_KEY>"
+
+[flags]
+private_mode = true
+relay_network_whitelist = "my-network"
+disable_p2p = true
+bind_device = false
+# dev_name = "et-cfr0"
+```
+
+### 第三方与许可
+
+WASM 核心改编自 fordes123/easytier-edge（LGPL-3.0），详见 `THIRD_PARTY_NOTICES.md` 与
+`wasm/LICENSE`。`wasm/` 下 Rust 源文件保留原作者版权头与许可声明。
 
 ---
 

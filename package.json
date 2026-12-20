@@ -8,7 +8,10 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy --env=\"\"",
     "dry-run": "wrangler deploy --dry-run --env=\"\" --outdir dist-check",
-    "ci": "node tools/run_ci.mjs"
+    "ci": "node tools/run_ci.mjs",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "test": "node --import ./tools/node_wasm_register.mjs --test test/*.test.mjs",
+    "dev:node": "node --import ./tools/node_wasm_register.mjs tools/dev_server.mjs"
   },
   "dependencies": {
     "long": "^5.2.4",
@@ -16,6 +19,8 @@
   },
   "devDependencies": {
     "protobufjs-cli": "^2.6.2",
-    "wrangler": "^4.145.0"
+    "wasm-pack": "^0.15.2",
+    "wrangler": "^4.145.0",
+    "ws": "^8.23.4"
   }
 }
