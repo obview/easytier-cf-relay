@@ -428,6 +428,13 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
     }
   }
   if (hasNew) pm.bumpAllConnVersions(groupKey);
+
+  // 官方语义：存下并转发设备上报的真实连接行（connBitmap / connPeerList
+  // 两种格式，魔改版 update_conn_info 双支持）。旧实现忽略该字段、自己编
+  // 星形表，导致真实拓扑断流、没连中继的设备被黑洞。
+  const connChanged = pm.updateConnInfo(
+    groupKey, extractConnRows(req), ws._peerId
+  );
   if (newEntries.length > ROUTE_ADD_AGGREGATE_THRESHOLD) {
     pm._emit({
       kind: 'routes-add-batch', groupKey, count: newEntries.length, reporter: fromPeerId,
@@ -467,10 +474,51 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   // 回推本端路由（客户端会话变化时自动全量）
   await ctx.pushRoute(ws, false);
 
-  // 拓扑有新增成员时广播其余成员
-  if (hasNew) {
+  // 拓扑有新增成员或真实连接行变化时广播其余成员
+  if (hasNew || connChanged) {
     await ctx.broadcast(groupKey, fromPeerId);
   }
+}
+
+
+/**
+ * 从 SyncRouteInfoRequest 提取连接行（官方双格式）：
+ * - connBitmap: peerIds[{peerId,version}] + N×N bitmap，逐行展开；
+ * - connPeerList: peerConnInfos[{peerId:{peerId,version}, connectedPeerIds}]。
+ * 返回 [{peerId, version, connectedPeerIds}]，校验/防投毒在 PeerManager。
+ */
+export function extractConnRows(req) {
+  const rows = [];
+  if (!req) return rows;
+  if (req.connBitmap && Array.isArray(req.connBitmap.peerIds)) {
+    const ids = req.connBitmap.peerIds;
+    const bitmap = req.connBitmap.bitmap || new Uint8Array(0);
+    const n = ids.length;
+    for (let r = 0; r < n; r++) {
+      const connectedPeerIds = [];
+      for (let c = 0; c < n; c++) {
+        const i = r * n + c;
+        const byte = bitmap[(i / 8) | 0] || 0;
+        if ((byte >> (i % 8)) & 1) connectedPeerIds.push(Number(ids[c].peerId));
+      }
+      rows.push({
+        peerId: Number(ids[r].peerId),
+        version: Number(ids[r].version) || 0,
+        connectedPeerIds,
+      });
+    }
+  }
+  if (req.connPeerList && Array.isArray(req.connPeerList.peerConnInfos)) {
+    for (const info of req.connPeerList.peerConnInfos) {
+      if (!info || !info.peerId) continue;
+      rows.push({
+        peerId: Number(info.peerId.peerId),
+        version: Number(info.peerId.version) || 0,
+        connectedPeerIds: (info.connectedPeerIds || []).map(Number),
+      });
+    }
+  }
+  return rows;
 }
 
 /**

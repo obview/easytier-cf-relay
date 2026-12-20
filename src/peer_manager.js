@@ -178,7 +178,13 @@ export class PeerManager {
         infoSource: new Map(), // pid -> 'direct'（自报）| 'transit'（他报）
         infoUpdatedAt: new Map(), // 幽灵防线：pid -> 最后接受该条目的服务端时间
         infoReporters: new Map(), // 幽灵防线：pid -> Set(上报该 transit 条目的在线节点)
-        connVersions: new Map(),
+        connVersions: new Map(), // 兼容旧状态/测试：仅服务端自身连接行版本
+        // 官方语义 conn_map：pid -> {connected:Set<number>, version:number,
+        // updatedAt:number, selfReported:boolean}。存设备上报的真实连接行，
+        // 转发时原样合并（peer_ospf_route.rs::update_conn_info_one_peer /
+        // update_route_table_and_cached_local_conn_bitmap），不再编星形表。
+        connMap: new Map(),
+        serverConnSig: null,
         // 每目标节点的 foreignNetworkInfos 版本（独立于 session，重连不倒退；
         // 恢复时由 restoreConnVersionHighWater 清空缓存并抬高 highWater）
         foreignVersions: new Map(),
@@ -261,6 +267,7 @@ export class PeerManager {
   /** 删除一条路由条目的全部关联状态。reason 用于审计（peer-left/expire/...） */
   _removeInfoEntry(g, pid, reason = 'remove') {
     g.infos.delete(pid);
+    if (g.connMap) g.connMap.delete(pid);
     g.rawInfos.delete(pid);
     g.infoSource.delete(pid);
     g.infoUpdatedAt.delete(pid);
@@ -302,14 +309,75 @@ export class PeerManager {
   // ---------- 连接版本（conn bitmap 变更通知） ----------
 
   bumpAllConnVersions(groupKey) {
+    // 官方语义：连接行版本归各设备自己所有，中继无权替别人 bump。
+    // 本方法保留给既有调用点（成员变化通知），只推进服务端自身连接行：
+    // 清除签名缓存，下次 buildRoutePush 按当前直连集合生成新版本。
     const g = this.getGroup(groupKey);
     if (!g) return;
-    const ids = new Set(g.peers.keys());
-    for (const pid of g.infos.keys()) ids.add(pid);
-    ids.add(this.config.serverPeerId);
-    for (const pid of ids) {
-      g.connVersions.set(pid, this._nextConnVersion(g.connVersions.get(pid)));
+    g.serverConnSig = null;
+    this._serverConnRow(g);
+  }
+
+  /**
+   * 接受设备上报的真实连接行（官方 update_conn_info_one_peer 语义）：
+   * 仅当上报版本严格大于已存版本才更新；版本号原样保存、原样转发，
+   * 中继不改写、不抬高（旧星形表的时间基大版本号会覆盖设备真实行，
+   * 是拓扑断流的根源之一）。
+   * 防投毒（与 updatePeerInfo 同口径）：直连中继的设备其连接行只接受
+   * 本人自报；他报行不得覆盖自报行。服务端自身行永不接受外部上报。
+   * @param {string} groupKey
+   * @param {{peerId:number, version:number, connectedPeerIds:number[]}[]} rows
+   * @param {number} reporterPid 上报连接的 peerId（连接级身份）
+   * @returns {boolean} 是否有连接行变化（需广播）
+   */
+  updateConnInfo(groupKey, rows, reporterPid) {
+    if (!Array.isArray(rows) || rows.length === 0) return false;
+    const g = this.ensureGroup(groupKey);
+    if (!g.connMap) g.connMap = new Map();
+    const capRows = this.config.maxRoutesPerGroup > 0
+      ? this.config.maxRoutesPerGroup : 256;
+    let changed = false;
+    for (const row of rows.slice(0, capRows)) {
+      const pid = Number(row && row.peerId);
+      const version = Number(row && row.version);
+      if (!Number.isInteger(pid) || pid <= 0 || pid === this.config.serverPeerId) continue;
+      if (!Number.isInteger(version) || version < 0 || version > CONN_VERSION_MAX) continue;
+      const selfReported = pid === reporterPid;
+      const existing = g.connMap.get(pid);
+      if (!selfReported && g.peers.has(pid)) continue; // 直连成员只认自报
+      if (!selfReported && existing && existing.selfReported) continue;
+      if (existing && version <= existing.version) continue; // 官方：严格大于才接受
+      if (!existing && g.connMap.size >= capRows) continue;
+      const connected = new Set();
+      for (const raw of (row.connectedPeerIds || []).slice(0, capRows)) {
+        const cid = Number(raw);
+        if (Number.isInteger(cid) && cid > 0) connected.add(cid);
+      }
+      connected.add(pid); // 官方连接行含自身（对角线）
+      g.connMap.set(pid, {
+        connected,
+        version,
+        updatedAt: Date.now(),
+        selfReported,
+      });
+      changed = true;
     }
+    return changed;
+  }
+
+  /** 服务端自身连接行：只标真实直连的 peer；集合变化才推进版本。 */
+  _serverConnRow(g) {
+    const connected = new Set(g.peers.keys());
+    connected.add(this.config.serverPeerId);
+    const sig = Array.from(connected).sort((a, b) => a - b).join(',');
+    if (g.serverConnSig !== sig) {
+      g.serverConnSig = sig;
+      // 服务端行版本用持久化高水位单调推进，保证 DO 休眠/恢复后
+      // 客户端不因版本倒退忽略新行（仅服务端一行，不污染设备行）。
+      const v = this._nextConnVersion(g.connVersions.get(this.config.serverPeerId));
+      g.connVersions.set(this.config.serverPeerId, v);
+    }
+    return { connected, version: g.connVersions.get(this.config.serverPeerId) };
   }
 
   /** 平台告警（无回调时为无操作，保持纯逻辑可测性） */
@@ -718,6 +786,12 @@ export class PeerManager {
     // 候选 peer 集合：已连接 + 已知信息 + 目标自身 + 服务端
     const ids = new Set(g.peers.keys());
     for (const pid of g.infos.keys()) ids.add(pid);
+    if (g.connMap) {
+      for (const [pid, row] of g.connMap) {
+        ids.add(pid);
+        for (const cid of row.connected) ids.add(cid);
+      }
+    }
     ids.add(targetPeerId);
     ids.add(this.config.serverPeerId);
     const sortedIds = Array.from(ids)
@@ -749,11 +823,13 @@ export class PeerManager {
       }
     }
 
-    // 2) conn bitmap（官方语义：只宣告服务端真实直连的 peer）
-    // 已知信息（infos）里包含他报（transit）条目——那些 peer 并未直连本端，
-    // 若也标成与服务端直连，客户端会把发往它们的包交给本端，而本端没有
-    // 对应连接只能静默丢弃（黑洞）。transit peer 的连接关系由其实际所在
-    // 节点的广播宣告，本端只转告 peer_infos，不替别人认领连接。
+    // 2) conn bitmap（官方语义，照魔改版 peer_ospf_route.rs 还原）：
+    // 每行 = 该设备上报的真实直连集合（connMap 原样合并转发，版本号用
+    // 设备自己的）；服务端只补自己一行，只标真实直连的 peer。
+    // 没有上报行的 peer 给 version=0 的对角行（官方 build bitmap 对
+    // 仅作为 dst 出现的 peer 同样以 version 0 列入），绝不替别人认领
+    // 连接——旧星形表把 transit peer 画成直连服务端，客户端把包交给
+    // 中继后被静默丢弃（黑洞），且大版本号覆盖设备真实行致拓扑断流。
     const N = allIds.length;
     const bitmap = new Uint8Array(Math.ceil((N * N) / 8));
     const idx = new Map(allIds.map((p, i) => [p, i]));
@@ -761,18 +837,21 @@ export class PeerManager {
       const i = r * N + c;
       bitmap[(i / 8) | 0] |= 1 << (i % 8);
     };
-    const serverIdx = idx.get(this.config.serverPeerId);
-    for (let i = 0; i < N; i++) {
-      setBit(i, i);
-      if (i !== serverIdx && g.peers.has(allIds[i])) {
-        setBit(serverIdx, i);
-        setBit(i, serverIdx);
+    const serverRow = this._serverConnRow(g);
+    const peerIdVersions = allIds.map((pid) => {
+      let row;
+      if (pid === this.config.serverPeerId) row = serverRow;
+      else row = (g.connMap && g.connMap.get(pid)) || null;
+      const r = idx.get(pid);
+      setBit(r, r);
+      if (row) {
+        for (const cid of row.connected) {
+          const c = idx.get(cid);
+          if (c != null) setBit(r, c);
+        }
       }
-    }
-    const peerIdVersions = allIds.map((pid) => ({
-      peerId: pid,
-      version: this._connVersionFor(g, pid),
-    }));
+      return { peerId: pid, version: row ? row.version : 0 };
+    });
     const bitmapSig = peerIdVersions.map((p) => `${p.peerId}:${p.version}`).join(',') + '|' + bytesToHex(bitmap);
     let connBitmap = null;
     if (fullSync || bitmapSig !== session.lastBitmapSig) {
@@ -1185,7 +1264,7 @@ export class PeerManager {
     const id = this.ensureServerIdentity();
     const groups = {};
     for (const [gk, g] of this.groups) {
-      if (g.infos.size === 0) continue;
+      if (g.infos.size === 0 && !(g.connMap && g.connMap.size)) continue;
       let entries = Array.from(g.infos);
       if (trim && entries.length > trim) {
         entries.sort((a, b) =>
@@ -1204,8 +1283,20 @@ export class PeerManager {
         if (reporters && reporters.size) entry.reporters = Array.from(reporters);
         infos[String(pid)] = entry;
       }
+      const connMap = {};
+      if (g.connMap) {
+        for (const [pid, row] of g.connMap) {
+          connMap[String(pid)] = {
+            connected: Array.from(row.connected),
+            version: row.version,
+            updatedAt: row.updatedAt,
+            selfReported: !!row.selfReported,
+          };
+        }
+      }
       groups[gk] = {
         infos,
+        connMap,
         networkName: g.networkName || networkNameOfKey(gk),
         emptySince: g.peers.size === 0 ? (g.emptySince ?? Date.now()) : null,
       };
@@ -1290,6 +1381,26 @@ export class PeerManager {
             group.infoReporters.set(pid, new Set());
           }
         }
+        // 真实连接行恢复（官方 conn_map 跨休眠保留；旧状态无此字段则空）
+        if (g?.connMap && typeof g.connMap === 'object') {
+          for (const [pidStr, row] of Object.entries(g.connMap)) {
+            const pid = Number(pidStr);
+            if (!Number.isInteger(pid) || pid <= 0 || pid === this.config.serverPeerId) continue;
+            const version = Number(row?.version);
+            if (!Number.isInteger(version) || version < 0) continue;
+            const connected = new Set(
+              (Array.isArray(row.connected) ? row.connected : [])
+                .map(Number).filter((x) => Number.isInteger(x) && x > 0)
+            );
+            connected.add(pid);
+            group.connMap.set(pid, {
+              connected,
+              version,
+              updatedAt: Number(row.updatedAt) || Date.now(),
+              selfReported: !!row.selfReported,
+            });
+          }
+        }
         // v4：恢复空分组计时（该分组若当前无在线节点）
         if (group.peers.size === 0) {
           group.emptySince = version >= 4 && Number.isFinite(g?.emptySince)
@@ -1310,6 +1421,8 @@ export class PeerManager {
         g.infoSource.clear();
         g.infoUpdatedAt.clear();
         g.infoReporters.clear();
+        if (g.connMap) g.connMap.clear();
+        g.serverConnSig = null;
         // 空分组计时归一（有存活连接的组不允许再被空组清扫）
         g.emptySince = g.peers.size === 0 ? Date.now() : null;
       }

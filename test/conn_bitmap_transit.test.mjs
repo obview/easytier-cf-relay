@@ -36,6 +36,10 @@ test('conn bitmap 只宣告服务端真实直连，transit peer 不冒充直连'
   pm.updatePeerInfo(groupKey, { peerId: PEER_B, version: 1, hostname: 'b' }, null, 'direct');
   // B 转告 C 的存在；C 本人没有连到中继
   pm.updatePeerInfo(groupKey, { peerId: PEER_C, version: 1, hostname: 'c' }, null, 'transit', PEER_B);
+  // B 上报自己的真实连接行：直连服务端与 C（官方语义，版本号归 B 自己）
+  pm.updateConnInfo(groupKey, [
+    { peerId: PEER_B, version: 3, connectedPeerIds: [PEER_B, SERVER_ID, PEER_C] },
+  ], PEER_B);
 
   const push = pm.buildRoutePush(groupKey, PEER_A, true, true, null);
   assert.ok(push.connBitmap, '应有 conn bitmap');
@@ -46,6 +50,11 @@ test('conn bitmap 只宣告服务端真实直连，transit peer 不冒充直连'
   // transit 的 C 不得标成与服务端直连（否则客户端把包交给中继被黑洞）
   assert.equal(edge(push, SERVER_ID, PEER_C), 0);
   assert.equal(edge(push, PEER_C, SERVER_ID), 0);
+  // B 上报的真实边 B-C 必须转发给 A（旧星形表会丢掉这条边）
+  assert.equal(edge(push, PEER_B, PEER_C), 1);
+  // B 行版本号原样转发，不被中继抬高覆盖
+  const bRow = push.connBitmap.peerIds.find((p) => p.peerId === PEER_B);
+  assert.equal(bRow.version, 3);
   // C 的 peer_info 仍转告，让全网知道它存在
   assert.ok(push.items.some((it) => it.info.peerId === PEER_C), 'C 的信息应被转告');
 });

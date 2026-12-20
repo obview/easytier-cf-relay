@@ -7,7 +7,7 @@
 
 ## 和原版有什么不同
 
-| | 原版 v1.7.0 | 本改版 1.7.0-secure.2 |
+| | 原版 v1.7.0 | 本改版 1.7.0-secure.3 |
 |---|---|---|
 | EasyTier 安全模式（`secure_mode`） | 不支持，收到加密握手直接断开 | 支持（Noise XX），以共享节点身份接入 |
 | 网络密钥放哪 | 需配置在 Worker（`NETWORK_SECRETS`） | **不进 Cloudflare**，Worker 只存网络名 + 密钥摘要白名单 |

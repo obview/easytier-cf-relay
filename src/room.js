@@ -147,10 +147,14 @@ export function buildConfig(env) {
     ? str(env, 'AE_DATASET', '')
     : 'easytier-cf-relay';
   return {
-    serverPeerId: int(env, 'SERVER_PEER_ID', 10000001) >>> 0,
+    // 官方语义：设备只跟编号最小（或 NoPAT/OpenInternet）的邻居同步路由，
+    // PeerCenter 也选最小编号（public server 已被排除）。旧值 10000001
+    // 是全网最小，中继霸占全网同步、真实拓扑断流；改大到接近 u32 上限，
+    // 同步对象回到设备彼此之间，中继只当普通节点转发真实连接行。
+    serverPeerId: int(env, 'SERVER_PEER_ID', 4294967294) >>> 0,
     serverNetworkName,
     serverHostname: str(env, 'SERVER_HOSTNAME', 'easytier-cf-relay'),
-    serverVersionStr: str(env, 'SERVER_VERSION_STR', 'easytier-cf-relay/1.7.0-secure.2'),
+    serverVersionStr: str(env, 'SERVER_VERSION_STR', 'easytier-cf-relay/1.7.0-secure.3'),
     // ---- EasyTier Secure Mode（SharedNode / 共享节点身份）----
     // 中继不持有网络密钥：ALLOWED_NETWORKS = [{"network_name","digest_hex"}]
     // 按 Secret 注入；白名单按「网络名 + 摘要」双校验（msg1 查名、msg3 查摘要）。

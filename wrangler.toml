@@ -11,8 +11,9 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 # WebSocket 路径：接受任意路径的升级请求（与官方服务端行为一致），
 # 客户端 -p 直接使用 wss://<域名> 即可；/health 与 /metrics 保留
-# 服务端虚拟 Peer ID（避免与客户端随机 Peer ID 冲突，可用 env 覆盖）
-SERVER_PEER_ID = "10000001"
+# 服务端虚拟 Peer ID：必须足够大。官方设备只跟编号最小的邻居同步路由，
+# 小编号会让中继霸占全网同步、真实拓扑断流（旧值 10000001 即此坑）
+SERVER_PEER_ID = "4294967294"
 # 服务端在握手响应中宣告的网络名（与客户端网络名不同 => 外部网络中继模式）
 # Secure Mode 共享节点模式下必须与 ALLOWED_NETWORKS 中的客户端网络名不同
 SERVER_NETWORK_NAME = "public_server"
@@ -26,7 +27,7 @@ REQUIRE_SECURE_MODE = "1"
 # 仅本地 dev 演练开关（生产保持缺省/0；仅回环地址可触发 /__dev/rehydrate）：
 # DEV_FORCE_REHYDRATE = "1"
 SERVER_HOSTNAME = "easytier-cf-relay"
-SERVER_VERSION_STR = "easytier-cf-relay/1.7.0-secure.2"
+SERVER_VERSION_STR = "easytier-cf-relay/1.7.0-secure.3"
 # 指定 Durable Object 地区配置（可选值：wnam 西部地区（北美）enam 东部地区（北美）sam 南美洲 weur 西欧 eeur 东欧 apac	亚太地区（已设置，默认未开启） oc 大洋洲 afr 非洲 me 中东）
 # LOCATION_HINT = "apac"
 # 纯 P2P 模式：1 = 在 feature_flag 中宣告 avoid_relay_data（OSPF 给本节点边赋大代价，

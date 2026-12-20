@@ -100,6 +100,13 @@ function syncRequestBytes(myPeerId, mySessionId, items, isInitiator = true) {
         mySessionId: toU64Long(mySessionId),
         isInitiator,
         ...(items.length ? { peerInfos: { items } } : {}),
+        // 真实客户端同步时上报自己的连接行（官方语义）
+        connPeerList: {
+          peerConnInfos: [{
+            peerId: { peerId: myPeerId, version: 1 },
+            connectedPeerIds: [myPeerId, SERVER_ID],
+          }],
+        },
       },
     },
     domainName: NETWORK,

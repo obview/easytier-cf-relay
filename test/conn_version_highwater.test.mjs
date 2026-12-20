@@ -38,9 +38,11 @@ function maxIssuedInPush(push) {
 }
 
 function collectVersions(push) {
+  // 官方语义：只有服务端自身行 + foreign 版本由中继签发；
+  // 设备行版本号归设备自己（未上报时为 0），不参与高水位单调性。
   const versions = [];
   for (const p of (push.connBitmap && push.connBitmap.peerIds) || []) {
-    versions.push(Number(p.version) || 0);
+    if (p.peerId === SERVER_ID) versions.push(Number(p.version) || 0);
   }
   const infos = (push.foreignNetworkInfos && push.foreignNetworkInfos.infos) || [];
   for (const it of infos) versions.push(Number(it.value && it.value.version) || 0);
@@ -65,7 +67,7 @@ test('70000 simulated DO restores: every version strictly increases over all pre
     const push = pm.buildRoutePush(GROUP_KEY, PEER_A, true, false, 1n);
     assert.ok(push && push.connBitmap, `round ${round} must produce conn bitmap`);
     const versions = collectVersions(push);
-    assert.ok(versions.length >= 3, 'conn rows + foreign version expected');
+    assert.ok(versions.length >= 2, 'server conn row + foreign version expected');
     const previousMax = maxIssued;
     for (const v of versions) {
       assert.ok(Number.isInteger(v) && v >= 1 && v <= CONN_VERSION_MAX);
@@ -81,27 +83,24 @@ test('70000 simulated DO restores: every version strictly increases over all pre
     '70k restores with margin must stay within uint32 without saturation');
 });
 
-test('same instance >65536 topology changes: conn rows and foreign versions never regress/wrap', () => {
+test('same instance >65536 topology changes: server conn row and foreign versions never regress/wrap', () => {
   const pm = new PeerManager(makeConfig());
   pm.restoreConnVersionHighWater();
   pm.addPeer(GROUP_KEY, PEER_A, {});
   const g = pm.getGroup(GROUP_KEY);
+  pm.buildRoutePush(GROUP_KEY, PEER_A, true, false, 1n);
   let prevServer = g.connVersions.get(SERVER_ID);
-  let prevPeer = g.connVersions.get(PEER_A);
   let prevForeign = pm._nextForeignVersion(g, PEER_A);
-  assert.ok(prevServer > 0 && prevPeer > 0 && prevForeign > 0);
+  assert.ok(prevServer > 0 && prevForeign > 0);
 
   const CHANGES = 70000; // > 65536：旧“高16位代次+低16位计数”布局会在 65535 溢出回绕
   for (let i = 0; i < CHANGES; i++) {
     pm.bumpAllConnVersions(GROUP_KEY);
     const foreign = pm._nextForeignVersion(g, PEER_A);
     const server = g.connVersions.get(SERVER_ID);
-    const peer = g.connVersions.get(PEER_A);
     assert.ok(server > prevServer, `change ${i}: server row ${server} <= ${prevServer}`);
-    assert.ok(peer > prevPeer, `change ${i}: peer row ${peer} <= ${prevPeer}`);
     assert.ok(foreign > prevForeign, `change ${i}: foreign ${foreign} <= ${prevForeign}`);
     prevServer = server;
-    prevPeer = peer;
     prevForeign = foreign;
   }
   assert.ok(prevServer > 65536 + 1);
