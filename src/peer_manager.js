@@ -27,6 +27,15 @@ function nowTs() {
   return { seconds: Long.fromNumber(Math.floor(ms / 1000)), nanos: (ms % 1000) * 1e6 };
 }
 
+// 连接行（RouteConnBitmap 的 PeerIdVersion.version）版本号布局：
+//   高 16 位 = DO 恢复代次（connVersionEpoch），低 16 位 = 本实例内递增计数。
+// 原因：EasyTier 客户端跨中继休眠/恢复保留已接收的 conn_map，且
+// peer_ospf_route.rs::update_conn_info_one_peer 仅接受严格大于旧值的版本
+// （async 版本号不会因 session 变化而重置）。若中继恢复后从 1 重新计数，
+// 老客户端会忽略中继新发的「中继↔新节点」连接边，导致新节点不可见。
+// 每次恢复代次前进（并在推送前持久化），保证新版本严格大于旧代次所有版本。
+const CONN_VERSION_LOCAL_MASK = 0xffff;
+
 /** 摘要注册表：同名网络不同摘要的处理 */
 export function resolveGroupKey(config, digestRegistry, networkName, digestHex) {
   const name = String(networkName || '');
@@ -75,6 +84,8 @@ export class PeerManager {
     this.digestRegistry = new Map();
     /** 服务端身份（持久化，重启稳定） */
     this.serverIdentity = null;
+    /** 连接行版本代次（持久化；每次恢复/启动 +1，见 beginNewConnVersionEpoch） */
+    this.connVersionEpoch = 1;
     this._lastSessionClean = 0;
     this._lastPeerCenterClean = 0;
     /**
@@ -150,6 +161,9 @@ export class PeerManager {
         infoUpdatedAt: new Map(), // 幽灵防线：pid -> 最后接受该条目的服务端时间
         infoReporters: new Map(), // 幽灵防线：pid -> Set(上报该 transit 条目的在线节点)
         connVersions: new Map(),
+        // 每目标节点的 foreignNetworkInfos 版本（独立于 session，重连不倒退；
+        // 恢复时由 beginNewConnVersionEpoch 清空并进入更高代次）
+        foreignVersions: new Map(),
         sessions: new Map(),
         // PeerCenter：digest 缓存 + 脏标——dirty=false 时
         // GetGlobalPeerMap 缓存命中不再重建快照/重算 SHA-256
@@ -276,8 +290,63 @@ export class PeerManager {
     for (const pid of g.infos.keys()) ids.add(pid);
     ids.add(this.config.serverPeerId);
     for (const pid of ids) {
-      g.connVersions.set(pid, (g.connVersions.get(pid) || 0) + 1);
+      g.connVersions.set(pid, this._nextConnVersion(g.connVersions.get(pid)));
     }
+  }
+
+  /** 当前连接行版本代次的基数（高 16 位；低 16 位留给实例内计数） */
+  _connVersionBase() {
+    return ((this.connVersionEpoch & 0xffff) << 16) >>> 0;
+  }
+
+  /**
+   * 进入新的恢复代次：清空各分组的连接行/foreign 版本缓存，使后续生成
+   * 的版本严格大于旧代次（旧的已发送版本号仍在客户端内存里比较）。
+   * 调用方须在任何 route push 之前把新代次持久化（toPersisted/loadPersisted）。
+   */
+  beginNewConnVersionEpoch() {
+    this.connVersionEpoch = this.connVersionEpoch >= 0xffff
+      ? 1
+      : (this.connVersionEpoch || 0) + 1;
+    for (const g of this.groups.values()) {
+      g.connVersions.clear();
+      if (g.foreignVersions) g.foreignVersions.clear();
+    }
+    return this.connVersionEpoch;
+  }
+
+  /**
+   * 生成同一代次内严格递增的版本号；prev 缺失/来自更早代次时从 base+1 起算。
+   * 低 16 位溢出（单 DO 实例内单分组 65535 次拓扑变更）理论上不可达；
+   * 真发生时回绕到当前代次起点，属可接受的极端退化。
+   */
+  _nextConnVersion(prev) {
+    const base = this._connVersionBase();
+    if (prev == null || prev < base
+        || ((prev & CONN_VERSION_LOCAL_MASK) === CONN_VERSION_LOCAL_MASK)) {
+      return (base + 1) >>> 0;
+    }
+    return (prev + 1) >>> 0;
+  }
+
+  /** 读取/懒初始化某 peer 的当前连接行版本（用于未 bump 的首次全量推送） */
+  _connVersionFor(g, peerId) {
+    let v = g.connVersions.get(peerId);
+    const base = this._connVersionBase();
+    if (v == null || v < base) {
+      v = this._nextConnVersion(v);
+      g.connVersions.set(peerId, v);
+    }
+    return v;
+  }
+
+  /** 下一 foreignNetworkInfos 版本（按目标节点维护，跨 session 重建不倒退） */
+  _nextForeignVersion(g, targetPeerId) {
+    const prev = g.foreignVersions ? g.foreignVersions.get(targetPeerId) : undefined;
+    const next = this._nextConnVersion(prev);
+    if (!g.foreignVersions) g.foreignVersions = new Map();
+    g.foreignVersions.set(targetPeerId, next);
+    return next;
   }
 
   // ---------- peer 信息 ----------
@@ -480,7 +549,6 @@ export class PeerManager {
         sentVersions: new Map(),
         lastBitmapSig: null,
         lastForeignSig: null,
-        foreignVer: 0,
         lastTouch: Date.now(),
       };
       g.sessions.set(peerId, s);
@@ -500,7 +568,6 @@ export class PeerManager {
       s.sentVersions.clear();
       s.lastBitmapSig = null;
       s.lastForeignSig = null;
-      s.foreignVer = 0;
     }
   }
 
@@ -587,7 +654,7 @@ export class PeerManager {
     }
     const peerIdVersions = allIds.map((pid) => ({
       peerId: pid,
-      version: g.connVersions.get(pid) || 1,
+      version: this._connVersionFor(g, pid),
     }));
     const bitmapSig = peerIdVersions.map((p) => `${p.peerId}:${p.version}`).join(',') + '|' + bytesToHex(bitmap);
     let connBitmap = null;
@@ -604,7 +671,7 @@ export class PeerManager {
     let foreignNetworkInfos = null;
     if (fullSync || foreignSig !== session.lastForeignSig) {
       session.lastForeignSig = foreignSig;
-      session.foreignVer += 1;
+      const foreignVersion = this._nextForeignVersion(g, targetPeerId);
       foreignNetworkInfos = {
         infos: [
           {
@@ -615,7 +682,7 @@ export class PeerManager {
             value: {
               foreignPeerIds,
               lastUpdate: nowTs(),
-              version: session.foreignVer,
+              version: foreignVersion,
               networkSecretDigest: new Uint8Array(32),
               myPeerIdForThisNetwork: this.config.serverPeerId,
             },
@@ -1029,7 +1096,9 @@ export class PeerManager {
     const digests = {};
     for (const [name, hex] of this.digestRegistry) digests[name] = hex;
     return {
-      v: 4,
+      v: 5,
+      // 恢复代次：每次 DO 启动/恢复后 +1 并落盘（见 room._init / _devForceRehydrate）
+      connVersionEpoch: this.connVersionEpoch,
       server: {
         instId: id.instId,
         peerRouteId: longToString(id.peerRouteId),
@@ -1044,6 +1113,10 @@ export class PeerManager {
     if (!saved) return;
     const version = saved.v || 1;
     try {
+      const savedEpoch = Number(saved.connVersionEpoch);
+      this.connVersionEpoch = Number.isInteger(savedEpoch)
+        && savedEpoch >= 1 && savedEpoch <= 0xffff
+        ? savedEpoch : 1;
       this.serverIdentity = {
         instId: saved.server?.instId || {
           part1: 0, part2: 0, part3: 0, part4: 0,

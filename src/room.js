@@ -376,6 +376,13 @@ export class RelayRoom {
     } catch (e) {
       this.log.warn(`load state failed: ${e.message}`);
     }
+    // 2b) 每次 DO 启动/恢复进入新的连接行版本代次，并先落盘再处理任何请求。
+    // 客户端跨 DO 驱逐保留已接收的 conn_map 且只接受严格更大的版本；若恢复后
+    // 版本号从头计数，老客户端会忽略中继新发的「中继↔新节点」连接边，使
+    // 后加入节点在老节点上不可见（详见 REPORT.md §9）。
+    this.pm.beginNewConnVersionEpoch();
+    this._dirty = true;
+    await this._flushState();
     // 3) 运行时长：持久化房间创建时间（DO 休眠唤醒/重建后不重置）
     try {
       const boot = await this.state.storage.get(BOOT_KEY);
@@ -2287,6 +2294,10 @@ export class RelayRoom {
     } catch (e) {
       this.log.warn(`rehydrate load state failed: ${e.message}`);
     }
+    // 模拟新一轮 DO 恢复：连接行版本代次 +1，先持久化再重建连接/推送
+    this.pm.beginNewConnVersionEpoch();
+    this._dirty = true;
+    await this._flushState();
     // 按 attachment 重建连接与 SecurePeer
     for (const ws of sockets) {
       const meta = this._loadAttachment(ws);
