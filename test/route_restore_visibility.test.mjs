@@ -5,6 +5,7 @@ import { handleRpcRequest, buildRpcRequest } from '../src/rpc.js';
 import { parseHeader } from '../src/packet.js';
 import { protoTypes, toU64Long } from '../src/proto.js';
 import { PacketType } from '../src/constants.js';
+import { CONN_VERSION_PERSIST_WINDOW } from '../src/peer_manager.js';
 
 const SERVER_ID = 10000001;
 const PEER_A = 111111;
@@ -259,11 +260,14 @@ async function seedPreRestoreRoom() {
   await room._flushState();
   const meta = JSON.parse(wsA.attachment);
   assert.equal(meta.peerId, PEER_A);
-  return { storage, meta, client, oldServerRowVersion, oldForeignVersion, epochBefore: room.pm.connVersionEpoch };
+  return {
+    storage, meta, client, oldServerRowVersion, oldForeignVersion,
+    highWaterBefore: room.pm.connVersionHighWater,
+  };
 }
 
 test('restore: new node B join pushes conn row with server<->B edge whose version beats old client state', async () => {
-  const { storage, meta, client, oldServerRowVersion, oldForeignVersion, epochBefore } =
+  const { storage, meta, client, oldServerRowVersion, oldForeignVersion, highWaterBefore } =
     await seedPreRestoreRoom();
 
   // 模拟 DO 驱逐：同一 storage + 仅保留 A 的 attachment（无内存 SecurePeer/房间状态）
@@ -271,10 +275,11 @@ test('restore: new node B join pushes conn row with server<->B edge whose versio
   const wsA = new FakeWs(meta);
   state2.acceptWebSocket(wsA);
   const room2 = await makeRoom(state2);
-  assert.equal(room2.pm.connVersionEpoch, epochBefore + 1,
-    'restore must advance connVersionEpoch');
-  assert.equal(room2.pm.connVersionEpoch, (await storage.get('room_state')).connVersionEpoch,
-    'new epoch must be persisted before serving');
+  assert.ok(room2.pm.connVersionHighWater > highWaterBefore,
+    'restore must advance connVersionHighWater');
+  assert.equal(room2.pm.connVersionHighWater, (await storage.get('room_state')).connVersionHighWater,
+    'new highWater must be persisted before serving');
+  assert.equal((await storage.get('room_state')).v, 6);
 
   // 恢复后 A 的下一次 OSPF 同步请求：中继应发送版本严格大于恢复前的新 conn 行
   await handleRpcRequest(
@@ -329,20 +334,20 @@ test('restore: new node B join pushes conn row with server<->B edge whose versio
   assert.ok(client.peerInfos.has(PEER_B));
 });
 
-test('dev rehydrate: epoch advances and later new node C is visible to old node A', async () => {
+test('dev rehydrate: highWater advances and later new node C is visible to old node A', async () => {
   const { storage, meta, client, oldServerRowVersion } =
     await seedPreRestoreRoom();
   const state = new FakeState(storage);
   const wsA = new FakeWs(meta);
   state.acceptWebSocket(wsA);
   const room = await makeRoom(state);
-  const epochBeforeRehydrate = room.pm.connVersionEpoch;
+  const highWaterBeforeRehydrate = room.pm.connVersionHighWater;
 
   const res = await room._devForceRehydrate();
   assert.equal(res.ok, true);
-  assert.equal(room.pm.connVersionEpoch, epochBeforeRehydrate + 1,
-    'dev rehydrate must advance connVersionEpoch');
-  assert.equal((await storage.get('room_state')).connVersionEpoch, room.pm.connVersionEpoch);
+  assert.ok(room.pm.connVersionHighWater > highWaterBeforeRehydrate,
+    'dev rehydrate must advance connVersionHighWater');
+  assert.equal((await storage.get('room_state')).connVersionHighWater, room.pm.connVersionHighWater);
   // fake ws 无 _secure，_devForceRehydrate 不自动推送；手动触发全量推送模拟恢复后同步
   room._pushRoute(wsA, true);
   drainPushes(wsA, client);
@@ -361,4 +366,40 @@ test('dev rehydrate: epoch advances and later new node C is visible to old node 
   drainPushes(wsA, client);
   assert.ok(client.reachable(PEER_C),
     'old node A must see node C joined after dev rehydrate');
+});
+
+test('route push flushes highWater before sending when unsaved window would be exceeded', async () => {
+  const storage = new MemStorage();
+  const state = new FakeState(storage);
+  const room = await makeRoom(state);
+  const wsA = new FakeWs();
+  room._acceptSocket(wsA);
+  assert.equal(room._registerHandshakedPeer(wsA, {
+    peerId: PEER_A, networkName: NETWORK, digestHex: DIGEST,
+  }), true);
+  await handleRpcRequest(
+    room._rpcCtx(), wsA, { fromPeerId: PEER_A, toPeerId: SERVER_ID },
+    syncRequestBytes(PEER_A, 1001n, [peerInfo(PEER_A, { hostname: 'et-cfr-a' })])
+  );
+  const sentBefore = wsA.sent.length;
+  const persistedBefore = (await storage.get('room_state')).connVersionHighWater;
+  // 模拟未落盘窗口刚好达到上限：下一次推送若不先落盘就会越界
+  room.pm.connVersionHighWater = persistedBefore + CONN_VERSION_PERSIST_WINDOW;
+  await room._pushRoute(wsA, true);
+  const saved = await storage.get('room_state');
+  assert.ok(saved.connVersionHighWater > persistedBefore,
+    'push path must flush highWater before sending when window is exhausted');
+  const pushes = decodeRoutePushes(wsA.sent.slice(sentBefore));
+  assert.ok(pushes.length > 0, 'push must be sent after flush');
+  let maxSent = 0;
+  for (const req of pushes) {
+    const bm = req.connBitmap || (req.connInfo && req.connInfo.connBitmap);
+    for (const p of (bm && bm.peerIds) || []) maxSent = Math.max(maxSent, Number(p.version) || 0);
+    for (const it of (req.foreignNetworkInfos && req.foreignNetworkInfos.infos) || []) {
+      maxSent = Math.max(maxSent, Number(it.value && it.value.version) || 0);
+    }
+  }
+  assert.ok(maxSent > 0);
+  assert.ok(maxSent <= saved.connVersionHighWater + CONN_VERSION_PERSIST_WINDOW,
+    `sent version ${maxSent} must stay within persisted highWater + window`);
 });

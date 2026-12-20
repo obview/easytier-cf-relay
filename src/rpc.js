@@ -465,11 +465,11 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   ctx.send(ws, buildZC(ctx, fromPeerId, PacketType.RpcResp, resp));
 
   // 回推本端路由（客户端会话变化时自动全量）
-  ctx.pushRoute(ws, false);
+  await ctx.pushRoute(ws, false);
 
   // 拓扑有新增成员时广播其余成员
   if (hasNew) {
-    ctx.broadcast(groupKey, fromPeerId);
+    await ctx.broadcast(groupKey, fromPeerId);
   }
 }
 

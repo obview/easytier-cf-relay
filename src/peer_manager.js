@@ -27,14 +27,26 @@ function nowTs() {
   return { seconds: Long.fromNumber(Math.floor(ms / 1000)), nanos: (ms % 1000) * 1e6 };
 }
 
-// 连接行（RouteConnBitmap 的 PeerIdVersion.version）版本号布局：
-//   高 16 位 = DO 恢复代次（connVersionEpoch），低 16 位 = 本实例内递增计数。
+// 连接行（RouteConnBitmap 的 PeerIdVersion.version）与 foreignNetworkInfos
+// 版本号统一采用「时间基 + 持久化高水位」uint32 单调递增方案（详见 REPORT.md §10）：
+//   next = max(prev + 1, highWater + 1, nowSec - BASE)
 // 原因：EasyTier 客户端跨中继休眠/恢复保留已接收的 conn_map，且
 // peer_ospf_route.rs::update_conn_info_one_peer 仅接受严格大于旧值的版本
-// （async 版本号不会因 session 变化而重置）。若中继恢复后从 1 重新计数，
-// 老客户端会忽略中继新发的「中继↔新节点」连接边，导致新节点不可见。
-// 每次恢复代次前进（并在推送前持久化），保证新版本严格大于旧代次所有版本。
-const CONN_VERSION_LOCAL_MASK = 0xffff;
+// （async 版本号不会因 session 变化而重置）。旧方案把 uint32 拆成
+// 「高 16 位恢复代次 + 低 16 位计数」，代次到 0xffff 回绕或低 16 位溢出都会
+// 造成版本倒退，长期在线客户端会再次忽略中继的新连接行。新方案：
+//   - BASE 固定为 2026-01-01T00:00:00Z 的 Unix 秒（约 136 年不溢出 uint32）；
+//   - highWater 是本房间已生成（并可能已发出）的最大版本号，随房间状态持久化；
+//   - 允许最多 CONN_VERSION_PERSIST_WINDOW 个版本号尚未落盘；房间在路由推送前
+//     若预计会超出该窗口会先 _flushState；恢复时在已持久化 highWater 上再加
+//     CONN_VERSION_RESTORE_MARGIN（> 窗口），保证恢复后新版本严格大于恢复前
+//     所有已发出版本，且任意已发送版本 ≤ 已持久化 highWater + 窗口。
+export const CONN_VERSION_BASE_SEC = 1767225600; // 2026-01-01T00:00:00Z
+export const CONN_VERSION_MAX = 0xffffffff;
+export const CONN_VERSION_PERSIST_WINDOW = 16384;
+export const CONN_VERSION_RESTORE_MARGIN = 32768;
+// 接近 uint32 上限（剩余不足 0xffff）时记录一次告警；真正饱和后绝不回绕到 0。
+export const CONN_VERSION_WARN_THRESHOLD = CONN_VERSION_MAX - 0xffff;
 
 /** 摘要注册表：同名网络不同摘要的处理 */
 export function resolveGroupKey(config, digestRegistry, networkName, digestHex) {
@@ -84,8 +96,14 @@ export class PeerManager {
     this.digestRegistry = new Map();
     /** 服务端身份（持久化，重启稳定） */
     this.serverIdentity = null;
-    /** 连接行版本代次（持久化；每次恢复/启动 +1，见 beginNewConnVersionEpoch） */
-    this.connVersionEpoch = 1;
+    /** 连接行/foreign 版本已生成的最大值（uint32；持久化到 state v6） */
+    this.connVersionHighWater = 0;
+    /** 最近一次成功落盘的 highWater（未落盘窗口 = highWater - 此值） */
+    this.connVersionPersistedHighWater = 0;
+    this._versionOverflowWarned = false;
+    this._versionSaturationWarned = false;
+    /** 可选告警回调（room 层挂接日志；纯逻辑层不依赖日志实现） */
+    this.onWarn = null;
     this._lastSessionClean = 0;
     this._lastPeerCenterClean = 0;
     /**
@@ -162,7 +180,7 @@ export class PeerManager {
         infoReporters: new Map(), // 幽灵防线：pid -> Set(上报该 transit 条目的在线节点)
         connVersions: new Map(),
         // 每目标节点的 foreignNetworkInfos 版本（独立于 session，重连不倒退；
-        // 恢复时由 beginNewConnVersionEpoch 清空并进入更高代次）
+        // 恢复时由 restoreConnVersionHighWater 清空缓存并抬高 highWater）
         foreignVersions: new Map(),
         sessions: new Map(),
         // PeerCenter：digest 缓存 + 脏标——dirty=false 时
@@ -294,47 +312,111 @@ export class PeerManager {
     }
   }
 
-  /** 当前连接行版本代次的基数（高 16 位；低 16 位留给实例内计数） */
-  _connVersionBase() {
-    return ((this.connVersionEpoch & 0xffff) << 16) >>> 0;
+  /** 平台告警（无回调时为无操作，保持纯逻辑可测性） */
+  _warnVersion(msg) {
+    if (typeof this.onWarn === 'function') {
+      try { this.onWarn(msg); } catch { /* 日志失败不影响协议 */ }
+    }
+  }
+
+  /** uint32 接近上限时记一次日志（避免刷屏） */
+  _noteVersionHighWater() {
+    const hw = this.connVersionHighWater || 0;
+    if (hw >= CONN_VERSION_MAX) {
+      if (!this._versionSaturationWarned) {
+        this._versionSaturationWarned = true;
+        this._warnVersion(
+          `conn version highWater saturated at uint32 max (${CONN_VERSION_MAX}); ` +
+          'versions are pinned and will no longer advance (never wrap to 0)'
+        );
+      }
+      return;
+    }
+    if (hw >= CONN_VERSION_WARN_THRESHOLD && !this._versionOverflowWarned) {
+      this._versionOverflowWarned = true;
+      this._warnVersion(
+        `conn version highWater approaching uint32 max: highWater=${hw} ` +
+        `remaining=${CONN_VERSION_MAX - hw}`
+      );
+    }
   }
 
   /**
-   * 进入新的恢复代次：清空各分组的连接行/foreign 版本缓存，使后续生成
-   * 的版本严格大于旧代次（旧的已发送版本号仍在客户端内存里比较）。
-   * 调用方须在任何 route push 之前把新代次持久化（toPersisted/loadPersisted）。
+   * 时间基：2026-01-01T00:00:00Z 起的 Unix 秒（uint32 下约 136 年不溢出）。
+   * 时钟早于 BASE 返回 0；超过 uint32 上限时记录告警并钳制。
    */
-  beginNewConnVersionEpoch() {
-    this.connVersionEpoch = this.connVersionEpoch >= 0xffff
-      ? 1
-      : (this.connVersionEpoch || 0) + 1;
+  _connVersionTimeFloor(nowMs = Date.now()) {
+    const sec = Math.floor(nowMs / 1000) - CONN_VERSION_BASE_SEC;
+    if (!Number.isFinite(sec) || sec <= 0) return 0;
+    if (sec > CONN_VERSION_MAX) {
+      this._warnVersion(
+        `conn version time base overflow: nowSec-BASE=${sec} > uint32 max; ` +
+        `clamping to ${CONN_VERSION_MAX}`
+      );
+      return CONN_VERSION_MAX;
+    }
+    return Math.floor(sec);
+  }
+
+  /**
+   * DO 启动/恢复路径：在已持久化 highWater（已由 loadPersisted 读回）之上
+   * 额外加上 CONN_VERSION_RESTORE_MARGIN（> 允许未落盘窗口），并清空各分组
+   * 的连接行/foreign 版本缓存。调用方须在任何 route push 之前把新 highWater
+   * 持久化（room._init / _devForceRehydrate 已先 _flushState）。
+   */
+  restoreConnVersionHighWater() {
+    const floor = this._connVersionTimeFloor();
+    const base = Math.max(
+      Number.isInteger(this.connVersionHighWater) ? this.connVersionHighWater : 0,
+      floor
+    );
+    let bumped = base + CONN_VERSION_RESTORE_MARGIN;
+    if (bumped > CONN_VERSION_MAX) {
+      this._warnVersion(
+        `conn version restore margin saturated: base=${base} + ` +
+        `margin=${CONN_VERSION_RESTORE_MARGIN} > uint32 max`
+      );
+      bumped = CONN_VERSION_MAX;
+    }
+    this.connVersionHighWater = Math.max(this.connVersionHighWater || 0, bumped);
+    this._noteVersionHighWater();
     for (const g of this.groups.values()) {
       g.connVersions.clear();
       if (g.foreignVersions) g.foreignVersions.clear();
     }
-    return this.connVersionEpoch;
+    return this.connVersionHighWater;
   }
 
   /**
-   * 生成同一代次内严格递增的版本号；prev 缺失/来自更早代次时从 base+1 起算。
-   * 低 16 位溢出（单 DO 实例内单分组 65535 次拓扑变更）理论上不可达；
-   * 真发生时回绕到当前代次起点，属可接受的极端退化。
+   * 生成严格递增的 uint32 版本号：
+   *   next = max(prev + 1, highWater + 1, nowSec - BASE)
+   * 接近/达到 0xffffffff 时记日志并钳制在 max：保持不倒退，绝不回绕到 0
+   * （饱和后同一版本号重复，老客户端会忽略；这是 136 年后的极端退化，
+   * 远好于回绕导致所有连接行被判为旧版本）。
    */
   _nextConnVersion(prev) {
-    const base = this._connVersionBase();
-    if (prev == null || prev < base
-        || ((prev & CONN_VERSION_LOCAL_MASK) === CONN_VERSION_LOCAL_MASK)) {
-      return (base + 1) >>> 0;
+    const prevNext = Number.isFinite(prev) && prev >= 0 ? prev + 1 : 0;
+    const highNext = (this.connVersionHighWater || 0) + 1;
+    const floor = this._connVersionTimeFloor();
+    let next = Math.max(prevNext, highNext, floor);
+    if (next > CONN_VERSION_MAX) {
+      this._warnVersion(
+        `conn version uint32 overflow (prev=${prev ?? 'null'} ` +
+        `highWater=${this.connVersionHighWater} timeFloor=${floor}); ` +
+        `pinning at ${CONN_VERSION_MAX} without wrapping backwards`
+      );
+      next = CONN_VERSION_MAX;
     }
-    return (prev + 1) >>> 0;
+    this.connVersionHighWater = Math.max(this.connVersionHighWater || 0, next);
+    this._noteVersionHighWater();
+    return next;
   }
 
   /** 读取/懒初始化某 peer 的当前连接行版本（用于未 bump 的首次全量推送） */
   _connVersionFor(g, peerId) {
     let v = g.connVersions.get(peerId);
-    const base = this._connVersionBase();
-    if (v == null || v < base) {
-      v = this._nextConnVersion(v);
+    if (v == null || !Number.isInteger(v) || v < 1 || v > CONN_VERSION_MAX) {
+      v = this._nextConnVersion(null);
       g.connVersions.set(peerId, v);
     }
     return v;
@@ -347,6 +429,37 @@ export class PeerManager {
     if (!g.foreignVersions) g.foreignVersions = new Map();
     g.foreignVersions.set(targetPeerId, next);
     return next;
+  }
+
+  /** 一次 buildRoutePush 最多可能新生成多少个版本号（连接行 + foreign） */
+  connVersionPushEstimate(groupKey) {
+    const g = this.groups.get(groupKey);
+    if (!g) return 3;
+    return g.peers.size + g.infos.size + 3;
+  }
+
+  /**
+   * 推送前是否需要先落盘：保证「已发送版本 ≤ 已持久化 highWater + 窗口」。
+   * 只要未落盘增量加上本次推送最坏新增量会超过窗口，就返回 true。
+   */
+  connVersionNeedsFlushBeforePush(extra = 0) {
+    const persisted = Number.isInteger(this.connVersionPersistedHighWater)
+      ? this.connVersionPersistedHighWater : 0;
+    const high = Number.isInteger(this.connVersionHighWater) ? this.connVersionHighWater : 0;
+    const delta = high - persisted;
+    if (delta <= 0) return false;
+    return delta + Math.max(0, Number(extra) || 0) > CONN_VERSION_PERSIST_WINDOW;
+  }
+
+  /** _flushState 成功落盘后调用：推进已知的已持久化 highWater 水位 */
+  markConnVersionPersisted(highWater) {
+    const hw = Number(highWater);
+    if (!Number.isInteger(hw) || hw < 0 || hw > CONN_VERSION_MAX) return;
+    this.connVersionPersistedHighWater = Math.max(
+      Number.isInteger(this.connVersionPersistedHighWater)
+        ? this.connVersionPersistedHighWater : 0,
+      hw
+    );
   }
 
   // ---------- peer 信息 ----------
@@ -1096,9 +1209,10 @@ export class PeerManager {
     const digests = {};
     for (const [name, hex] of this.digestRegistry) digests[name] = hex;
     return {
-      v: 5,
-      // 恢复代次：每次 DO 启动/恢复后 +1 并落盘（见 room._init / _devForceRehydrate）
-      connVersionEpoch: this.connVersionEpoch,
+      v: 6,
+      // 连接行/foreign 版本高水位（uint32）：每次生成版本推进，随房间状态落盘；
+      // 恢复时在其上加安全余量（见 restoreConnVersionHighWater）
+      connVersionHighWater: this.connVersionHighWater || 0,
       server: {
         instId: id.instId,
         peerRouteId: longToString(id.peerRouteId),
@@ -1113,10 +1227,28 @@ export class PeerManager {
     if (!saved) return;
     const version = saved.v || 1;
     try {
-      const savedEpoch = Number(saved.connVersionEpoch);
-      this.connVersionEpoch = Number.isInteger(savedEpoch)
-        && savedEpoch >= 1 && savedEpoch <= 0xffff
-        ? savedEpoch : 1;
+      // v6：读取持久化 highWater；旧状态（v5 及更早）兼容迁移：
+      // 若含 connVersionEpoch，旧方案已发出版本上界为 (epoch<<16)|0xffff，
+      // 同时考虑任何可解析出的已知最大旧版本，取二者较大值作为 highWater 起点。
+      const savedHw = Number(saved.connVersionHighWater);
+      let loadedHighWater = 0;
+      if (version >= 6 && Number.isInteger(savedHw)
+          && savedHw >= 0 && savedHw <= CONN_VERSION_MAX) {
+        loadedHighWater = savedHw;
+      } else {
+        const knownOldMax = legacyMaxKnownVersion(saved);
+        let epochCeil = 0;
+        if (version < 6) {
+          const savedEpoch = Number(saved.connVersionEpoch);
+          if (Number.isInteger(savedEpoch) && savedEpoch >= 1 && savedEpoch <= 0xffff) {
+            epochCeil = (((savedEpoch & 0xffff) << 16) | 0xffff) >>> 0;
+          }
+        }
+        loadedHighWater = Math.max(knownOldMax, epochCeil);
+      }
+      this.connVersionHighWater = loadedHighWater;
+      this.connVersionPersistedHighWater = loadedHighWater;
+      this._noteVersionHighWater();
       this.serverIdentity = {
         instId: saved.server?.instId || {
           part1: 0, part2: 0, part3: 0, part4: 0,
@@ -1186,6 +1318,32 @@ export class PeerManager {
 function networkNameOfKey(groupKey) {
   const idx = groupKey.lastIndexOf(':');
   return idx > 0 ? groupKey.slice(0, idx) : groupKey;
+}
+
+/**
+ * 旧状态中可能出现的「已知最大版本号」：旧 v5 的 toPersisted 只存了
+ * connVersionEpoch，没有逐 peer 版本；这里额外兼容可能被写入/注入的
+ * connVersions / foreignVersions / connVersionMax 字段，取最大值参与迁移。
+ */
+function legacyMaxKnownVersion(saved) {
+  let max = 0;
+  const consider = (v) => {
+    const n = Number(v);
+    if (Number.isInteger(n) && n > max && n >= 0 && n <= CONN_VERSION_MAX) max = n;
+  };
+  if (!saved || typeof saved !== 'object') return 0;
+  consider(saved.connVersionMax);
+  const groups = saved.groups && typeof saved.groups === 'object' ? saved.groups : {};
+  for (const g of Object.values(groups)) {
+    if (!g || typeof g !== 'object') continue;
+    if (g.connVersions && typeof g.connVersions === 'object') {
+      for (const v of Object.values(g.connVersions)) consider(v);
+    }
+    if (g.foreignVersions && typeof g.foreignVersions === 'object') {
+      for (const v of Object.values(g.foreignVersions)) consider(v);
+    }
+  }
+  return max;
 }
 
 /** JSON 反序列化后恢复 Long 字段 */

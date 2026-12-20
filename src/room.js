@@ -259,6 +259,7 @@ export class RelayRoom {
       );
     }
     this.pm = new PeerManager(this.config);
+    this.pm.onWarn = (msg) => this.log.warn(msg);
     // KV 审计：记录（每类一条 KV 键，v1.7 A3 起带房间段）+ 黑名单（每类一条 KV 键）
     this.audit = new AuditStore({
       kv: env && env.AUDIT_KV ? env.AUDIT_KV : null,
@@ -376,13 +377,16 @@ export class RelayRoom {
     } catch (e) {
       this.log.warn(`load state failed: ${e.message}`);
     }
-    // 2b) 每次 DO 启动/恢复进入新的连接行版本代次，并先落盘再处理任何请求。
-    // 客户端跨 DO 驱逐保留已接收的 conn_map 且只接受严格更大的版本；若恢复后
-    // 版本号从头计数，老客户端会忽略中继新发的「中继↔新节点」连接边，使
-    // 后加入节点在老节点上不可见（详见 REPORT.md §9）。
-    this.pm.beginNewConnVersionEpoch();
+    // 2b) 每次 DO 启动/恢复在已持久化 highWater 上加安全余量（> 允许未落盘窗口），
+    // 并先落盘再处理任何请求。客户端跨 DO 驱逐保留已接收的 conn_map 且只接受
+    // 严格更大的版本；恢复后新版本严格大于恢复前所有已发出版本（详见 REPORT.md §10）。
+    this.pm.restoreConnVersionHighWater();
     this._dirty = true;
-    await this._flushState();
+    if (!await this._flushState()) {
+      this.log.warn(
+        'initial state flush failed; conn version highWater will be flushed before first route push'
+      );
+    }
     // 3) 运行时长：持久化房间创建时间（DO 休眠唤醒/重建后不重置）
     try {
       const boot = await this.state.storage.get(BOOT_KEY);
@@ -667,7 +671,7 @@ export class RelayRoom {
       let pushed = 0;
       for (const ws of this.state.getWebSockets()) {
         if (ws._peerId != null && ws._groupKey && ws._securePhase === 'ready') {
-          this._pushRoute(ws, true);
+          await this._pushRoute(ws, true);
           pushed += 1;
         }
       }
@@ -1020,7 +1024,7 @@ export class RelayRoom {
           `rate limit exceeded: peer=${ws._peerId} count=${ws._rateCount}/${this.config.msgRateLimitPerSec}/s`
         );
         this._close(ws, WS_CLOSE.RATE_LIMITED, 'rate limited');
-        this._cleanupPeer(ws, 'rate-limited');
+        await this._cleanupPeer(ws, 'rate-limited');
         return;
       }
     }
@@ -1119,7 +1123,7 @@ export class RelayRoom {
 
     switch (header.packetType) {
       case PacketType.HandShake:
-        this._handleHandshake(ws, header, payload);
+        await this._handleHandshake(ws, header, payload);
         return;
       case PacketType.Ping:
         this._handlePing(ws, header, payload);
@@ -1173,7 +1177,7 @@ export class RelayRoom {
     await this._ensureAuditInit();
     this._auditSocketClose(ws, code);
     this._noteSecureAbort(ws, code, reason, 'close');
-    this._cleanupPeer(ws, 'close');
+    await this._cleanupPeer(ws, 'close');
     this._releaseSecure(ws);
   }
 
@@ -1185,7 +1189,7 @@ export class RelayRoom {
       ...(ws._clientIp ? { ip: ws._clientIp } : {}),
     });
     this._noteSecureAbort(ws, null, 'error', 'error');
-    this._cleanupPeer(ws, 'error');
+    await this._cleanupPeer(ws, 'error');
     this._releaseSecure(ws);
   }
 
@@ -1264,7 +1268,7 @@ export class RelayRoom {
     }
 
     if (ws._securePhase !== 'ready') {
-      this._handleSecureHandshake(ws, header, buf);
+      await this._handleSecureHandshake(ws, header, buf);
       return;
     }
 
@@ -1320,7 +1324,7 @@ export class RelayRoom {
           this.log.warn(`secure decrypt failed peer=${ws._peerId} type=${type}: ${e && e.message ? e.message : e}`);
           ws._securePhase = 'closed';
           this._close(ws, WS_CLOSE.MALFORMED, 'secure decrypt failed');
-          this._cleanupPeer(ws, 'secure-decrypt-failed');
+          await this._cleanupPeer(ws, 'secure-decrypt-failed');
           return;
         }
         if (!clear || clear.length === 0) {
@@ -1333,7 +1337,7 @@ export class RelayRoom {
         if (!this._syncSecureState(ws)) {
           ws._securePhase = 'closed';
           this._close(ws, WS_CLOSE.MALFORMED, 'secure state not persisted');
-          this._cleanupPeer(ws, 'secure-state-error');
+          await this._cleanupPeer(ws, 'secure-state-error');
           return;
         }
         const clearHeader = parseHeader(clear);
@@ -1377,7 +1381,7 @@ export class RelayRoom {
   }
 
   /** 认证前：只接受 NoiseHandshakeMsg1 / Msg3 与 Ping，其余一律断开 */
-  _handleSecureHandshake(ws, header, buf) {
+  async _handleSecureHandshake(ws, header, buf) {
     const type = header.packetType;
     const phase = ws._securePhase;
 
@@ -1485,8 +1489,8 @@ export class RelayRoom {
         `secure handshake ok peer=${auth.peerId} network="${auth.networkName}" group=${ws._groupKey} ` +
         `peers=${this.pm.getGroup(ws._groupKey).peers.size}`
       );
-      this._pushRoute(ws, true);
-      this._broadcast(ws._groupKey, auth.peerId);
+      await this._pushRoute(ws, true);
+      await this._broadcast(ws._groupKey, auth.peerId);
       return;
     }
 
@@ -1519,7 +1523,7 @@ export class RelayRoom {
   // 协议处理
   // -------------------------------------------------------------------
 
-  _handleHandshake(ws, header, payload) {
+  async _handleHandshake(ws, header, payload) {
     if (this.config.requireSecureMode) {
       // 双保险：requireSecureMode=1 时旧版明文握手一律拒绝（正常不会走到这里，
       // 因为 fetch 已为每条连接创建 SecurePeer 并进入安全分支）
@@ -1592,8 +1596,8 @@ export class RelayRoom {
     );
 
     // 初始路由推送（全量）+ 通知组内其他成员（增量）
-    this._pushRoute(ws, true);
-    this._broadcast(ws._groupKey, peerId);
+    await this._pushRoute(ws, true);
+    await this._broadcast(ws._groupKey, peerId);
   }
 
   /**
@@ -1902,8 +1906,9 @@ export class RelayRoom {
         ...(ws._clientIp ? { ip: ws._clientIp } : {}),
       });
       this._markDirty();
-      this._broadcast(groupKey, peerId);
+      const pushed = this._broadcast(groupKey, peerId);
       this.log.info(`peer=${peerId} left group=${groupKey} (${cause})`);
+      return pushed;
     }
   }
 
@@ -1912,6 +1917,30 @@ export class RelayRoom {
   // -------------------------------------------------------------------
 
   _pushRoute(ws, forceFull) {
+    if (ws._peerId == null || ws._groupKey == null) return;
+    // 保证不变量：任何已发送给客户端的版本号 ≤ 已持久化 highWater + 窗口。
+    // 若本次推送预计会让未落盘窗口超限，先异步落盘（失败则不发送，等 alarm 重试）。
+    const estimate = this.pm.connVersionPushEstimate(ws._groupKey);
+    if (this.pm.connVersionNeedsFlushBeforePush(estimate)) {
+      return this._flushState().then((ok) => {
+        if (!ok) {
+          this.log.warn(
+            `route push deferred: conn version highWater not persisted group=${ws._groupKey}`
+          );
+          return;
+        }
+        // flush 期间若有并发拓扑变更再次推高 highWater，重新评估窗口
+        const recheck = this.pm.connVersionPushEstimate(ws._groupKey);
+        if (this.pm.connVersionNeedsFlushBeforePush(recheck)) {
+          return this._pushRoute(ws, forceFull);
+        }
+        this._pushRouteNow(ws, forceFull);
+      });
+    }
+    this._pushRouteNow(ws, forceFull);
+  }
+
+  _pushRouteNow(ws, forceFull) {
     if (ws._peerId == null || ws._groupKey == null) return;
     const built = this.pm.buildRoutePush(
       ws._groupKey, ws._peerId, forceFull,
@@ -1941,11 +1970,14 @@ export class RelayRoom {
   _broadcast(groupKey, excludePeerId) {
     const g = this.pm.getGroup(groupKey);
     if (!g) return;
+    const pending = [];
     for (const [pid, target] of g.peers) {
       if (pid === excludePeerId) continue;
       if (target.readyState !== WS_OPEN) continue;
-      this._pushRoute(target, false);
+      const r = this._pushRoute(target, false);
+      if (r && typeof r.then === 'function') pending.push(r);
     }
+    if (pending.length) return Promise.all(pending);
   }
 
   _rpcCtx() {
@@ -2116,7 +2148,7 @@ export class RelayRoom {
       if (now - lastSeen > cfg.peerIdleTimeoutMs) {
         this.log.info(`peer=${ws._peerId} idle timeout, closing`);
         this._close(ws, WS_CLOSE.TIMEOUT, 'idle timeout');
-        this._cleanupPeer(ws, 'idle-timeout');
+        await this._cleanupPeer(ws, 'idle-timeout');
         continue;
       }
 
@@ -2135,7 +2167,7 @@ export class RelayRoom {
     for (const { groupKey, removed } of expiredRoutes) {
       this._markDirty();
       this.log.info(`route info expired: group=${groupKey} peers=[${removed.join(',')}]`);
-      this._broadcast(groupKey, null);
+      await this._broadcast(groupKey, null);
     }
 
     // 空分组自动删除（含路由条目与摘要注册解除）
@@ -2294,10 +2326,14 @@ export class RelayRoom {
     } catch (e) {
       this.log.warn(`rehydrate load state failed: ${e.message}`);
     }
-    // 模拟新一轮 DO 恢复：连接行版本代次 +1，先持久化再重建连接/推送
-    this.pm.beginNewConnVersionEpoch();
+    // 模拟新一轮 DO 恢复：highWater 加恢复余量，先持久化再重建连接/推送
+    this.pm.restoreConnVersionHighWater();
     this._dirty = true;
-    await this._flushState();
+    if (!await this._flushState()) {
+      this.log.warn(
+        'dev rehydrate state flush failed; conn version highWater will be flushed before first route push'
+      );
+    }
     // 按 attachment 重建连接与 SecurePeer
     for (const ws of sockets) {
       const meta = this._loadAttachment(ws);
@@ -2315,7 +2351,7 @@ export class RelayRoom {
     let pushed = 0;
     for (const ws of sockets) {
       if (ws._peerId != null && ws._groupKey && ws._securePhase === 'ready') {
-        if (!this._devPauseSecureSend) this._pushRoute(ws, true);
+        if (!this._devPauseSecureSend) await this._pushRoute(ws, true);
         pushed += 1;
       }
     }
@@ -2359,23 +2395,31 @@ export class RelayRoom {
     // 超限后每次 flush 白写（浪费存储写入）、重启丢状态。失败即降级重试
     //（正常网络永不触发、零额外开销）：全量 → 丢 raw（退对象路径）→ 裁剪最老条目。
     try {
+      let written = null;
       try {
-        await this.state.storage.put(STATE_KEY, this.pm.toPersisted());
+        written = this.pm.toPersisted();
+        await this.state.storage.put(STATE_KEY, written);
       } catch (e1) {
         this.counters.flushDegraded += 1;
         this.log.warn(`flush state over budget, retrying without raw bytes: ${e1.message}`);
         try {
-          await this.state.storage.put(STATE_KEY, this.pm.toPersisted({ dropRaw: true }));
+          written = this.pm.toPersisted({ dropRaw: true });
+          await this.state.storage.put(STATE_KEY, written);
         } catch (e2) {
           this.counters.flushDegraded += 1;
           this.log.warn(`flush state still over budget, trimming oldest entries: ${e2.message}`);
-          await this.state.storage.put(STATE_KEY, this.pm.toPersisted({ dropRaw: true, trimEntries: 16 }));
+          written = this.pm.toPersisted({ dropRaw: true, trimEntries: 16 });
+          await this.state.storage.put(STATE_KEY, written);
         }
       }
-      // 仅在写盘成功后复位——三档全失败时保留脏标记，下个 alarm 自动重试
+      // 仅在写盘成功后推进已持久化 highWater 并复位脏标记——
+      // 三档全失败时保留脏标记，下个 alarm/推送前自动重试
+      this.pm.markConnVersionPersisted(written && written.connVersionHighWater);
       this._dirty = false;
+      return true;
     } catch (e) {
       this.log.warn(`flush state failed: ${e.message}`);
+      return false;
     }
   }
 
@@ -2547,7 +2591,7 @@ export class RelayRoom {
       let closed = 0;
       for (const ws of this.state.getWebSockets()) {
         if (ws._groupKey === gk) {
-          this._cleanupPeer(ws, 'group-deleted');
+          await this._cleanupPeer(ws, 'group-deleted');
           this._close(ws, WS_CLOSE.GROUP_DELETED, 'group deleted');
           closed += 1;
         }
@@ -2649,7 +2693,7 @@ export class RelayRoom {
     if (clearedGroupKeys.size > 0) {
       for (const ws of this.state.getWebSockets()) {
         if (ws._groupKey == null || !clearedGroupKeys.has(ws._groupKey)) continue;
-        this._cleanupPeer(ws, 'digest-deleted');
+        await this._cleanupPeer(ws, 'digest-deleted');
         this._close(ws, WS_CLOSE.DIGEST_DELETED, 'digest deleted');
         closedTotal += 1;
       }
