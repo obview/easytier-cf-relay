@@ -379,7 +379,13 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
       reqPacket: rpcPacket,
       innerMessage: { type: 'SyncRouteInfoResponse', message: fields },
     });
-    ctx.send(ws, buildZC(ctx, replyTo, PacketType.RpcResp, resp));
+    const packet = buildZC(ctx, replyTo, PacketType.RpcResp, resp);
+    // 逻辑源非连接身份（多跳 RPC，K1）：回包按路由表送达逻辑来源
+    if (ctx.sendToPeer && replyTo !== ws._peerId) {
+      ctx.sendToPeer(groupKey, replyTo, packet);
+    } else {
+      ctx.send(ws, packet);
+    }
   };
 
   // F1：逻辑源身份以 request.my_peer_id 为准（官方 peer_ospf_route.rs:3691-3692）。

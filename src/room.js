@@ -1296,14 +1296,57 @@ export class RelayRoom {
 
     if (header.toPeerId === serverPeerId) {
       // 直达中继
-      if (header.fromPeerId !== ws._peerId) {
+      const fromId = Number(header.fromPeerId);
+      if (ws._peerId == null || ws._groupKey == null) {
         this.counters.forgeries += 1;
-        this.log.warn(`drop forged secure direct packet: conn_peer=${ws._peerId} claims from=${header.fromPeerId} type=${type}`);
+        this.log.warn(
+          `drop secure direct packet from unregistered peer conn_peer=${ws._peerId} ` +
+          `claims from=${header.fromPeerId} type=${type}`
+        );
         return;
       }
+      if (fromId !== ws._peerId) {
+        // Step 5（K1/R5）：from != 连接身份时按官方多跳语义——官方隧道过滤器只对
+        // from==连接对端且 to==对端 加密（peer_conn.rs:161-164），经他人连接转发到
+        // 中继的明文 RPC 保持明文到达并被本地处理（peer_manager.rs:3259-3405）。
+        // 安全边界（R5）：from 必须是本组已知成员 peer id，且不得为中继自身/非法值。
+        const g = this.pm.getGroup(ws._groupKey);
+        const known = !!(g && (g.peers.has(fromId) || g.infos.has(fromId)
+          || (g.connMap && g.connMap.has(fromId))));
+        if (!Number.isInteger(fromId) || fromId <= 0 || fromId === serverPeerId || !known) {
+          this.counters.forgeries += 1;
+          this.log.warn(
+            `drop forged secure direct packet: conn_peer=${ws._peerId} ` +
+            `claims from=${header.fromPeerId} type=${type}`
+          );
+          return;
+        }
+        this.counters.forwardedFrom = (this.counters.forwardedFrom || 0) + 1;
+        this.log.info(
+          `forward-from secure direct packet: conn_peer=${ws._peerId} ` +
+          `claims from=${fromId} type=${type}`
+        );
+        if (type === SECURE_PACKET_TYPE.Ping) {
+          if (header.flags & HeaderFlags.ENCRYPTED) return;
+          this._handlePing(ws, header, payloadOf(buf, header.len));
+          return;
+        }
+        if (type === SECURE_PACKET_TYPE.Pong) return;
+        if (type === SECURE_PACKET_TYPE.RpcReq) {
+          await handleRpcRequest(this._rpcCtx(), ws, header, payloadOf(buf, header.len));
+          return;
+        }
+        if (type === SECURE_PACKET_TYPE.RpcResp) {
+          await handleRpcResponse(this._rpcCtx(), ws, header, payloadOf(buf, header.len));
+          return;
+        }
+        return;
+      }
+      // 连接自身身份：Ping/Pong 保持未加密；加密 Ping/Pong 按 J7 丢弃单包不立刻断连
       if (type === SECURE_PACKET_TYPE.Ping) {
         if (header.flags & HeaderFlags.ENCRYPTED) {
-          this._rejectSecure(ws, `secure protocol error: encrypted Ping from peer=${ws._peerId}`, 'encrypted ping');
+          this.counters.secureDropped += 1;
+          this.log.debug(`drop encrypted Ping peer=${ws._peerId} (J7: keep connection)`);
           return;
         }
         this._handlePing(ws, header, payloadOf(buf, header.len));
@@ -1311,25 +1354,35 @@ export class RelayRoom {
       }
       if (type === SECURE_PACKET_TYPE.Pong) {
         if (header.flags & HeaderFlags.ENCRYPTED) {
-          this._rejectSecure(ws, `secure protocol error: encrypted Pong from peer=${ws._peerId}`, 'encrypted pong');
+          this.counters.secureDropped += 1;
+          this.log.debug(`drop encrypted Pong peer=${ws._peerId} (J7: keep connection)`);
         }
         return; // 活性信号（_touch 已更新）
       }
       if (type === SECURE_PACKET_TYPE.RpcReq || type === SECURE_PACKET_TYPE.RpcResp) {
         if (!(header.flags & HeaderFlags.ENCRYPTED)) {
-          this._rejectSecure(
-            ws,
-            `secure protocol error: unencrypted direct rpc type=${type} from peer=${ws._peerId}`,
-            'direct rpc must be encrypted'
+          // COMPARE K1/J7 + 官方 after_received（peer_conn.rs:224-235）：未加密直达
+          // RPC 按瞬时解密失败丢弃单包并计数，不首次即断连。
+          this.counters.secureDropped += 1;
+          this.log.debug(
+            `drop unencrypted direct rpc type=${type} peer=${ws._peerId} (transient drop)`
           );
           return;
         }
         let clear;
         try {
           clear = ws._secure.decryptPacket(buf);
+          ws._secureDirectFailCount = 0;
         } catch (e) {
           this.counters.secureDecryptFailed += 1;
-          this.log.warn(`secure decrypt failed peer=${ws._peerId} type=${type}: ${e && e.message ? e.message : e}`);
+          ws._secureDirectFailCount = (ws._secureDirectFailCount || 0) + 1;
+          this.log.warn(
+            `secure decrypt failed peer=${ws._peerId} type=${type} ` +
+            `consecutive=${ws._secureDirectFailCount}: ${e && e.message ? e.message : e}`
+          );
+          // 官方 PeerConn：单包失败先丢弃，累计 10 次连续失败才使会话失效并断连
+          // （peer_conn.rs:224-235；secure_datagram.rs:728-740 DECRYPT_FAIL_THRESHOLD=10）
+          if (ws._secureDirectFailCount < 10) return;
           ws._securePhase = 'closed';
           this._close(ws, WS_CLOSE.MALFORMED, 'secure decrypt failed');
           await this._cleanupPeer(ws, 'secure-decrypt-failed');
@@ -1504,7 +1557,8 @@ export class RelayRoom {
 
     if (type === SECURE_PACKET_TYPE.Ping) {
       if (header.flags & HeaderFlags.ENCRYPTED) {
-        this._rejectSecure(ws, 'secure pre-auth encrypted Ping rejected', 'encrypted ping');
+        this.counters.secureDropped += 1;
+        this.log.debug('drop encrypted Ping before auth (keep connection)');
         return;
       }
       this._handlePing(ws, header, payloadOf(buf, header.len));
@@ -1729,10 +1783,15 @@ export class RelayRoom {
   _handlePing(ws, header, payload) {
     // 回显 Pong；liveness 探针回显由 _send 统一附着（v1.7 B4：token 机制取代
     // 旧的无 token 镜像——探针方以 reserved 字节比对 token，无 token 的镜像无效）
-    this._send(ws, buildPacket(
-      this.config.serverPeerId, header.fromPeerId, PacketType.Pong,
-      payload
-    ));
+    const reply = buildPacket(
+      this.config.serverPeerId, header.fromPeerId, PacketType.Pong, payload
+    );
+    if (ws._groupKey && header.fromPeerId !== ws._peerId) {
+      // Step 5：多跳来源（from != 连接身份）的 Pong 按路由表送达逻辑来源
+      this._sendToPeerByRoute(ws._groupKey, header.fromPeerId, reply);
+      return;
+    }
+    this._send(ws, reply);
   }
 
   /**
@@ -2002,7 +2061,7 @@ export class RelayRoom {
     if (existingSession && existingSession.pendingTxn) return;
     const built = this.pm.buildRoutePush(
       ws._groupKey, ws._peerId, forceFull,
-      ws._weAreInitiator, ws._serverSessionId, now
+      ws._weAreInitiator, ws._serverSessionId || (ws._serverSessionId = randomU64Long()), now
     );
     if (!built) return;
     // wire 层重组：有原始字节的 RoutePeerInfo 逐字节搬运（保留未知字段）
@@ -2063,6 +2122,7 @@ export class RelayRoom {
       counters: this.counters,
       rpcMerger: this.rpcMerger, // v1.7 B9：RPC 分片重组在途事务表
       send: (ws, bytes) => this._send(ws, bytes),
+      sendToPeer: (groupKey, toPeerId, bytes) => this._sendToPeerByRoute(groupKey, toPeerId, bytes),
       pushRoute: (ws, forceFull) => this._pushRoute(ws, forceFull),
       broadcast: (groupKey, excludePeerId) => this._broadcast(groupKey, excludePeerId),
       close: (ws, code, reason) => this._close(ws, code, reason),
