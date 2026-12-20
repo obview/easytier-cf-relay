@@ -51,17 +51,18 @@ MSG_RATE_LIMIT_PER_SEC = "50"
 # 0 = 不限（仅受 MAX_PEERS_PER_ROOM 约束）
 MAX_PEERS_PER_GROUP = "32"
 # 单条 WS 消息最大字节数（EasyTier MTU 默认 1380，RPC 路由同步会更大）
-MAX_MESSAGE_BYTES = "131072"
+# secure.4（COMPARE B10/C4/K6）：放宽到 2 MiB，配合下方路由上限放宽
+MAX_MESSAGE_BYTES = "2097152"
 # 资源滥用防线（v1.6.0）：全部为处理途中同步检查，正常用户零开销；0 = 关闭该防线
 # 上限自洽不变量：MAX_ROUTES_PER_GROUP × MAX_ROUTE_INFO_BYTES 须 < MAX_MESSAGE_BYTES
 #（不自洽时启动日志 warn，合法全量推送可能被出站硬闸丢弃）
-MAX_SYNC_ITEMS = "256"
+MAX_SYNC_ITEMS = "1024"
 # 单条 RoutePeerInfo 原始字节上限，超出丢弃该条（防巨型条目状态膨胀；官方典型条目 ~100-300B）
-MAX_ROUTE_INFO_BYTES = "768"
+MAX_ROUTE_INFO_BYTES = "2048"
 # 每分组路由条目总数上限（transit/幽灵条目总量闸门，兼作出站全量推送体积上界）
-MAX_ROUTES_PER_GROUP = "128"
-# PeerCenter 单上报者直连表条目上限，超出截断
-MAX_DIRECT_PEERS_REPORT = "64"
+MAX_ROUTES_PER_GROUP = "512"
+# PeerCenter 单上报者直连表条目上限，0 = 不截断（官方无此上限，H2）
+MAX_DIRECT_PEERS_REPORT = "0"
 # 全量重推最小间隔（毫秒）：会话重置 / GetGlobalPeerMap 全量响应共用，每连接
 FULL_RESYNC_COOLDOWN_MS = "1000"
 # 握手网络名长度上限（空名 / 超长名拒绝，close 4002）
