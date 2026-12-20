@@ -992,6 +992,7 @@ export class PeerManager {
       stateRevision: 0,
       lastContact: now,
       lastTouch: now,
+      lastInitiatorSyncAt: 0,
       lastSyncSuccAt: null,
       lastCleanAt: now,
       // dst_saved_*：VersionAndTouchTime（60s 未 touch 过期，E8）
@@ -1171,6 +1172,7 @@ export class PeerManager {
       expectedDstSessionId: session.dstSessionId,
       cursorAt: nowMs,
     };
+    if (built && built.isInitiator) session.lastInitiatorSyncAt = nowMs;
     session.needSyncInitiatorInfo = false;
     return session.pendingTxn;
   }
@@ -1295,6 +1297,11 @@ export class PeerManager {
           );
         }
       }
+      // E12：角色不变量清理（官方 maintain_sessions:3963-3975）
+      const idle = this.cleanupIdleSessions(gk);
+      if (idle.length) {
+        this._warnVersion(`route sync idle sessions cleared group=${gk} peers=[${idle.join(',')}]`);
+      }
     }
     return { retries };
   }
@@ -1305,6 +1312,73 @@ export class PeerManager {
     if (nowMs - (session.lastContact || 0) < INITIATOR_LIVENESS_TIMEOUT_MS) return false;
     this.updateRemoteState(session, session.dstSessionId, false);
     return true;
+  }
+
+  /**
+   * 官方 maintain_sessions 的 initiator 选举（peer_ospf_route.rs:3854-3979）：
+   * 每节点全局最多一个 initiator 会话；候选=直连 peer 中尚未被对端作为
+   * initiator（dst_is_initiator=false）者；优先 NoPAT/OpenInternet（udp_nat_type
+   * =2/1），否则最小编号；切换时清旧会话 weAreInitiator 并置新会话。
+   * REVIEW R2：中继默认不启用（房间配置 relayInitiatorEnabled=false，只当响应方）。
+   */
+  electInitiator(groupKey, nowMs = Date.now()) {
+    const g = this.groups.get(groupKey);
+    if (!g) return { changed: false, current: null, previous: null };
+    const current = g.initiatorPeerId ?? null;
+    const candidates = [];
+    for (const pid of Array.from(g.peers.keys()).sort((a, b) => a - b)) {
+      const session = g.sessions.get(pid);
+      if (session && session.dstIsInitiator) continue;
+      const info = g.infos.get(pid);
+      const nat = Number(info && info.udpNatType) || 0;
+      const preferred = (nat === 2 || nat === 1) ? 0 : 1; // NoPAT=2 / OpenInternet=1
+      candidates.push({ pid, preferred, nat });
+    }
+    if (candidates.length === 0) return { changed: false, current, previous: current };
+    candidates.sort((a, b) => a.preferred - b.preferred || a.pid - b.pid);
+    const next = candidates[0].pid;
+    if (next === current) {
+      // 确保角色标志仍与选择一致
+      const s = g.sessions.get(next);
+      if (s && !s.weAreInitiator) {
+        s.weAreInitiator = true;
+        s.needSyncInitiatorInfo = true;
+        s.stateRevision += 1;
+        return { changed: true, current: next, previous: current };
+      }
+      return { changed: false, current, previous: current };
+    }
+    if (current != null) {
+      const old = g.sessions.get(current);
+      if (old && old.weAreInitiator) {
+        old.weAreInitiator = false;
+        old.needSyncInitiatorInfo = true;
+        old.stateRevision += 1;
+      }
+    }
+    g.initiatorPeerId = next;
+    const session = this.getSession(groupKey, next, true);
+    session.peerId = next;
+    session.weAreInitiator = true;
+    session.needSyncInitiatorInfo = true;
+    session.stateRevision += 1;
+    session.lastContact = nowMs;
+    return { changed: true, current: next, previous: current };
+  }
+
+  /** E12：清理既非 dst_initiator 也非 weAreInitiator 且无待同步/在途事务的会话 */
+  cleanupIdleSessions(groupKey) {
+    const g = this.groups.get(groupKey);
+    if (!g) return [];
+    const removed = [];
+    for (const [pid, s] of Array.from(g.sessions)) {
+      if (s.dstIsInitiator || s.weAreInitiator) continue;
+      if (s.needSyncInitiatorInfo || s.pendingTxn) continue;
+      g.sessions.delete(pid);
+      removed.push(pid);
+      if (g.initiatorPeerId === pid) g.initiatorPeerId = null;
+    }
+    return removed;
   }
 
   _maybeCleanSessions() {
@@ -1475,7 +1549,10 @@ export class PeerManager {
    * @param {Long} serverSessionId 本端（服务端）在该连接上的会话 id
    * @param {number} [nowMs]
    */
-  buildRoutePush(groupKey, targetPeerId, forceFull, weAreInitiator, serverSessionId, nowMs = Date.now()) {
+  buildRoutePush(
+    groupKey, targetPeerId, forceFull, weAreInitiator, serverSessionId,
+    nowMs = Date.now(), opts = null
+  ) {
     const g = this.ensureGroup(groupKey);
     const session = this.getSession(groupKey, targetPeerId, true);
     session.peerId = targetPeerId;
@@ -1679,7 +1756,9 @@ export class PeerManager {
       }
     }
 
-    if (items.length === 0 && !connBitmap && !connPeerList && !foreignNetworkInfos) return null;
+    const forceSend = !!(opts && opts.forceSend);
+    if (items.length === 0 && !connBitmap && !connPeerList && !foreignNetworkInfos
+        && !forceSend) return null;
 
     return {
       myPeerId: this.config.serverPeerId,

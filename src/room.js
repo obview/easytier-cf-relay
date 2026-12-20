@@ -170,6 +170,9 @@ export function buildConfig(env) {
     roomId: str(env, 'ROOM_ID', 'global'),
     avoidRelayData: bool(env, 'AVOID_RELAY_DATA', true),
     relayData: bool(env, 'RELAY_DATA', true),
+    // Step 6 / REVIEW R2：中继默认只当响应方（responder），不主动作为 initiator
+    // 每 10s 推送；需要时可显式开启（复用现有 alarm 节奏，不新增请求路径）。
+    relayInitiatorEnabled: bool(env, 'RELAY_INITIATOR_ENABLED', false),
     maxPeersPerRoom: int(env, 'MAX_PEERS_PER_ROOM', 64),
     // 单 IP 并发连接上限（v1.4.1）：防单 IP 用普通握手占满房间（0 = 关闭）。
     // 仅 DO 升级层权威检查（边缘层无状态无法计数）；同 NAT 多节点共享出口 IP，
@@ -824,7 +827,7 @@ export class RelayRoom {
     ws._serverSessionId = meta.serverSessionId
       ? toU64Long(meta.serverSessionId)
       : randomU64Long();
-    ws._weAreInitiator = false;
+    ws._weAreInitiator = !!meta.weAreInitiator;
     ws._lastSeen = meta.lastSeen ?? meta.connectedAt ?? now;
     ws._handshakedAt = meta.handshakedAt ?? null;
     ws._lastAttachSync = now;
@@ -893,6 +896,12 @@ export class RelayRoom {
     // 使用 restorePeer：不删除已持久化/已恢复的该节点路由条目（休眠后路由不丢）
     if (ws._peerId != null && ws._groupKey) {
       this.pm.restorePeer(ws._groupKey, ws._peerId, ws);
+      // G6：会话角色随 attachment 恢复，不让休眠恢复静默把角色改回 responder
+      if (ws._weAreInitiator) {
+        const s = this.pm.getSession(ws._groupKey, ws._peerId, true);
+        s.peerId = ws._peerId;
+        s.weAreInitiator = true;
+      }
     }
   }
 
@@ -913,6 +922,8 @@ export class RelayRoom {
         // 休眠唤醒后冷却仍然有效（内存戳会随 DO 重启丢失）
         lastFullPeerMapAt: ws._lastFullPeerMapAt ?? 0,
         lastSessionResetAt: ws._lastSessionResetAt ?? 0,
+        // Step 6 / G6：会话角色随 attachment 持久化
+        weAreInitiator: !!ws._weAreInitiator,
         // EasyTier Secure Mode：指示 + 完整密码学会话状态（受 16,384 字节上限约束）
         secure: !!ws._secure || ws._securePhase != null,
         securePhase: ws._securePhase ?? null,
@@ -1745,6 +1756,7 @@ export class RelayRoom {
     ws._groupKey = groupKey;
     ws._networkName = networkName;
     ws._domainName = networkName;
+    ws._weAreInitiator = false;
     ws._handshakedAt = Date.now();
     const prior = this.pm.getPeer(groupKey, peerId);
     const isReplace = !!(prior && prior !== ws);
@@ -2029,7 +2041,7 @@ export class RelayRoom {
   // 路由推送
   // -------------------------------------------------------------------
 
-  _pushRoute(ws, forceFull) {
+  _pushRoute(ws, forceFull, opts = null) {
     if (ws._peerId == null || ws._groupKey == null) return;
     // 保证不变量：任何已发送给客户端的版本号 ≤ 已持久化 highWater + 窗口。
     // 若本次推送预计会让未落盘窗口超限，先异步落盘（失败则不发送，等 alarm 重试）。
@@ -2045,15 +2057,15 @@ export class RelayRoom {
         // flush 期间若有并发拓扑变更再次推高 highWater，重新评估窗口
         const recheck = this.pm.connVersionPushEstimate(ws._groupKey);
         if (this.pm.connVersionNeedsFlushBeforePush(recheck)) {
-          return this._pushRoute(ws, forceFull);
+          return this._pushRoute(ws, forceFull, opts);
         }
-        this._pushRouteNow(ws, forceFull);
+        this._pushRouteNow(ws, forceFull, opts);
       });
     }
-    this._pushRouteNow(ws, forceFull);
+    this._pushRouteNow(ws, forceFull, opts);
   }
 
-  _pushRouteNow(ws, forceFull) {
+  _pushRouteNow(ws, forceFull, opts = null) {
     if (ws._peerId == null || ws._groupKey == null) return;
     const now = Date.now();
     const existingSession = this.pm.getSession(ws._groupKey, ws._peerId, false);
@@ -2061,7 +2073,8 @@ export class RelayRoom {
     if (existingSession && existingSession.pendingTxn) return;
     const built = this.pm.buildRoutePush(
       ws._groupKey, ws._peerId, forceFull,
-      ws._weAreInitiator, ws._serverSessionId || (ws._serverSessionId = randomU64Long()), now
+      ws._weAreInitiator, ws._serverSessionId || (ws._serverSessionId = randomU64Long()), now,
+      opts
     );
     if (!built) return;
     // wire 层重组：有原始字节的 RoutePeerInfo 逐字节搬运（保留未知字段）
@@ -2112,6 +2125,21 @@ export class RelayRoom {
       if (r && typeof r.then === 'function') pending.push(r);
     }
     if (pending.length) return Promise.all(pending);
+  }
+
+  /** Step 6：把 PeerManager 会话角色镜像到连接（并持久化到 attachment，G6） */
+  _syncInitiatorMirrors(groupKey) {
+    const g = this.pm.getGroup(groupKey);
+    if (!g) return;
+    for (const [pid, session] of g.sessions) {
+      const target = this.pm.getPeer(groupKey, pid);
+      if (!target) continue;
+      const want = !!session.weAreInitiator;
+      if (!!target._weAreInitiator !== want) {
+        target._weAreInitiator = want;
+        this._saveAttachment(target);
+      }
+    }
   }
 
   _rpcCtx() {
@@ -2321,6 +2349,37 @@ export class RelayRoom {
       this._send(target, buildPacket(
         this.config.serverPeerId, r.peerId, PacketType.RpcReq, r.rpcBytes
       ));
+    }
+    // Step 6（E3/E5/E7/E12，REVIEW R2）：中继默认只当响应方；仅在显式开启
+    // relayInitiatorEnabled 时参与 initiator 选举与 10s 强制同步（复用本 alarm）。
+    if (cfg.relayInitiatorEnabled) {
+      for (const gk of Array.from(this.pm.groups.keys())) {
+        const el = this.pm.electInitiator(gk, now);
+        if (el.changed) {
+          this._syncInitiatorMirrors(gk);
+          this.log.warn(
+            `relay initiator elected group=${gk} peer=${el.current} prev=${el.previous}`
+          );
+          if (el.current != null) {
+            const target = this.pm.getPeer(gk, el.current);
+            if (target && target.readyState === WS_OPEN) {
+              await this._pushRoute(target, false, { forceSend: true });
+            }
+          }
+        }
+      }
+      for (const gk of Array.from(this.pm.groups.keys())) {
+        const g = this.pm.getGroup(gk);
+        if (!g) continue;
+        for (const [pid, session] of Array.from(g.sessions)) {
+          if (!session.weAreInitiator) continue;
+          const target = this.pm.getPeer(gk, pid);
+          if (!target || target.readyState !== WS_OPEN) continue;
+          if (session.pendingTxn) continue;
+          if (now - (session.lastInitiatorSyncAt || 0) < 10_000) continue;
+          await this._pushRoute(target, false, { forceSend: true });
+        }
+      }
     }
     const expiredRoutes = this.pm.cleanupExpiredRouteInfos(now);
     for (const { groupKey, removed } of expiredRoutes) {
@@ -2599,6 +2658,7 @@ export class RelayRoom {
       serverNetworkName: c.serverNetworkName,
       avoidRelayData: c.avoidRelayData,
       relayData: c.relayData,
+      relayInitiatorEnabled: c.relayInitiatorEnabled,
       strictDigest: c.strictDigest,
       // Secure Mode（不暴露任何密钥/摘要，仅展示开关与白名单条目数）
       requireSecureMode: c.requireSecureMode,
