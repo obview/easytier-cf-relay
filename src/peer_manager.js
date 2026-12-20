@@ -1753,8 +1753,7 @@ export class PeerManager {
     return g.peerCenter;
   }
 
-  _maybeCleanPeerCenter() {
-    const now = Date.now();
+  _maybeCleanPeerCenter(now = Date.now()) {
     if (now - this._lastPeerCenterClean < 60_000) return;
     this._lastPeerCenterClean = now;
     // 仅清理过期的 PeerCenter 上报条目；空分组的删除统一由

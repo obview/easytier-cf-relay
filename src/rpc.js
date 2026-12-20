@@ -678,34 +678,48 @@ async function handleReportPeers(ctx, ws, header, rpcPacket, innerBody) {
     ctx.log.warn(`ReportPeers decode failed: ${e.message}`);
     return;
   }
-  // 官方语义（peer_center/server.rs::report_peers）：整体替换该上报方的条目。
-  // 加固：上报者身份以连接注册的 header.fromPeerId 为准（连接级鉴权），
-  // 内层 my_peer_id 不一致时覆盖（防冒名上报他人直连表）。
-  const reporter = header.fromPeerId;
-  if (Number(req.myPeerId) !== reporter) {
-    ctx.log.warn(
-      `ReportPeers my_peer_id=${req.myPeerId} != conn peer=${reporter}, overriding`
+  // 官方语义（peer_center/server.rs:103-117）：以 request.my_peer_id 为 key
+  // 覆盖该上报者条目（H1）。加固：必须是合法 peer id 且不得为中继自身。
+  const reporter = Number(req.myPeerId);
+  if (!Number.isInteger(reporter) || reporter <= 0 || reporter > 0xffffffff
+      || reporter === ctx.config.serverPeerId) {
+    if (ctx.counters) ctx.counters.peerCenterInvalid = (ctx.counters.peerCenterInvalid || 0) + 1;
+    ctx.log.warn(`ReportPeers rejected invalid my_peer_id=${req.myPeerId}`);
+    return;
+  }
+  if (reporter !== header.fromPeerId) {
+    ctx.log.info(
+      `ReportPeers my_peer_id=${reporter} != conn peer=${header.fromPeerId}, keyed by request.my_peer_id`
     );
   }
-  // directPeers 条目上限：GetGlobalPeerMap 响应体积 = Σ 各上报者直连表，
-  // 单上报者截断到上限（官方语义：合法节点的 P2P 邻居通常仅数十个），
-  // 配合全量响应冷却共同给该端点的响应体积与频率封顶。
+  // H2/H3：不再按 64 截断（官方无此上限）；latency 只接受有限正值
+  // （官方 direct_peer_info 只发布实测 >0 的延迟，peer_map.rs:618-655），
+  // 非法值条目不进入全局图。
   const directPeers = {};
   const src = (req.peerInfos && req.peerInfos.directPeers) || {};
   const capDirect = ctx.config.maxDirectPeersReport ?? MAX_DIRECT_PEERS_REPORT;
   let truncated = 0;
+  let invalidLatency = 0;
   for (const [pid, info] of Object.entries(src)) {
     if (capDirect > 0 && Object.keys(directPeers).length >= capDirect) {
       truncated = Object.keys(src).length - capDirect;
       break;
     }
-    directPeers[String(pid)] = {
-      ...(info && typeof info.latencyMs === 'number' ? { latencyMs: info.latencyMs } : {}),
-    };
+    const lat = Number(info && info.latencyMs);
+    if (!Number.isFinite(lat) || lat <= 0 || lat > 3_600_000) {
+      invalidLatency += 1;
+      continue;
+    }
+    directPeers[String(pid)] = { latencyMs: Math.round(lat) };
   }
   if (truncated > 0) {
     ctx.log.warn(
       `ReportPeers directPeers truncated (${truncated} entries > cap=${capDirect}) from=${reporter}`
+    );
+  }
+  if (invalidLatency > 0) {
+    ctx.log.debug(
+      `ReportPeers dropped ${invalidLatency} entries with invalid latencyMs from=${reporter}`
     );
   }
   ctx.pm.reportPeers(ws._groupKey, reporter, { directPeers });
@@ -720,11 +734,7 @@ async function handleReportPeers(ctx, ws, header, rpcPacket, innerBody) {
 
 /**
  * 处理 PeerCenterRpc.GetGlobalPeerMap (method 1)。
- * 摘要脏标缓存 + 每连接全量响应冷却：
- * - 缓存命中（未脏且客户端摘要与服务端一致）直接回空，不再重建快照/重算
- *   SHA-256；
- * - 全量响应（客户端 digest=0 或摘要不匹配）每连接 ≥1s 一次，冷却期请求
- *   静默丢弃。官方客户端仅在启动与表变化后请求全量，冷却无感。
+ * 摘要脏标缓存（命中回空）；H7：不再对请求静默丢弃/冷却，始终返回合法响应。
  */
 async function handleGetGlobalPeerMap(ctx, ws, header, rpcPacket, innerBody) {
   const types = protoTypes();
@@ -739,17 +749,8 @@ async function handleGetGlobalPeerMap(ctx, ws, header, rpcPacket, innerBody) {
   const pc = ctx.pm.getPeerCenter(groupKey);
   const clientDigest = longToString(req.digest);
   const cacheHit = !pc.dirty && clientDigest !== '0' && clientDigest === pc.digest;
-  const now = Date.now();
   if (!cacheHit) {
-    const cooldown = ctx.config.fullResyncCooldownMs ?? FULL_RESYNC_COOLDOWN_MS;
-    const lastFull = ctx.getStamp ? ctx.getStamp(ws, '_lastFullPeerMapAt') : (ws._lastFullPeerMapAt || 0);
-    if (cooldown > 0 && now - lastFull < cooldown) {
-      if (ctx.counters) ctx.counters.peerMapCooled = (ctx.counters.peerMapCooled || 0) + 1;
-      ctx.log.debug(`GetGlobalPeerMap full response cooled down from=${header.fromPeerId}`);
-      return;
-    }
-    ws._lastFullPeerMapAt = now;
-    if (ctx.saveAttachment) ctx.saveAttachment(ws); // 戳随 attachment 持久化（防休眠重启丢失）
+    ws._lastFullPeerMapAt = Date.now();
   }
 
   // 摘要相同：回空响应（客户端保留本地缓存）

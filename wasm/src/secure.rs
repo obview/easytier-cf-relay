@@ -442,7 +442,10 @@ impl SecurePeer {
             a_conn_id_echo: self.a_conn_id.clone(),
             secret_proof_32: None,
             server_encryption_algorithm: SERVER_ENCRYPTION_ALGORITHM.to_string(),
-            features: Vec::new(),
+            // J5：官方 local_features() 恒携带 liveness-echo-v1（peer_conn.rs:452-457,
+            // 1155；peer_conn_liveness.rs:10）。客户端据此启用 liveness PROBE/ECHO，
+            // 不再因空 features 关闭回退。
+            features: vec!["liveness-echo-v1".to_owned()],
         };
         let mut noise_message = vec![0_u8; 4096];
         let len = handshake

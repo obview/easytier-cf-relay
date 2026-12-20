@@ -114,8 +114,8 @@ export const MAX_SYNC_ITEMS = 1024;
 export const MAX_ROUTE_INFO_BYTES = 2048;
 /** 每分组路由条目总数上限：transit/幽灵条目的总量闸门，兼作出站全量推送的体积上界 */
 export const MAX_ROUTES_PER_GROUP = 512;
-/** ReportPeers 单上报者 directPeers 条目上限：控制 GetGlobalPeerMap 响应体积 */
-export const MAX_DIRECT_PEERS_REPORT = 64;
+/** ReportPeers 单上报者 directPeers 条目上限：0 = 不截断（官方无此上限，H2） */
+export const MAX_DIRECT_PEERS_REPORT = 0;
 /** 全量重推最小间隔（毫秒）：会话重置与 GetGlobalPeerMap 全量响应共用的每连接冷却 */
 export const FULL_RESYNC_COOLDOWN_MS = 1000;
 /** 握手网络名长度上限：超长网络名会直接进 groupKey/持久化 */

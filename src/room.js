@@ -28,6 +28,7 @@ import {
   ROOM_HEADER_INTERNAL,
 } from './constants.js';
 import { parseHeader, buildPacket, bumpForward, payloadOf } from './packet.js';
+import { encodeWindowReport, decodeWindowReport, EMPTY_TRAFFIC_REPORT } from './bandwidth.js';
 import { PeerManager, resolveGroupKey } from './peer_manager.js';
 import { AuditStore, utcDayStamp } from './audit.js';
 import {
@@ -794,6 +795,9 @@ export class RelayRoom {
     ws._handshakedAt = null;
     ws._lastAttachSync = now;
     ws._serverPingSent = false;
+    ws._serverPingPending = false;
+    ws._serverPingFailCount = 0;
+    ws._serverPingSeq = 0;
     // Secure Mode 连接态：msg1 -> msg3 -> ready；secureState 为 attachment 持久化的
     // 会话密码学状态（root key/epoch/计数器/防重放窗口），每次加解密/握手后刷新。
     ws._secure = secureSession;
@@ -832,6 +836,9 @@ export class RelayRoom {
     ws._handshakedAt = meta.handshakedAt ?? null;
     ws._lastAttachSync = now;
     ws._serverPingSent = false;
+    ws._serverPingPending = false;
+    ws._serverPingFailCount = 0;
+    ws._serverPingSeq = Number(meta.serverPingSeq) || 0;
     // 冷却戳随 attachment 恢复（休眠唤醒后防线不失效）
     ws._lastFullPeerMapAt = Number(meta.lastFullPeerMapAt) || 0;
     ws._lastSessionResetAt = Number(meta.lastSessionResetAt) || 0;
@@ -985,6 +992,9 @@ export class RelayRoom {
   _touch(ws, now) {
     ws._lastSeen = now;
     ws._serverPingSent = false;
+    // 官方 PeerConnPinger：收到任何入站消息证明连接活跃，清 Pong 等待/失败计数
+    ws._serverPingPending = false;
+    ws._serverPingFailCount = 0;
     // 节流同步 lastSeen 到 attachment（休眠唤醒后仍可判定空闲）。
     // 说明：EasyTier 的 Ping payload 带自增 seq，无法用 setWebSocketAutoResponse
     // 做精确匹配的自动应答（该 API 仅支持固定字节的请求-应答模板），
@@ -1148,7 +1158,8 @@ export class RelayRoom {
         this._handlePing(ws, header, payload);
         return;
       case PacketType.Pong:
-        // 仅作为活性信号（_touch 已更新）
+        // 活性信号（_touch 已更新）+ J4：匹配 seq 清 Ping 失败计数
+        this._handlePong(ws, payload);
         return;
       case PacketType.RpcReq:
         if (header.toPeerId === this.config.serverPeerId || header.toPeerId === 0) {
@@ -1367,6 +1378,8 @@ export class RelayRoom {
         if (header.flags & HeaderFlags.ENCRYPTED) {
           this.counters.secureDropped += 1;
           this.log.debug(`drop encrypted Pong peer=${ws._peerId} (J7: keep connection)`);
+        } else {
+          this._handlePong(ws, payloadOf(buf, header.len));
         }
         return; // 活性信号（_touch 已更新）
       }
@@ -1793,10 +1806,16 @@ export class RelayRoom {
   }
 
   _handlePing(ws, header, payload) {
-    // 回显 Pong；liveness 探针回显由 _send 统一附着（v1.7 B4：token 机制取代
-    // 旧的无 token 镜像——探针方以 reserved 字节比对 token，无 token 的镜像无效）
+    // J2（官方 peer_conn.rs:1492-1508 + tunnel/bandwidth.rs）：合法 40B 窗口报告
+    // 请求 Ping 用同 seq 生成 reply=true 响应（中继带 0 统计）；其它 payload 原样回显。
+    // liveness 探针回显由 _send/_forward 统一附着（v1.7 B4）。
+    let replyPayload = payload;
+    const report = decodeWindowReport(payload, false);
+    if (report) {
+      replyPayload = encodeWindowReport(report.seq, EMPTY_TRAFFIC_REPORT, true);
+    }
     const reply = buildPacket(
-      this.config.serverPeerId, header.fromPeerId, PacketType.Pong, payload
+      this.config.serverPeerId, header.fromPeerId, PacketType.Pong, replyPayload
     );
     if (ws._groupKey && header.fromPeerId !== ws._peerId) {
       // Step 5：多跳来源（from != 连接身份）的 Pong 按路由表送达逻辑来源
@@ -1804,6 +1823,17 @@ export class RelayRoom {
       return;
     }
     this._send(ws, reply);
+  }
+
+  /** J4：校验 Pong 窗口报告 seq，匹配则清除 Ping 等待与失败计数 */
+  _handlePong(ws, payload) {
+    if (!payload || payload.length === 0) return;
+    const report = decodeWindowReport(payload, true) || decodeWindowReport(payload, false);
+    if (!report) return;
+    if (ws._serverPingSeq != null && report.seq === ws._serverPingSeq) {
+      ws._serverPingPending = false;
+      ws._serverPingFailCount = 0;
+    }
   }
 
   /**
@@ -2316,11 +2346,27 @@ export class RelayRoom {
       }
 
       // 防线 c：主动探活（半开连接会因写失败快速触发 close）
-      if (cfg.serverPingIdleMs > 0 && now - lastSeen > cfg.serverPingIdleMs && !ws._serverPingSent) {
+      if (cfg.serverPingIdleMs > 0 && now - lastSeen > cfg.serverPingIdleMs) {
+        // J3/J4：合法 40B 窗口报告 Ping；连续无响应累计失败，5 次关闭
+        // （官方 PeerConnPinger：间隔退避到 32s、2s 往返超时、5 次失败关闭；
+        // DO 下复用现有 alarm 节奏近似，不新增更高频定时器，REVIEW R2）
+        if (ws._serverPingPending) {
+          ws._serverPingFailCount = (ws._serverPingFailCount || 0) + 1;
+          if (ws._serverPingFailCount >= 5) {
+            this.log.info(
+              `peer=${ws._peerId} ping failed ${ws._serverPingFailCount} times, closing`
+            );
+            this._close(ws, WS_CLOSE.TIMEOUT, 'ping timeout');
+            await this._cleanupPeer(ws, 'ping-timeout');
+            continue;
+          }
+        }
         ws._serverPingSent = true;
+        ws._serverPingPending = true;
+        ws._serverPingSeq = ((ws._serverPingSeq || 0) + 1) >>> 0;
         this._send(ws, buildPacket(
           this.config.serverPeerId, ws._peerId, PacketType.Ping,
-          randomBytes(8)
+          encodeWindowReport(ws._serverPingSeq, EMPTY_TRAFFIC_REPORT, false)
         ));
       }
     }
@@ -2394,6 +2440,8 @@ export class RelayRoom {
       this._markDirty();
       this.log.info(`group auto-deleted (empty): key=${dg.groupKey} network=${dg.networkName}`);
     }
+    // H4：PeerCenter 180s 过期条目清理（60s 节流，挂在既有 alarm，无新增请求路径）
+    this.pm._maybeCleanPeerCenter(now);
 
     // 持久化（脏数据节流，至少间隔 30s；立即场景由 _markDirty+短 alarm 处理）
     if (this._dirty && now - this._storageFlushAt >= 30_000) {
