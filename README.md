@@ -7,7 +7,7 @@
 
 ## 和原版有什么不同
 
-| | 原版 v1.7.0 | 本改版 1.7.0-secure.4 |
+| | 原版 v1.7.0 | 本改版 1.7.0-secure.5 |
 |---|---|---|
 | EasyTier 安全模式（`secure_mode`） | 不支持，收到加密握手直接断开 | 支持（Noise XX），以共享节点身份接入 |
 | 网络密钥放哪 | 需配置在 Worker（`NETWORK_SECRETS`） | **不进 Cloudflare**，Worker 只存网络名 + 密钥摘要白名单 |
@@ -23,6 +23,8 @@
 - 新增单测与 CI（`npm test` / `npm run ci`）、摘要计算工具 `tools/digest.mjs`
 
 `1.7.0-secure.4` 起路由同步行为对齐魔改版 `peer_ospf_route.rs` 等官方语义：中继默认只作响应方（`RELAY_INITIATOR_ENABLED=0`，不新增高频定时器；开启后可参与 initiator 选举并在既有 alarm 内做 10s 强制同步）；不再伪造 `foreignNetworkInfos`；Noise msg2 宣告 `liveness-echo-v1`；PeerCenter 以 `request.my_peer_id` 为键并按实测延迟过滤；Ping/Pong 使用官方 40 字节 `ETBW` 带宽窗口报告。
+
+`1.7.0-secure.5` 修复线上中继自身 `RoutePeerInfo` 版本号回退到 1 与在线设备路由信息被误判过期：版本基线与分组服务端身份改为顶层持久化（state v8，不随分组清扫/空组跳过落盘丢失），恢复时取 `max(持久值, 当前)+1`；在线（有已认证活连接）设备的 `RoutePeerInfo` 不再被中继本地时间/会话清理判过期，并支持 DO 休眠唤醒后重建 responder 会话接纳设备的周期 `SyncRouteInfo` 非 initiator 推送。
 
 ## 适用范围
 
