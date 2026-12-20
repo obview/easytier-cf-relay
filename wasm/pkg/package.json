@@ -1,0 +1,21 @@
+{
+  "name": "easytier-cf-relay-wasm",
+  "type": "module",
+  "description": "WebAssembly secure-mode protocol core for easytier-cf-relay (shared-node identity)",
+  "version": "2.7.0",
+  "license": "LGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/WWSTA/easytier-cf-relay"
+  },
+  "files": [
+    "easytier_cf_relay_wasm_bg.wasm",
+    "easytier_cf_relay_wasm.js",
+    "easytier_cf_relay_wasm.d.ts"
+  ],
+  "main": "easytier_cf_relay_wasm.js",
+  "types": "easytier_cf_relay_wasm.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
