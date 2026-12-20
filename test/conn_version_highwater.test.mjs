@@ -38,8 +38,8 @@ function maxIssuedInPush(push) {
 }
 
 function collectVersions(push) {
-  // 官方语义：只有服务端自身行 + foreign 版本由中继签发；
-  // 设备行版本号归设备自己（未上报时为 0），不参与高水位单调性。
+  // 官方语义：只有服务端自身行由中继签发；设备行版本号归设备自己
+  // （未上报时为 0），不参与高水位单调性。Step 7 起不再伪造 foreignNetworkInfos。
   const versions = [];
   for (const p of (push.connBitmap && push.connBitmap.peerIds) || []) {
     if (p.peerId === SERVER_ID) versions.push(Number(p.version) || 0);
@@ -67,7 +67,7 @@ test('70000 simulated DO restores: every version strictly increases over all pre
     const push = pm.buildRoutePush(GROUP_KEY, PEER_A, true, false, 1n);
     assert.ok(push && push.connBitmap, `round ${round} must produce conn bitmap`);
     const versions = collectVersions(push);
-    assert.ok(versions.length >= 2, 'server conn row + foreign version expected');
+    assert.ok(versions.length >= 1, 'server conn row version expected');
     const previousMax = maxIssued;
     for (const v of versions) {
       assert.ok(Number.isInteger(v) && v >= 1 && v <= CONN_VERSION_MAX);

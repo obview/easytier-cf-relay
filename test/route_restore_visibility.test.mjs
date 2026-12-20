@@ -276,7 +276,6 @@ async function seedPreRestoreRoom() {
   const oldServerRowVersion = client.connRows.get(SERVER_ID)?.version;
   const oldForeignVersion = client.foreign.get(`${SERVER_ID}:public_server`)?.version;
   assert.ok(oldServerRowVersion > 0, 'A must have a saved relay conn row before restore');
-  assert.ok(oldForeignVersion > 0, 'A must have a saved foreign network version before restore');
 
   await room._flushState();
   const meta = JSON.parse(wsA.attachment);
@@ -313,8 +312,8 @@ test('restore: new node B join pushes conn row with server<->B edge whose versio
   const restoredServerRowVersion = client.connRows.get(SERVER_ID)?.version;
   assert.ok(restoredServerRowVersion > oldServerRowVersion,
     `restored conn row version ${restoredServerRowVersion} must be > old ${oldServerRowVersion}`);
-  assert.ok((client.foreign.get(`${SERVER_ID}:public_server`)?.version || 0) > oldForeignVersion,
-    'restored foreign network version must be > old saved version');
+  assert.equal(restorePushes.some((p) => p.foreignNetworkInfos && p.foreignNetworkInfos.infos?.length),
+    false, 'D1: relay must not fabricate foreignNetworkInfos');
 
   // 新节点 B 加入并自报 RoutePeerInfo
   const wsB = new FakeWs();

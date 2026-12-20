@@ -1719,42 +1719,13 @@ export class PeerManager {
       }
     }
 
-    // 3) foreign network infos（对端可见的其他成员，签名去重）
-    const sortedIds = Array.from(ids).filter((p) => p !== this.config.serverPeerId);
-    const foreignPeerIds = sortedIds.filter(
-      (p) => p !== targetPeerId && g.peers.has(p)
-    );
-    const foreignSig = foreignPeerIds.join(',');
-    let foreignNetworkInfos = null;
+    // 3) D1-D5（官方 foreign_network/mod.rs:199-244,521-543 + route/mod.rs:54-56）：
+    // 公共服务器在客户端网络里以 foreign context 身份出现，其 RouteInterface
+    // 未覆盖 list_foreign_networks（默认空），因此官方 foreign context 永远不发
+    // foreignNetworkInfos。中继照官方不再伪造该条（原实现每次都推
+    // networkName=public_server / 摘要全 0 的假条目，误导客户端 foreign network 表）。
+    const foreignNetworkInfos = null;
     const sentForeign = [];
-    if (ignoreSaved || foreignSig !== session.lastForeignSig) {
-      const foreignVersion = this._nextForeignVersion(g, targetPeerId);
-      const key = `${this.config.serverPeerId}:${this.config.serverNetworkName}`;
-      if (!ignoreSaved && this.checkSavedForeign(session, key, foreignVersion, nowMs)) {
-        // saved 中已是该版本则无需重发；保留签名避免下一次重复生成
-        session.lastForeignSig = foreignSig;
-      } else {
-        session.lastForeignSig = foreignSig;
-        sentForeign.push({ key, version: foreignVersion });
-        foreignNetworkInfos = {
-          infos: [
-            {
-              key: {
-                peerId: this.config.serverPeerId,
-                networkName: this.config.serverNetworkName,
-              },
-              value: {
-                foreignPeerIds,
-                lastUpdate: tsFromMs(nowMs),
-                version: foreignVersion,
-                networkSecretDigest: new Uint8Array(32),
-                myPeerIdForThisNetwork: this.config.serverPeerId,
-              },
-            },
-          ],
-        };
-      }
-    }
 
     const forceSend = !!(opts && opts.forceSend);
     if (items.length === 0 && !connBitmap && !connPeerList && !foreignNetworkInfos
