@@ -60,6 +60,8 @@ export const ROUTE_RETRY_TIMEOUT_MS = 3_000;
 export const ROUTE_MAX_ATTEMPTS = 3;
 /** 官方 INITIATOR_SESSION_LIVENESS_TIMEOUT = 45s（peer_ospf_route.rs:1984） */
 export const INITIATOR_LIVENESS_TIMEOUT_MS = 45_000;
+/** 官方 peer_ospf_route.rs:86 AVOID_RELAY_COST = i32::MAX */
+export const AVOID_RELAY_COST = 2147483647;
 
 /** base64 -> Uint8Array（Workers 与 Node 均有 atob；非法输入返回 null） */
 function base64ToBytes(b64) {
@@ -287,6 +289,7 @@ export class PeerManager {
       st.version = st.version >= CONN_VERSION_MAX ? CONN_VERSION_MAX : st.version + 1;
       st.lastUpdate = nowMs;
       st.snapshot = snapshot;
+      this._invalidateRouteTable(g);
       const info = this._composeServerInfo(g, st.version, tsFromMs(st.lastUpdate));
       return { info, bumped: true };
     }
@@ -332,6 +335,7 @@ export class PeerManager {
         // （官方 foreign_network/mod.rs:101-105 每 entry 独立 instance_id）
         serverIdentity: null,
         serverInfo: { version: 0, lastUpdate: 0, snapshot: null },
+        routeTableCache: null,
       };
       this.groups.set(groupKey, g);
     } else if (networkName) {
@@ -367,6 +371,7 @@ export class PeerManager {
     if (!old) this.bumpAllConnVersions(groupKey);
     // B6/G7（官方 peer_ospf_route.rs:3402-3416）：重连不删除该节点已有路由/连接
     // 条目，统一由 90s 不可达 / 3660s 死亡老化清理，避免重连风暴造成拓扑抖动。
+    this._invalidateRouteTable(g);
     return old && old !== ws ? old : null;
   }
 
@@ -379,6 +384,7 @@ export class PeerManager {
     const old = g.peers.get(peerId);
     g.peers.set(peerId, ws);
     g.emptySince = null;
+    this._invalidateRouteTable(g);
     return old && old !== ws ? old : null;
   }
 
@@ -393,6 +399,7 @@ export class PeerManager {
     // 90s 不可达或 3660s 死亡时统一 remove_peers）；只停止该 peer 的同步会话（E12）。
     g.sessions.delete(peerId);
     if (removed) this.bumpAllConnVersions(groupKey);
+    this._invalidateRouteTable(g);
     if (g.peers.size === 0 && g.emptySince == null) {
       g.emptySince = Date.now(); // 启动空分组自动删除计时（含摘要注册一并解除）
     }
@@ -407,6 +414,7 @@ export class PeerManager {
     g.infoSource.delete(pid);
     g.infoUpdatedAt.delete(pid);
     g.infoReporters.delete(pid);
+    this._invalidateRouteTable(g);
     this._emit({ kind: 'route-remove', groupKey: this._keyOfGroup(g), peerId: pid, reason });
   }
 
@@ -451,6 +459,7 @@ export class PeerManager {
     if (!g) return;
     g.serverConnSig = null;
     this._serverConnRow(g);
+    this._invalidateRouteTable(g);
   }
 
   /**
@@ -506,6 +515,7 @@ export class PeerManager {
         selfReported,
       });
       changed = true;
+      this._invalidateRouteTable(g);
     }
     return changed;
   }
@@ -536,6 +546,7 @@ export class PeerManager {
         selfReported: false,
         placeholder: true,
       });
+      this._invalidateRouteTable(g);
     }
   }
 
@@ -760,6 +771,7 @@ export class PeerManager {
       if (source === 'transit') {
         g.infoReporters.set(pid, reporterPid != null ? new Set([reporterPid]) : new Set());
       }
+      this._invalidateRouteTable(g);
       // 批量路径（deferBump/deferEmit）由调用方每帧统一 bump / 按帧聚合 emit
       if (!(opts && opts.deferBump)) this.bumpAllConnVersions(groupKey);
       if (!(opts && opts.deferEmit)) {
@@ -789,6 +801,7 @@ export class PeerManager {
       } else {
         g.rawInfos.delete(pid); // 无法保留原始字节时退回对象路径
       }
+      this._invalidateRouteTable(g);
       return { isNew: false, changed: true, rejected: false };
     }
     return { isNew: false, changed: false, rejected: false, stale: true };
@@ -1307,46 +1320,136 @@ export class PeerManager {
 
   // ---------- 路由推送构造 ----------
 
+  _invalidateRouteTable(g) {
+    if (g) g.routeTableCache = null;
+  }
+
   /**
-   * 构建 OSPF 有向拓扑（官方 peer_ospf_route.rs:296-350 build_peer_graph_from_snapshot）：
-   * 节点 = 服务端自身 + peer_infos 中 version != 0 的 peer；边 = 各节点 conn_map
-   * 行（服务端自身行取当前直连 peers）中指向已存在节点的 connected_peers。
-   * @returns {{nodes:Set<number>, adj:Map<number,Set<number>>, reachable:Set<number>}}
+   * 带权 OSPF 有向路由表（官方 peer_ospf_route.rs:296-350 build_peer_graph_from_snapshot
+   * + :378-447 least-hop/least-cost next hop + peer_center 代价）：
+   * 节点 = 服务端自身 + peer_infos 中 version != 0 的 peer；边 = conn_map 行
+   * （服务端自身行取当前直连 peers）中指向已存在节点的 connected_peers；
+   * 边权 = PeerCenter 上报的延迟（无则 1），源节点 avoid_relay_data 时加
+   * AVOID_RELAY_COST。
+   * @returns {{nodes:Set, adj:Map, reachable:Set, nextHop:Map, nextHopCost:Map}}
    */
-  buildTopology(g) {
+  buildRouteTable(g) {
+    if (g.routeTableCache) return g.routeTableCache;
     const myId = this.config.serverPeerId;
     const nodes = new Set([myId]);
     for (const [pid, info] of g.infos) {
       if ((Number(info && info.version) || 0) !== 0) nodes.add(pid);
     }
+    const latencyOf = (src, dst) => {
+      const pc = g.peerCenter && g.peerCenter.globalPeerMap;
+      if (!pc) return 1;
+      const e = pc.get(String(src));
+      if (!e || !e.directPeers) return 1;
+      const dp = e.directPeers[String(dst)] || e.directPeers[dst];
+      const ms = dp && Number(dp.latencyMs);
+      if (Number.isFinite(ms) && ms > 0) return Math.min(Math.max(1, Math.round(ms)), 1_000_000);
+      return 1;
+    };
+    const avoidOf = (pid) => {
+      if (pid === myId) return !!this.config.avoidRelayData;
+      const info = g.infos.get(pid);
+      return !!(info && info.featureFlag && info.featureFlag.avoidRelayData);
+    };
     const adj = new Map();
-    const addEdges = (src, connected) => {
-      let set = adj.get(src);
-      if (!set) { set = new Set(); adj.set(src, set); }
-      for (const dst of connected || []) {
-        if (dst !== src && nodes.has(dst)) set.add(dst);
-      }
+    const addEdge = (src, dst) => {
+      if (dst === src || !nodes.has(dst)) return;
+      const base = latencyOf(src, dst);
+      const weight = avoidOf(src) ? AVOID_RELAY_COST + base : base;
+      const norm = weight >= AVOID_RELAY_COST ? AVOID_RELAY_COST + 1 : 1;
+      let list = adj.get(src);
+      if (!list) { list = []; adj.set(src, list); }
+      if (!list.some((e) => e.to === dst)) list.push({ to: dst, weight, norm });
     };
     const serverRow = this._serverConnRow(g);
-    addEdges(myId, serverRow.connected);
+    for (const cid of serverRow.connected) addEdge(myId, cid);
     if (g.connMap) {
       for (const [pid, row] of g.connMap) {
-        if (nodes.has(pid)) addEdges(pid, row.connected);
+        if (!nodes.has(pid)) continue;
+        for (const cid of row.connected) addEdge(pid, cid);
       }
     }
-    // BFS 从服务端自身出发求可达集合（官方 route_table.topology_peer_reachable）
-    const reachable = new Set([myId]);
-    const queue = [myId];
-    while (queue.length) {
-      const cur = queue.shift();
-      for (const nxt of adj.get(cur) || []) {
-        if (!reachable.has(nxt)) {
-          reachable.add(nxt);
-          queue.push(nxt);
+    const dijkstra = (edgesOf, wfn) => {
+      const dist = new Map();
+      const first = new Map();
+      const done = new Set();
+      dist.set(myId, 0);
+      for (;;) {
+        let u = null;
+        let best = Infinity;
+        for (const [k, d] of dist) {
+          if (done.has(k)) continue;
+          if (d < best || (d === best && (u === null || k < u))) { best = d; u = k; }
+        }
+        if (u === null) break;
+        done.add(u);
+        for (const e of edgesOf(u)) {
+          if (done.has(e.to)) continue;
+          const alt = dist.get(u) + wfn(e);
+          const prev = dist.get(e.to);
+          const fh = u === myId ? e.to : first.get(u);
+          if (prev == null || alt < prev
+              || (alt === prev && (first.get(e.to) ?? Infinity) > fh)) {
+            dist.set(e.to, alt);
+            first.set(e.to, fh);
+          }
         }
       }
+      return { dist, first };
+    };
+    // Phase 1：least-hop（avoid 边归一为 AVOID_RELAY_COST+1，普通边为 1）
+    const hop = dijkstra((u) => adj.get(u) || [], (e) => e.norm);
+    const reachable = new Set(hop.dist.keys());
+    // Phase 2：在最短跳子图上求 least-cost（官方 :402-427）
+    const adjCost = new Map();
+    for (const [u, list] of adj) {
+      if (hop.dist.get(u) == null) continue;
+      const keep = [];
+      for (const e of list) {
+        const dv = hop.dist.get(e.to);
+        if (dv == null) continue;
+        if (hop.dist.get(u) + e.norm === dv) keep.push(e);
+      }
+      if (keep.length) adjCost.set(u, keep);
     }
-    return { nodes, adj, reachable };
+    const hopCost = dijkstra((u) => adjCost.get(u) || [], (e) => e.weight);
+    // 纯 least-cost（LATENCY_FIRST 标志，官方 get_next_hop_policy）
+    const costOnly = dijkstra((u) => adj.get(u) || [], (e) => e.weight);
+    const nextHop = new Map();
+    const nextHopCost = new Map();
+    for (const [dst, fh] of hop.first) if (dst !== myId) nextHop.set(dst, fh);
+    for (const [dst, fh] of hopCost.first) if (dst !== myId) nextHop.set(dst, fh);
+    for (const [dst, fh] of costOnly.first) if (dst !== myId) nextHopCost.set(dst, fh);
+    const table = {
+      nodes,
+      adj: new Map(Array.from(adj, ([k, list]) => [k, new Set(list.map((e) => e.to))])),
+      reachable,
+      nextHop,
+      nextHopCost,
+    };
+    g.routeTableCache = table;
+    return table;
+  }
+
+  /** 官方 PeerMap::get_gateway_peer_id（peers/conn/peer_map.rs:303-332） */
+  getGatewayPeerId(groupKey, dstPeerId, policy = 'least-hop') {
+    const g = this.groups.get(groupKey);
+    if (!g) return null;
+    if (dstPeerId === this.config.serverPeerId) return dstPeerId;
+    // 直连在线优先（官方 :312-318）
+    if (g.peers.has(dstPeerId)) return dstPeerId;
+    const table = this.buildRouteTable(g);
+    const map = policy === 'least-cost' ? table.nextHopCost : table.nextHop;
+    return map.get(dstPeerId) ?? null;
+  }
+
+  buildTopology(g) {
+    const t = this.buildRouteTable(g);
+    return { nodes: t.nodes, adj: t.adj, reachable: t.reachable };
   }
 
   /** 官方 OspfRouteTable::topology_peer_reachable（peer_ospf_route.rs:265-267） */
@@ -1634,6 +1737,7 @@ export class PeerManager {
     }
     pc.digest = '0'; // 失效缓存
     pc.dirty = true; // 脏标：下次 GetGlobalPeerMap 重建快照与摘要
+    this._invalidateRouteTable(this.getGroup(groupKey));
     // 审计：仅记录新增/移除，周期性刷新不记录（避免刷屏）
     if (isNew) this._emit({ kind: 'pc-report', groupKey, peerId: Number(myPeerId) });
   }

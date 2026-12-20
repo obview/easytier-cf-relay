@@ -294,6 +294,8 @@ export class RelayRoom {
       // 分组节点上限拒绝次数（v1.5，DO 层口径）
       groupLimited: 0,
       // ---- 资源滥用防线计数（全部为内存计数，零写入开销）----
+      // 路由表无下一跳丢弃次数（Step 4 C10：官方 send_msg_internal RouteError(None)）
+      routeDropped: 0,
       // 单帧路由条目数超限整帧拒绝次数（MAX_SYNC_ITEMS，4009）
       routeFlooded: 0,
       // 单条条目超字节上限丢弃次数（MAX_ROUTE_INFO_BYTES）
@@ -1765,7 +1767,20 @@ export class RelayRoom {
         `to=${header.toPeerId} type=${header.packetType}`
       );
     }
-    const target = this.pm.getPeer(ws._groupKey, header.toPeerId);
+    // Step 4（C10/H9）：照官方 PeerMap::get_gateway_peer_id / send_msg_internal
+    // （peers/peer_manager.rs:3259-3348,3688-3723；peers/conn/peer_map.rs:303-332）
+    // 计算下一跳：目标直连则直达，否则按 OSPF 路由表发往 next hop；
+    // header.to 保持原目标不变，forward_counter 由 bumpForward 递增。
+    const policy = (header.flags & HeaderFlags.LATENCY_FIRST) ? 'least-cost' : 'least-hop';
+    const nextHop = this.pm.getGatewayPeerId(ws._groupKey, header.toPeerId, policy);
+    if (!nextHop) {
+      this.counters.routeDropped = (this.counters.routeDropped || 0) + 1;
+      this.log.debug(
+        `drop packet: no route to=${header.toPeerId} from=${header.fromPeerId} type=${header.packetType}`
+      );
+      return;
+    }
+    const target = this.pm.getPeer(ws._groupKey, nextHop);
     if (!target || target === ws) return;
     if (target.readyState !== WS_OPEN) return;
     const out = bumpForward(fullMessage, MAX_FORWARD_COUNTER);
@@ -1784,6 +1799,39 @@ export class RelayRoom {
     } catch (e) {
       this.log.warn(`forward to ${header.toPeerId} failed: ${e.message}`);
       this._cleanupPeer(target, 'send-failed');
+    }
+  }
+
+  /**
+   * 服务端发起的包按路由表送达逻辑目标（Step 4/5）：目标直连走 _send
+   * （加密边界同 PeerSessionTunnelFilter，from=server 且 to=peer 时加密）；
+   * 非直连则原样发往 next hop 连接（下一跳连接上 from=server 但 to!=下一跳，
+   * 官方过滤器不加密，保持明文由下一跳继续转发）。
+   */
+  _sendToPeerByRoute(groupKey, toPeerId, bytes) {
+    const direct = this.pm.getPeer(groupKey, toPeerId);
+    if (direct) {
+      this._send(direct, bytes);
+      return true;
+    }
+    const nextHop = this.pm.getGatewayPeerId(groupKey, toPeerId, 'least-hop');
+    if (!nextHop || nextHop === toPeerId) {
+      this.counters.routeDropped = (this.counters.routeDropped || 0) + 1;
+      return false;
+    }
+    const target = this.pm.getPeer(groupKey, nextHop);
+    if (!target || target.readyState !== WS_OPEN) return false;
+    const framed = this._attachEcho(target, bytes);
+    try {
+      target.send(framed);
+      this.counters.forwards += 1;
+      this.counters.msgsOut += 1;
+      this.counters.bytesOut += framed.length;
+      return true;
+    } catch (e) {
+      this.log.warn(`route send to next hop=${nextHop} dst=${toPeerId} failed: ${e.message}`);
+      this._cleanupPeer(target, 'send-failed');
+      return false;
     }
   }
 
