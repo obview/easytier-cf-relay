@@ -248,6 +248,30 @@ export default {
       return handleAdmin(request, url, env, adminPath);
     }
 
+    // 仅 dev 演练端点：强制 DO 丢弃内存 SecurePeer/房间状态并按 attachment 重建。
+    // 双重保护：必须 env.DEV_FORCE_REHYDRATE=1（生产默认不配置）且请求主机为回环；
+    // 外部/生产域名即使误配环境变量也返回 404。
+    if (url.pathname === '/__dev/rehydrate' && request.method === 'POST') {
+      const host = url.hostname;
+      const loopback = host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]';
+      if (str(env, 'DEV_FORCE_REHYDRATE', '0') !== '1' || !loopback) {
+        return new Response('Not found', { status: 404 });
+      }
+      const roomId = resolveRoomId(request, url, env);
+      const stub = env.RELAY_ROOM.get(env.RELAY_ROOM.idFromName(roomId));
+      const res = await stub.fetch(new Request('https://do/internal/dev/rehydrate', {
+        method: 'POST',
+        headers: {
+          [ROOM_HEADER_INTERNAL]: roomId,
+          'x-etcf-dev-loopback': '1',
+        },
+      }));
+      return new Response(res.body, {
+        status: res.status,
+        headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+      });
+    }
+
     // WebSocket 升级（EasyTier 客户端）
     if (request.headers.get('Upgrade') === 'websocket'
         && !isReservedPath(url.pathname, metricsPath, adminPath, healthPath)) {

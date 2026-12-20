@@ -196,6 +196,18 @@ export class PeerManager {
   }
 
   /**
+   * 休眠/恢复路径：重新登记存活连接到分组，但【保留】该节点已有路由条目
+   * （addPeer 会清掉重连节点的遗留条目；休眠恢复不是重连，路由不应丢）。
+   */
+  restorePeer(groupKey, peerId, ws) {
+    const g = this.ensureGroup(groupKey);
+    const old = g.peers.get(peerId);
+    g.peers.set(peerId, ws);
+    g.emptySince = null;
+    return old && old !== ws ? old : null;
+  }
+
+  /**
    * 移除 peer。返回是否确实移除（触发拓扑变化）。
    */
   removePeer(groupKey, peerId) {

@@ -35,6 +35,11 @@ import {
 } from './rpc.js';
 import { toU64Long, randomU64Long } from './proto.js';
 import { bytesToHex, randomBytes } from './siphash.js';
+import { createSecureSession, restoreSecureSession } from './wasm_secure.js';
+import {
+  parseAllowedNetworks, isNetworkNameAllowed, isDigestAllowed,
+  SECURE_SKIP_ENCRYPT_TYPES, SECURE_PACKET_TYPE,
+} from './secure.js';
 
 const WS_OPEN = 1;
 const STATE_KEY = 'room_state';
@@ -108,6 +113,18 @@ function intOrZero(env, key, def) {
 export function buildConfig(env) {
   // 启动期可感知的问题（如配置项解析失败）：由 RelayRoom 构造器在 logger 就绪后逐条 warn
   const warnings = [];
+  const serverNetworkName = str(env, 'SERVER_NETWORK_NAME', 'public_server');
+  const allowedNetworks = parseAllowedNetworks(
+    str(env, 'ALLOWED_NETWORKS', ''), warnings, serverNetworkName
+  );
+  const localPrivateKey = str(env, 'LOCAL_PRIVATE_KEY', '');
+  const localPublicKey = str(env, 'LOCAL_PUBLIC_KEY', '');
+  const requireSecureMode = bool(env, 'REQUIRE_SECURE_MODE', true);
+  if (requireSecureMode && (!localPrivateKey || !localPublicKey)) {
+    warnings.push(
+      'REQUIRE_SECURE_MODE=1 但未配置 LOCAL_PRIVATE_KEY/LOCAL_PUBLIC_KEY：所有 WebSocket 升级将被拒绝（503，fail-closed）'
+    );
+  }
   let networkSecrets = null;
   const raw = str(env, 'NETWORK_SECRETS', '');
   if (raw) {
@@ -130,9 +147,18 @@ export function buildConfig(env) {
     : 'easytier-cf-relay';
   return {
     serverPeerId: int(env, 'SERVER_PEER_ID', 10000001) >>> 0,
-    serverNetworkName: str(env, 'SERVER_NETWORK_NAME', 'public_server'),
+    serverNetworkName,
     serverHostname: str(env, 'SERVER_HOSTNAME', 'easytier-cf-relay'),
     serverVersionStr: str(env, 'SERVER_VERSION_STR', 'easytier-cf-relay/1.7.0'),
+    // ---- EasyTier Secure Mode（SharedNode / 共享节点身份）----
+    // 中继不持有网络密钥：ALLOWED_NETWORKS = [{"network_name","digest_hex"}]
+    // 按 Secret 注入；白名单按「网络名 + 摘要」双校验（msg1 查名、msg3 查摘要）。
+    requireSecureMode,
+    allowedNetworks,
+    localPrivateKey,
+    localPublicKey,
+    // 仅 dev 生效的休眠恢复强制演练开关（生产默认 0；index.js 仅回环地址可触发）
+    devForceRehydrate: bool(env, 'DEV_FORCE_REHYDRATE', false),
     // 房间 id 的 env 级默认（v1.7 A3）：DO 命名由 index.js resolveRoomId 解析
     // （Header > Query > 此值）；本值还决定审计 KV 键的房间段。未分片部署恒为
     // 'global'（ROOM_HEADER/QUERY 未配置时 resolveRoomId 也落到此值，两处同源）。
@@ -293,6 +319,16 @@ export class RelayRoom {
       // 转发放行次数（v1.7 B10：from ≠ 连接身份且被声称身份非直连——官方多跳
       // 转发语义；确证伪造走 forgeries，本计数只记合法转发放行）
       forwardedFrom: 0,
+      // ---- EasyTier Secure Mode（Noise XX / SharedNode）----
+      secureHandshakes: 0,      // 完成 Noise 三步 + 白名单校验的会话数
+      secureRejected: 0,        // 白名单/握手/明文旧握手等拒绝次数
+      secureEncrypted: 0,       // 中继发往节点的控制包加密次数
+      secureDecrypted: 0,       // 节点直达中继的加密包解密成功次数
+      secureDecryptFailed: 0,   // 解密抛错（AEAD 连续失败/状态异常）次数
+      secureDropped: 0,         // 重放/瞬时解密失败被静默丢弃次数
+      secureStateErrors: 0,     // attachment 状态持久化失败次数（fail-closed 断连）
+      secureAborted: 0,         // 认证完成前客户端主动断开的次数（如 pinned pubkey mismatch）
+      rehydrates: 0,            // DEV_FORCE_REHYDRATE 演练次数
     };
     // v1.7 D5：AuditStore 上报 KV 写失败/预算跳过到宿主计数器
     // （audit 先于 counters 构造，构造后补挂引用）
@@ -591,6 +627,15 @@ export class RelayRoom {
       await this._adminOp(adminIp, 'socket-close', { closed: (r.closed || []).length });
       return Response.json(r);
     }
+    // 仅 dev：强制丢弃内存 SecurePeer/房间状态并按 attachment + DO storage 重建
+    // （用于本地模拟 Hibernation 唤醒；Worker 入口已限制仅回环 + env 开关 + 内部头）。
+    if (path === '/internal/dev/rehydrate' && request.method === 'POST') {
+      if (!this.config.devForceRehydrate
+          || request.headers.get('x-etcf-dev-loopback') !== '1') {
+        return new Response('Not found', { status: 404 });
+      }
+      return Response.json(await this._devForceRehydrate());
+    }
 
     // 官方客户端使用用户配置的 URL 路径（默认 /），官方服务端接受任意路径的
     // WebSocket 升级；这里保持一致 —— 路径过滤由 Worker 入口（index.js）负责。
@@ -647,9 +692,27 @@ export class RelayRoom {
       });
     }
 
+    // Secure Mode：每条连接一个独立 SecurePeer（Noise XX 握手态 + 会话密码学态）。
+    // 中继密钥缺失/非法时 fail-closed（503），绝不降级到明文旧握手。
+    let secureSession = null;
+    if (this.config.requireSecureMode) {
+      if (!this.config.localPrivateKey || !this.config.localPublicKey) {
+        this.log.error('secure mode enabled but LOCAL_PRIVATE_KEY/LOCAL_PUBLIC_KEY missing; rejecting upgrade');
+        return new Response('Secure mode is not configured', { status: 503 });
+      }
+      try {
+        secureSession = createSecureSession(
+          this.config.localPrivateKey, this.config.localPublicKey, this.config.serverPeerId
+        );
+      } catch (e) {
+        this.counters.errors += 1;
+        this.log.error(`secure peer init failed: ${e && e.message ? e.message : e}`);
+        return new Response('Secure mode configuration is invalid', { status: 503 });
+      }
+    }
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    this._acceptSocket(server, clientIp);
+    this._acceptSocket(server, clientIp, secureSession);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -662,7 +725,7 @@ export class RelayRoom {
   // Socket 生命周期
   // -------------------------------------------------------------------
 
-  _acceptSocket(ws, clientIp = '') {
+  _acceptSocket(ws, clientIp = '', secureSession = null) {
     this.state.acceptWebSocket(ws);
     const now = Date.now();
     this._socketSeq = (this._socketSeq || 0) + 1;
@@ -679,6 +742,13 @@ export class RelayRoom {
     ws._handshakedAt = null;
     ws._lastAttachSync = now;
     ws._serverPingSent = false;
+    // Secure Mode 连接态：msg1 -> msg3 -> ready；secureState 为 attachment 持久化的
+    // 会话密码学状态（root key/epoch/计数器/防重放窗口），每次加解密/握手后刷新。
+    ws._secure = secureSession;
+    ws._securePhase = secureSession ? 'msg1' : null;
+    ws._secureNetworkName = null;
+    ws._securePeerId = null;
+    ws._secureState = null;
     this._saveAttachment(ws, now);
     this.counters.connsTotal += 1;
     this._selfCountInc('conns'); // v1.7 A5：无凭证自计数（升级接受 = 1 个 DO 请求）
@@ -698,6 +768,7 @@ export class RelayRoom {
     ws._networkName = meta.networkName ?? null;
     ws._domainName = meta.domainName ?? null;
     ws._clientIp = meta.clientIp ?? null; // v1.4.1：随 attachment 恢复（per-IP 计数依赖）
+    ws._connectedAt = Number(meta.connectedAt) || now;
     ws._serverSessionId = meta.serverSessionId
       ? toU64Long(meta.serverSessionId)
       : randomU64Long();
@@ -709,10 +780,62 @@ export class RelayRoom {
     // 冷却戳随 attachment 恢复（休眠唤醒后防线不失效）
     ws._lastFullPeerMapAt = Number(meta.lastFullPeerMapAt) || 0;
     ws._lastSessionResetAt = Number(meta.lastSessionResetAt) || 0;
+    ws._secure = null;
+    ws._securePhase = meta.secure ? 'closed' : null;
+    ws._secureNetworkName = meta.networkName ?? null;
+    ws._securePeerId = meta.peerId ?? null;
+    ws._secureState = meta.secureState ?? null;
 
-    // 重新注册到分组（未完成握手的 socket 不注册，等待握手或超时清理）
+    if (meta.secure) {
+      if (!meta.secureState) {
+        // 未完成认证（或异常丢失状态）的安全连接无法恢复 Noise 握手态：关闭
+        this.log.warn('secure socket missing attachment state on restore, closing');
+        this._close(ws, WS_CLOSE.UNSUPPORTED, 'secure state missing');
+        ws._peerId = null;
+        ws._groupKey = null;
+        ws._securePhase = 'closed';
+        return;
+      }
+      if (!this.config.localPrivateKey || !this.config.localPublicKey) {
+        this.log.error('cannot restore secure socket: secure keys missing');
+        this._close(ws, WS_CLOSE.UNSUPPORTED, 'secure config missing');
+        ws._peerId = null;
+        ws._groupKey = null;
+        ws._securePhase = 'closed';
+        return;
+      }
+      try {
+        const session = restoreSecureSession(
+          this.config.localPrivateKey, this.config.localPublicKey,
+          this.config.serverPeerId, meta.secureState
+        );
+        ws._secure = session;
+        ws._securePhase = ws._peerId != null ? 'ready' : 'msg1';
+        // import_state 已把发送 epoch +1、序号清零；立即导出新状态覆盖 attachment，
+        // 保证后续再次休眠恢复不会退回旧计数器（nonce 复用防线）。
+        ws._secureState = session.exportState();
+        this._saveAttachment(ws);
+        let restoredEpoch = null;
+        try { restoredEpoch = JSON.parse(ws._secureState).send_epoch; } catch { /* ignore */ }
+        this.log.info(
+          `secure state restored from attachment peer=${ws._peerId ?? '?'} ` +
+          `phase=${ws._securePhase} epoch=${restoredEpoch ?? '?'} (send epoch bumped, seq reset)`
+        );
+      } catch (e) {
+        this.counters.secureStateErrors += 1;
+        this.log.error(`restore secure state failed: ${e && e.message ? e.message : e}`);
+        this._close(ws, WS_CLOSE.UNSUPPORTED, 'secure state invalid');
+        ws._peerId = null;
+        ws._groupKey = null;
+        ws._securePhase = 'closed';
+        return;
+      }
+    }
+
+    // 重新注册到分组（未完成握手的 socket 不注册，等待握手或超时清理）。
+    // 使用 restorePeer：不删除已持久化/已恢复的该节点路由条目（休眠后路由不丢）
     if (ws._peerId != null && ws._groupKey) {
-      this.pm.addPeer(ws._groupKey, ws._peerId, ws);
+      this.pm.restorePeer(ws._groupKey, ws._peerId, ws);
     }
   }
 
@@ -733,10 +856,38 @@ export class RelayRoom {
         // 休眠唤醒后冷却仍然有效（内存戳会随 DO 重启丢失）
         lastFullPeerMapAt: ws._lastFullPeerMapAt ?? 0,
         lastSessionResetAt: ws._lastSessionResetAt ?? 0,
+        // EasyTier Secure Mode：指示 + 完整密码学会话状态（受 16,384 字节上限约束）
+        secure: !!ws._secure || ws._securePhase != null,
+        securePhase: ws._securePhase ?? null,
+        secureState: ws._secureState ?? null,
       });
-    } catch {
-      // attachment 不可用时忽略（极端运行时）
+      return true;
+    } catch (e) {
+      // attachment 不可用/超过 16KB：安全会话无法可靠恢复 -> 记错误，调用方决定断连
+      if (ws && ws._secure && ws._securePhase === 'ready') {
+        this.counters.secureStateErrors += 1;
+        this.log.error(`serialize attachment failed for secure peer=${ws._peerId}: ${e && e.message ? e.message : e}`);
+      }
+      return false;
     }
+  }
+
+  /**
+   * 导出并持久化 SecurePeer 状态到 attachment。
+   * 安全关键：任何改变 epoch/序号/防重放窗口的加解密或握手后都必须调用；
+   * 导出或持久化失败时 fail-closed（返回 false，调用方关闭连接，绝不在
+   * 状态未落盘的情况下继续发送导致未来恢复复用 nonce）。
+   */
+  _syncSecureState(ws) {
+    if (!ws || !ws._secure || ws._securePhase !== 'ready') return true;
+    try {
+      ws._secureState = ws._secure.exportState();
+    } catch (e) {
+      this.counters.secureStateErrors += 1;
+      this.log.error(`export secure state failed for peer=${ws._peerId}: ${e && e.message ? e.message : e}`);
+      return false;
+    }
+    return this._saveAttachment(ws);
   }
 
   _loadAttachment(ws) {
@@ -830,6 +981,14 @@ export class RelayRoom {
       this.log.warn(`malformed packet (len=${buf.length})`);
       this.counters.errors += 1;
       this._close(ws, WS_CLOSE.MALFORMED, 'malformed');
+      return;
+    }
+
+    // EasyTier Secure Mode（Noise XX，SharedNode 身份）：本连接一律走安全桥。
+    // 认证前只允许 NoiseHandshakeMsg1/Msg3 与 Ping（其余一律断开）；
+    // 认证后直达中继包解密、中继控制包加密、节点间转发包原样透传。
+    if (ws._secure) {
+      await this._handleSecureMessage(ws, header, buf);
       return;
     }
 
@@ -957,11 +1116,10 @@ export class RelayRoom {
     // 后无 fetch）——必须先完成审计 init（KV/storage 恢复），否则 record() 置脏
     // 后 flush 会用未恢复的空快照覆盖 audit_state 与 KV 镜像
     await this._ensureAuditInit();
-    this.audit.record('sockets', {
-      event: 'close', socketId: ws._socketId ?? null, peerId: ws._peerId ?? null,
-      ...(ws._clientIp ? { ip: ws._clientIp } : {}), code,
-    });
+    this._auditSocketClose(ws, code);
+    this._noteSecureAbort(ws, code, reason, 'close');
     this._cleanupPeer(ws, 'close');
+    this._releaseSecure(ws);
   }
 
   async webSocketError(ws) {
@@ -971,7 +1129,335 @@ export class RelayRoom {
       event: 'error', socketId: ws._socketId ?? null, peerId: ws._peerId ?? null,
       ...(ws._clientIp ? { ip: ws._clientIp } : {}),
     });
+    this._noteSecureAbort(ws, null, 'error', 'error');
     this._cleanupPeer(ws, 'error');
+    this._releaseSecure(ws);
+  }
+
+  /** Secure 连接认证完成前断开（如客户端 pinned pubkey mismatch 后主动关闭） */
+  _noteSecureAbort(ws, code, reason, where) {
+    if (!ws || !ws._secure) return;
+    if (ws._securePhase === 'ready' || ws._securePhase === 'closed') return;
+    this.counters.secureAborted += 1;
+    this.log.warn(
+      `secure handshake aborted before authentication peer=${ws._securePeerId ?? '?'} ` +
+      `network="${ws._secureNetworkName ?? ''}" phase=${ws._securePhase} via=${where} ` +
+      `code=${code ?? '-'} reason="${reason || ''}" ` +
+      `(client may have rejected relay pinned public key or aborted Noise handshake)`
+    );
+    ws._securePhase = 'closed';
+  }
+
+  _auditSocketClose(ws, code) {
+    this.audit.record('sockets', {
+      event: 'close', socketId: ws._socketId ?? null, peerId: ws._peerId ?? null,
+      ...(ws._clientIp ? { ip: ws._clientIp } : {}), code,
+    });
+  }
+
+  /** 释放 SecurePeer WASM 资源（幂等） */
+  _releaseSecure(ws) {
+    if (!ws || !ws._secure) return;
+    try { ws._secure.free(); } catch { /* ignore */ }
+    ws._secure = null;
+    ws._securePhase = 'closed';
+  }
+
+  // -------------------------------------------------------------------
+  // EasyTier Secure Mode（Noise XX / SharedNode 桥接）
+  // -------------------------------------------------------------------
+
+  /** 发送不经会话加密的原始帧（Noise 握手帧）并记账 */
+  _sendRaw(ws, bytes) {
+    if (!ws || ws.readyState !== WS_OPEN) return;
+    try {
+      ws.send(bytes);
+      this.counters.msgsOut += 1;
+      this.counters.bytesOut += bytes.length;
+    } catch (e) {
+      this.log.warn(`send to peer=${ws._peerId} failed: ${e.message}`);
+      this._cleanupPeer(ws, 'send-failed');
+    }
+  }
+
+  _rejectSecure(ws, logMessage, reason = 'secure handshake rejected', code = WS_CLOSE.UNSUPPORTED) {
+    this.counters.secureRejected += 1;
+    this.log.warn(logMessage);
+    ws._securePhase = 'closed';
+    this._close(ws, code, reason);
+  }
+
+  /**
+   * 认证后（ready）安全包分发。
+   * 判定逻辑照 easytier-edge src/server.ts + PeerSessionTunnelFilter：
+   * - 直达中继（to == serverPeerId）：RpcReq/RpcResp 必须加密，解密后进原 RPC 处理；
+   *   Ping/Pong 必须保持未加密；其余直达包忽略（中继无本地 TUN）。
+   * - 发往其他节点：原样转发（不解密、不加密），含端到端加密的 ENCRYPTED 包。
+   */
+  async _handleSecureMessage(ws, header, buf) {
+    if (ws._securePhase === 'closed') return;
+    const lvMask = HeaderFlags.LIVENESS_PROBE | HeaderFlags.LIVENESS_ECHO;
+    if (header.flags & lvMask) {
+      if (header.flags & HeaderFlags.LIVENESS_PROBE) {
+        ws._pendingEchoToken = header.reserved & 0xff;
+        ws._pendingEchoValid = true;
+      }
+      buf[9] = header.flags & ~lvMask;
+      buf[11] = 0;
+      header.flags = buf[9];
+      header.reserved = 0;
+    }
+
+    if (ws._securePhase !== 'ready') {
+      this._handleSecureHandshake(ws, header, buf);
+      return;
+    }
+
+    const type = header.packetType;
+    const serverPeerId = this.config.serverPeerId;
+
+    if (type === SECURE_PACKET_TYPE.NoiseHandshakeMsg1
+        || type === SECURE_PACKET_TYPE.NoiseHandshakeMsg2
+        || type === SECURE_PACKET_TYPE.NoiseHandshakeMsg3) {
+      this._rejectSecure(ws, `secure protocol error: Noise handshake after auth (type=${type}) peer=${ws._peerId}`, 'unexpected noise handshake');
+      return;
+    }
+    if (type === PacketType.HandShake) {
+      this._rejectSecure(ws, `legacy plaintext handshake rejected after secure auth (peer=${ws._peerId})`, 'legacy handshake rejected');
+      return;
+    }
+
+    if (header.toPeerId === serverPeerId) {
+      // 直达中继
+      if (header.fromPeerId !== ws._peerId) {
+        this.counters.forgeries += 1;
+        this.log.warn(`drop forged secure direct packet: conn_peer=${ws._peerId} claims from=${header.fromPeerId} type=${type}`);
+        return;
+      }
+      if (type === SECURE_PACKET_TYPE.Ping) {
+        if (header.flags & HeaderFlags.ENCRYPTED) {
+          this._rejectSecure(ws, `secure protocol error: encrypted Ping from peer=${ws._peerId}`, 'encrypted ping');
+          return;
+        }
+        this._handlePing(ws, header, payloadOf(buf, header.len));
+        return;
+      }
+      if (type === SECURE_PACKET_TYPE.Pong) {
+        if (header.flags & HeaderFlags.ENCRYPTED) {
+          this._rejectSecure(ws, `secure protocol error: encrypted Pong from peer=${ws._peerId}`, 'encrypted pong');
+        }
+        return; // 活性信号（_touch 已更新）
+      }
+      if (type === SECURE_PACKET_TYPE.RpcReq || type === SECURE_PACKET_TYPE.RpcResp) {
+        if (!(header.flags & HeaderFlags.ENCRYPTED)) {
+          this._rejectSecure(
+            ws,
+            `secure protocol error: unencrypted direct rpc type=${type} from peer=${ws._peerId}`,
+            'direct rpc must be encrypted'
+          );
+          return;
+        }
+        let clear;
+        try {
+          clear = ws._secure.decryptPacket(buf);
+        } catch (e) {
+          this.counters.secureDecryptFailed += 1;
+          this.log.warn(`secure decrypt failed peer=${ws._peerId} type=${type}: ${e && e.message ? e.message : e}`);
+          ws._securePhase = 'closed';
+          this._close(ws, WS_CLOSE.MALFORMED, 'secure decrypt failed');
+          this._cleanupPeer(ws, 'secure-decrypt-failed');
+          return;
+        }
+        if (!clear || clear.length === 0) {
+          this.counters.secureDropped += 1;
+          this.log.debug(`secure replay/failed packet dropped peer=${ws._peerId} type=${type}`);
+          return;
+        }
+        this.counters.secureDecrypted += 1;
+        // 解密推进了接收防重放窗口：先持久化状态再处理 RPC（fail-closed）
+        if (!this._syncSecureState(ws)) {
+          ws._securePhase = 'closed';
+          this._close(ws, WS_CLOSE.MALFORMED, 'secure state not persisted');
+          this._cleanupPeer(ws, 'secure-state-error');
+          return;
+        }
+        const clearHeader = parseHeader(clear);
+        if (!clearHeader || clearHeader.packetType !== type
+            || clearHeader.fromPeerId !== ws._peerId
+            || clearHeader.toPeerId !== serverPeerId
+            || (clearHeader.flags & HeaderFlags.ENCRYPTED)) {
+          this.log.warn(`secure direct rpc envelope mismatch after decrypt peer=${ws._peerId} type=${type}`);
+          return;
+        }
+        const clearPayload = payloadOf(clear, clearHeader.len);
+        this.log.debug(
+          `secure direct rpc type=${type} from=${clearHeader.fromPeerId} to=${clearHeader.toPeerId} len=${clear.length}`
+        );
+        if (type === SECURE_PACKET_TYPE.RpcReq) {
+          await handleRpcRequest(this._rpcCtx(), ws, clearHeader, clearPayload);
+        } else {
+          handleRpcResponse(this._rpcCtx(), ws, clearHeader, clearPayload);
+        }
+        return;
+      }
+      // 其他直达类型：中继无本地 TUN，忽略（与 easytier-edge server.ts 一致）
+      return;
+    }
+
+    // 发往其他节点：逐字节透传（不解密/不加密）
+    if (type === SECURE_PACKET_TYPE.Ping) {
+      if (header.flags & HeaderFlags.ENCRYPTED) return;
+      this._handlePing(ws, header, payloadOf(buf, header.len));
+      return;
+    }
+    if (type === SECURE_PACKET_TYPE.Pong) return;
+    if (type === PacketType.Data || type === PacketType.KcpSrc || type === PacketType.KcpDst) {
+      if (!this.config.relayData) return;
+      this._forward(ws, header, buf);
+      return;
+    }
+    // RpcReq/RpcResp（端到端）、Quic/Relay/Foreign 及魔改版新增类型 18/19/22/23/24：
+    // 原样转发（_forward 内做源身份校验与 forward_counter 递增）
+    this._forward(ws, header, buf);
+  }
+
+  /** 认证前：只接受 NoiseHandshakeMsg1 / Msg3 与 Ping，其余一律断开 */
+  _handleSecureHandshake(ws, header, buf) {
+    const type = header.packetType;
+    const phase = ws._securePhase;
+
+    if (type === SECURE_PACKET_TYPE.NoiseHandshakeMsg1 && phase === 'msg1') {
+      let info;
+      try {
+        info = ws._secure.readMsg1(buf);
+      } catch (e) {
+        this._rejectSecure(ws, `secure msg1 rejected: ${e && e.message ? e.message : e}`, 'bad msg1', WS_CLOSE.MALFORMED);
+        return;
+      }
+      if (!info.networkName || info.networkName.length > this.config.maxNetworkNameBytes) {
+        this._rejectSecure(ws, `secure msg1 rejected: bad network name length peer=${info.peerId}`, 'bad network name');
+        return;
+      }
+      if (!isNetworkNameAllowed(this.config.allowedNetworks, info.networkName)) {
+        this._rejectSecure(
+          ws,
+          `secure handshake rejected: network not allowed network="${info.networkName}" peer=${info.peerId}`,
+          'network not allowed'
+        );
+        return;
+      }
+      if (info.networkName === this.config.serverNetworkName) {
+        this._rejectSecure(
+          ws,
+          `secure handshake rejected: client network equals relay network name peer=${info.peerId}`,
+          'network name conflict'
+        );
+        return;
+      }
+      // 黑名单提前拦截（IP/peer/group；完整摘要校验在 msg3 后补 digest 类）
+      const bl = this.audit.checkAccess({
+        ip: ws._clientIp || undefined, peerId: info.peerId, networkName: info.networkName,
+      });
+      if (bl.blocked) {
+        this.counters.blRejected += 1;
+        this._rejectSecure(
+          ws,
+          `secure handshake rejected (blacklist:${bl.cat}) network="${info.networkName}" peer=${info.peerId}`,
+          'blacklisted',
+          WS_CLOSE.BLACKLISTED
+        );
+        return;
+      }
+      let msg2;
+      try {
+        msg2 = ws._secure.buildMsg2(this.config.serverNetworkName);
+      } catch (e) {
+        this._rejectSecure(ws, `secure msg2 build failed: ${e && e.message ? e.message : e}`, 'secure config error');
+        return;
+      }
+      ws._securePeerId = info.peerId;
+      ws._secureNetworkName = info.networkName;
+      ws._securePhase = 'msg3';
+      this._sendRaw(ws, msg2);
+      this.log.info(
+        `secure msg1 ok peer=${info.peerId} network="${info.networkName}" agent=${info.clientEncryptionAlgorithm}`
+      );
+      return;
+    }
+
+    if (type === SECURE_PACKET_TYPE.NoiseHandshakeMsg3 && phase === 'msg3') {
+      let auth;
+      try {
+        auth = ws._secure.finishMsg3(buf);
+      } catch (e) {
+        this._rejectSecure(ws, `secure msg3 rejected: ${e && e.message ? e.message : e}`, 'bad msg3', WS_CLOSE.MALFORMED);
+        return;
+      }
+      if (auth.peerId !== ws._securePeerId || auth.networkName !== ws._secureNetworkName) {
+        this._rejectSecure(
+          ws,
+          `secure msg3 identity mismatch expected=${ws._securePeerId} got=${auth.peerId}`,
+          'identity mismatch'
+        );
+        return;
+      }
+      if (!isDigestAllowed(this.config.allowedNetworks, auth.networkName, auth.secretDigestHex)) {
+        this.counters.secureRejected += 1;
+        this.log.warn(
+          `secure handshake rejected: digest mismatch network="${auth.networkName}" peer=${auth.peerId}`
+        );
+        this.audit.recordSquatSuspect({
+          networkName: auth.networkName,
+          digest: auth.secretDigestHex.slice(0, 16),
+          ...(ws._clientIp ? { ip: ws._clientIp } : {}),
+        });
+        ws._securePhase = 'closed';
+        this._close(ws, WS_CLOSE.UNSUPPORTED, 'digest mismatch');
+        return;
+      }
+      const registered = this._registerHandshakedPeer(ws, {
+        peerId: auth.peerId,
+        networkName: auth.networkName,
+        digestHex: auth.secretDigestHex,
+      });
+      if (!registered) {
+        ws._securePhase = 'closed';
+        return;
+      }
+      // 注册成功后 _registerHandshakedPeer 已把 phase 置 ready 并导出 secureState
+      this.counters.secureHandshakes += 1;
+      this.log.info(
+        `secure handshake ok peer=${auth.peerId} network="${auth.networkName}" group=${ws._groupKey} ` +
+        `peers=${this.pm.getGroup(ws._groupKey).peers.size}`
+      );
+      this._pushRoute(ws, true);
+      this._broadcast(ws._groupKey, auth.peerId);
+      return;
+    }
+
+    if (type === SECURE_PACKET_TYPE.Ping) {
+      if (header.flags & HeaderFlags.ENCRYPTED) {
+        this._rejectSecure(ws, 'secure pre-auth encrypted Ping rejected', 'encrypted ping');
+        return;
+      }
+      this._handlePing(ws, header, payloadOf(buf, header.len));
+      return;
+    }
+
+    if (type === PacketType.HandShake) {
+      this._rejectSecure(
+        ws,
+        `legacy plaintext handshake rejected (REQUIRE_SECURE_MODE=1) peer=${header.fromPeerId} network_phase=${phase}`,
+        'secure mode required'
+      );
+      return;
+    }
+
+    this._rejectSecure(
+      ws,
+      `secure handshake rejected: unexpected packet type=${type} phase=${phase} from=${header.fromPeerId}`,
+      'secure handshake required'
+    );
   }
 
   // -------------------------------------------------------------------
@@ -979,6 +1465,13 @@ export class RelayRoom {
   // -------------------------------------------------------------------
 
   _handleHandshake(ws, header, payload) {
+    if (this.config.requireSecureMode) {
+      // 双保险：requireSecureMode=1 时旧版明文握手一律拒绝（正常不会走到这里，
+      // 因为 fetch 已为每条连接创建 SecurePeer 并进入安全分支）
+      this.log.warn('legacy plaintext handshake rejected (REQUIRE_SECURE_MODE=1)');
+      this._close(ws, WS_CLOSE.UNSUPPORTED, 'secure mode required');
+      return;
+    }
     if (ws._peerId != null) {
       this.log.warn(`duplicate handshake from peer=${ws._peerId}, ignore`);
       return;
@@ -1007,10 +1500,6 @@ export class RelayRoom {
 
     const networkName = String(req.networkName || '');
     const digestHex = bytesToHex(req.networkSecretDigest || new Uint8Array(0));
-
-    // 空网络名 / 超长网络名拒绝：空名会生成退化
-    // 分组 ":<digest>"；超长名直接进 groupKey 并持久化。官方客户端恒带
-    // 非空、短于 DNS 域名长度上限的网络名，不影响兼容。
     if (!networkName || networkName.length > this.config.maxNetworkNameBytes) {
       this.log.warn(
         `handshake rejected: bad network name (len=${networkName.length}) peer=${peerId}`
@@ -1019,106 +1508,11 @@ export class RelayRoom {
       return;
     }
 
-    // 黑名单拦截：peerId / 网络名（group / digest 两类；digest 类 v1.4.2 起
-    // 支持完整「网络名:摘要」粒度）
-    {
-      const bl = this.audit.checkAccess({
-        ip: ws._clientIp || undefined, peerId, networkName, digestHex,
-      });
-      if (bl.blocked) {
-        // v1.3.0：拒绝不写入 peers 记录（防重连风暴刷爆记录列表），只计数
-        this.counters.blRejected += 1;
-        this._killInc();
-        this.log.warn(
-          `handshake rejected (blacklist:${bl.cat}) network="${networkName}" peer=${peerId} value=${bl.value}`
-        );
-        this._close(ws, WS_CLOSE.BLACKLISTED, 'blacklisted');
-        return;
-      }
-    }
+    const registered = this._registerHandshakedPeer(ws, { peerId, networkName, digestHex });
+    if (!registered) return;
 
-    const digestRegisteredBefore = this.pm.digestRegistry.get(networkName);
-    const groupExisted = this.pm.groups.has(`${networkName}:${digestHex}`);
-    const resolved = resolveGroupKey(this.config, this.pm.digestRegistry, networkName, digestHex);
-    if (resolved.error) {
-      this.log.warn(
-        `handshake rejected: digest mismatch network="${networkName}" peer=${peerId}`
-      );
-      // 抢占嫌疑：注册表已有该网络名的不同摘要——可能是
-      // 先到者正常接入，也可能是恶意抢占（错误密钥堵门锁死网络名）。按
-      // 「网络名+IP」去重节流记录（持续攻击至多每天几条，免费额度零压力），
-      // 其余只进内存计数；管理员在摘要注册记录页可见攻击源并拉黑。
-      this.counters.squatSuspect += 1;
-      this.audit.recordSquatSuspect({
-        networkName,
-        digest: digestHex.slice(0, 16),
-        ...(ws._clientIp ? { ip: ws._clientIp } : {}),
-      });
-      this._close(ws, WS_CLOSE.UNSUPPORTED, 'digest mismatch');
-      return;
-    }
-    const groupKey = resolved.groupKey;
-
-    // 房间满（v1.5：拒绝统一在握手层，升级层 429 已移除）——同 peerId 重连
-    // 顶替豁免（顶替不增加节点总数，addPeer 会替换旧 socket），否则房间满时
-    // 已有节点断线后永远无法重连恢复。
-    if (this.pm.totalPeers() >= this.config.maxPeersPerRoom) {
-      const existing = this.pm.getPeer(groupKey, peerId);
-      if (!existing) {
-        this._close(ws, WS_CLOSE.ROOM_FULL, 'room full');
-        return;
-      }
-    }
-    // 每分组 peer 上限（v1.5）：单个网络分组的在线节点数达到上限后，该网络
-    // 的新节点被拒（其它网络不受影响）；0 = 不限。重连顶替（同 peerId）在
-    // addPeer 时处理，不受此限制。
-    if (this.config.maxPeersPerGroup > 0) {
-      const g = this.pm.groups.get(groupKey);
-      const isReconnect = g && g.peers.has(peerId);
-      if (g && !isReconnect && g.peers.size >= this.config.maxPeersPerGroup) {
-        this.counters.groupLimited = (this.counters.groupLimited || 0) + 1;
-        this.log.warn(
-          `handshake rejected: group full network="${networkName}" peers=${g.peers.size}/${this.config.maxPeersPerGroup}`
-        );
-        this._close(ws, WS_CLOSE.GROUP_FULL, 'group full');
-        return;
-      }
-    }
-
-    // 注册。顶替（同 peerId 重连）必须【先清理旧连接、再注册新连接】——
-    // 同 peerId 后清会把【新连接】的注册一并删掉（removePeer 按 peerId 匹配）：
-    // 顶替者/重连者成为「能发包、收不到包」的幽灵连接，房间容量计数被洗掉。
-    // 先清后注复用既有单连接清理路径（removePeer：清条目/会话/广播/版本号），
-    // 新连接注册后状态干净。
-    ws._peerId = peerId;
-    ws._groupKey = groupKey;
-    ws._networkName = networkName;
-    ws._domainName = networkName;
-    ws._handshakedAt = Date.now();
-    const prior = this.pm.getPeer(groupKey, peerId);
-    const isReplace = !!(prior && prior !== ws);
-    if (isReplace) {
-      this.log.info(`peer=${peerId} reconnected, closing stale socket`);
-      this._close(prior, WS_CLOSE.REPLACED, 'replaced');
-      this._cleanupPeer(prior, 'replaced');
-    }
-    this.pm.addPeer(groupKey, peerId, ws);
-    this._saveAttachment(ws);
-    this._markDirty();
-
-    // 审计记录：节点加入 / 分组创建 / 摘要注册
-    this.audit.record('peers', {
-      event: isReplace ? 'replace' : 'join', groupKey, networkName, peerId,
-      ...(ws._clientIp ? { ip: ws._clientIp } : {}),
-    });
-    if (!groupExisted) {
-      this.audit.record('groups', { event: 'create', groupKey, networkName });
-    }
-    if (!digestRegisteredBefore && this.pm.digestRegistry.get(networkName) === digestHex) {
-      this.audit.record('digests', { event: 'register', networkName, digest: digestHex.slice(0, 16) });
-    }
-
-    // 握手响应（镜像 features，包含 liveness-echo-v1）
+    // 握手响应（镜像 features，包含 liveness-echo-v1）——仅旧版明文模式发送；
+    // Secure Mode 客户端在本地构建 HandshakeRequest，不等待本包。
     const features = Array.isArray(req.features)
       ? req.features.filter((f) => typeof f === 'string')
       : [];
@@ -1138,13 +1532,130 @@ export class RelayRoom {
     ));
 
     this.log.info(
-      `handshake ok peer=${peerId} network="${networkName}" group=${groupKey} ` +
-      `peers=${this.pm.getGroup(groupKey).peers.size}`
+      `handshake ok peer=${peerId} network="${networkName}" group=${ws._groupKey} ` +
+      `peers=${this.pm.getGroup(ws._groupKey).peers.size}`
     );
 
     // 初始路由推送（全量）+ 通知组内其他成员（增量）
     this._pushRoute(ws, true);
-    this._broadcast(groupKey, peerId);
+    this._broadcast(ws._groupKey, peerId);
+  }
+
+  /**
+   * 握手完成后的统一注册路径（旧版明文握手与 Secure Mode msg3 共用）：
+   * 黑名单（含 digest 粒度）→ 分组解析（networkName:digestHex）→ 房间/分组上限
+   * → 同 peerId 顶替 → 注册 → 审计记录 → attachment 保存。
+   * 返回 true 表示注册成功；false 表示已拒绝/关闭连接。
+   */
+  _registerHandshakedPeer(ws, { peerId, networkName, digestHex }) {
+    // 黑名单拦截：peerId / 网络名（group / digest 两类；digest 类 v1.4.2 起
+    // 支持完整「网络名:摘要」粒度）
+    {
+      const bl = this.audit.checkAccess({
+        ip: ws._clientIp || undefined, peerId, networkName, digestHex,
+      });
+      if (bl.blocked) {
+        this.counters.blRejected += 1;
+        this._killInc();
+        this.log.warn(
+          `handshake rejected (blacklist:${bl.cat}) network="${networkName}" peer=${peerId} value=${bl.value}`
+        );
+        this._close(ws, WS_CLOSE.BLACKLISTED, 'blacklisted');
+        return false;
+      }
+    }
+
+    const digestRegisteredBefore = this.pm.digestRegistry.get(networkName);
+    const groupExisted = this.pm.groups.has(`${networkName}:${digestHex}`);
+    const resolved = resolveGroupKey(this.config, this.pm.digestRegistry, networkName, digestHex);
+    if (resolved.error) {
+      this.log.warn(
+        `handshake rejected: digest mismatch network="${networkName}" peer=${peerId}`
+      );
+      this.counters.squatSuspect += 1;
+      this.audit.recordSquatSuspect({
+        networkName,
+        digest: digestHex.slice(0, 16),
+        ...(ws._clientIp ? { ip: ws._clientIp } : {}),
+      });
+      this._close(ws, WS_CLOSE.UNSUPPORTED, 'digest mismatch');
+      return false;
+    }
+    const groupKey = resolved.groupKey;
+
+    // 房间满 / 每分组 peer 上限（同 peerId 重连顶替豁免）
+    if (this.pm.totalPeers() >= this.config.maxPeersPerRoom) {
+      const existing = this.pm.getPeer(groupKey, peerId);
+      if (!existing) {
+        this._close(ws, WS_CLOSE.ROOM_FULL, 'room full');
+        return false;
+      }
+    }
+    if (this.config.maxPeersPerGroup > 0) {
+      const g = this.pm.groups.get(groupKey);
+      const isReconnect = g && g.peers.has(peerId);
+      if (g && !isReconnect && g.peers.size >= this.config.maxPeersPerGroup) {
+        this.counters.groupLimited = (this.counters.groupLimited || 0) + 1;
+        this.log.warn(
+          `handshake rejected: group full network="${networkName}" peers=${g.peers.size}/${this.config.maxPeersPerGroup}`
+        );
+        this._close(ws, WS_CLOSE.GROUP_FULL, 'group full');
+        return false;
+      }
+    }
+
+    // Secure 连接：注册前导出密码学状态（失败 fail-closed，不注册）
+    if (ws._secure) {
+      ws._securePhase = 'ready';
+      try {
+        ws._secureState = ws._secure.exportState();
+      } catch (e) {
+        this.counters.secureStateErrors += 1;
+        this.log.error(`export secure state at handshake failed: ${e && e.message ? e.message : e}`);
+        ws._securePhase = 'closed';
+        this._close(ws, WS_CLOSE.MALFORMED, 'secure state error');
+        return false;
+      }
+    }
+
+    // 注册。顶替（同 peerId 重连）先清理旧连接、再注册新连接（同既有语义）
+    ws._peerId = peerId;
+    ws._groupKey = groupKey;
+    ws._networkName = networkName;
+    ws._domainName = networkName;
+    ws._handshakedAt = Date.now();
+    const prior = this.pm.getPeer(groupKey, peerId);
+    const isReplace = !!(prior && prior !== ws);
+    if (isReplace) {
+      this.log.info(`peer=${peerId} reconnected, closing stale socket`);
+      this._close(prior, WS_CLOSE.REPLACED, 'replaced');
+      this._cleanupPeer(prior, 'replaced');
+      this._releaseSecure(prior);
+    }
+    this.pm.addPeer(groupKey, peerId, ws);
+    if (!this._saveAttachment(ws) && ws._secure) {
+      this.log.error(`secure attachment not persisted at handshake peer=${peerId}; closing`);
+      this.pm.removePeer(groupKey, peerId);
+      ws._peerId = null;
+      ws._groupKey = null;
+      ws._securePhase = 'closed';
+      this._close(ws, WS_CLOSE.MALFORMED, 'secure state not persisted');
+      return false;
+    }
+    this._markDirty();
+
+    // 审计记录：节点加入 / 分组创建 / 摘要注册
+    this.audit.record('peers', {
+      event: isReplace ? 'replace' : 'join', groupKey, networkName, peerId,
+      ...(ws._clientIp ? { ip: ws._clientIp } : {}),
+    });
+    if (!groupExisted) {
+      this.audit.record('groups', { event: 'create', groupKey, networkName });
+    }
+    if (!digestRegisteredBefore && this.pm.digestRegistry.get(networkName) === digestHex) {
+      this.audit.record('digests', { event: 'register', networkName, digest: digestHex.slice(0, 16) });
+    }
+    return true;
   }
 
   _handlePing(ws, header, payload) {
@@ -1239,6 +1750,40 @@ export class RelayRoom {
         `outbound frame dropped: ${bytes.length} > ${this.config.maxMessageBytes} (peer=${ws._peerId})`
       );
       return;
+    }
+    // Secure Mode：中继发出的控制包（路由推送/ RPC 响应等）加密后再发；
+    // Ping/Pong/Noise/RelayHandshake 保持未加密（PeerSessionTunnelFilter 同款）。
+    // 注意仅 _send 路径加密；_forward 的节点间转发包原样透传。
+    if (ws._secure && ws._securePhase === 'ready') {
+      const pktType = bytes.length >= 16 ? bytes[8] : 0;
+      if (!SECURE_SKIP_ENCRYPT_TYPES.has(pktType)) {
+        try {
+          bytes = ws._secure.encryptPacket(bytes);
+        } catch (e) {
+          this.counters.secureStateErrors += 1;
+          this.log.error(`secure encrypt failed peer=${ws._peerId} type=${pktType}: ${e && e.message ? e.message : e}`);
+          ws._securePhase = 'closed';
+          this._close(ws, WS_CLOSE.MALFORMED, 'secure encrypt failed');
+          this._cleanupPeer(ws, 'secure-encrypt-failed');
+          return;
+        }
+        this.counters.secureEncrypted += 1;
+        // 加密推进发送 epoch/序号：先持久化 attachment（失败 fail-closed）
+        if (!this._syncSecureState(ws)) {
+          ws._securePhase = 'closed';
+          this._close(ws, WS_CLOSE.MALFORMED, 'secure state not persisted');
+          this._cleanupPeer(ws, 'secure-state-error');
+          return;
+        }
+        // 加密扩展 28 字节（tag+nonce）；再次检查出站硬闸
+        if (bytes.length > this.config.maxMessageBytes) {
+          this.counters.outboundDropped += 1;
+          this.log.warn(
+            `outbound encrypted frame dropped: ${bytes.length} > ${this.config.maxMessageBytes} (peer=${ws._peerId})`
+          );
+          return;
+        }
+      }
     }
     // v1.7 B4：待回显 token 附着到本连接下一个出站包（探针后的第一个出站包
     // 通常就是 Pong）；旧实现（_handlePing 镜像 ECHO 位但不带 token）是残缺
@@ -1633,6 +2178,89 @@ export class RelayRoom {
     return idle;
   }
 
+  /**
+   * 仅 dev：模拟 Durable Object 被驱逐后从 attachment + DO storage 全量重建。
+   * 1) 刷新所有连接 attachment（确保 secureState 为最新）；
+   * 2) 丢弃内存里的 SecurePeer 与 PeerManager 房间/路由/摘要注册状态；
+   * 3) 从 DO storage 重新载入持久化路由状态；
+   * 4) 对每个存活 WebSocket 走 _restoreSocket：SecurePeer.import_state 恢复
+   *    （发送 epoch +1、序号清零），并重建分组连接；
+   * 5) 对每个 ready 连接强制全量路由推送，验证恢复后的加密通道可用。
+   */
+  async _devForceRehydrate() {
+    await this._initPromise;
+    if (!this.config.devForceRehydrate) {
+      return { ok: false, error: 'disabled' };
+    }
+    const sockets = this.state.getWebSockets();
+    // 先把当前状态落盘（模拟休眠前已持久化的房间状态）并刷新安全状态
+    await this._flushState();
+    for (const ws of sockets) {
+      if (ws._secure && ws._securePhase === 'ready') {
+        try {
+          ws._secureState = ws._secure.exportState();
+        } catch (e) {
+          this.log.error(`rehydrate export failed peer=${ws._peerId}: ${e && e.message ? e.message : e}`);
+        }
+      }
+      this._saveAttachment(ws);
+    }
+    // 丢弃全部内存 SecurePeer / 房间状态
+    for (const ws of sockets) {
+      if (ws._secure) {
+        try { ws._secure.free(); } catch { /* ignore */ }
+        ws._secure = null;
+      }
+      ws._securePhase = 'closed';
+    }
+    this.pm.groups.clear();
+    this.pm.digestRegistry.clear();
+    this.pm.serverIdentity = null;
+    this.rpcMerger.clear();
+    // 从 DO storage 重新载入持久化状态（server identity / digests / routes）
+    try {
+      const saved = await this.state.storage.get(STATE_KEY);
+      if (saved) this.pm.loadPersisted(saved);
+    } catch (e) {
+      this.log.warn(`rehydrate load state failed: ${e.message}`);
+    }
+    // 按 attachment 重建连接与 SecurePeer
+    for (const ws of sockets) {
+      const meta = this._loadAttachment(ws);
+      if (meta.secure && !meta.secureState) {
+        this.log.warn('rehydrate skips secure socket without attachment state');
+        ws._peerId = null;
+        ws._groupKey = null;
+        this._close(ws, WS_CLOSE.UNSUPPORTED, 'secure state missing');
+        continue;
+      }
+      this._restoreSocket(ws);
+    }
+    // 对已认证连接强制全量路由推送（走新 epoch 加密通道）
+    let pushed = 0;
+    for (const ws of sockets) {
+      if (ws._peerId != null && ws._groupKey && ws._securePhase === 'ready') {
+        this._pushRoute(ws, true);
+        pushed += 1;
+      }
+    }
+    this.counters.rehydrates = (this.counters.rehydrates || 0) + 1;
+    const routes = Array.from(this.pm.groups.values())
+      .reduce((n, g) => n + g.infos.size, 0);
+    this.log.info(
+      `dev rehydrate complete: sockets=${sockets.length} ready=${pushed} ` +
+      `peers=${this.pm.totalPeers()} groups=${this.pm.groupCount()} routes=${routes}`
+    );
+    return {
+      ok: true,
+      sockets: sockets.length,
+      ready: pushed,
+      peers: this.pm.totalPeers(),
+      groups: this.pm.groupCount(),
+      routes,
+    };
+  }
+
   _markDirty() {
     this._dirty = true;
     // 成员变化尽快落盘：仅在「无 alarm 或已有 alarm 比目标更晚」时才安排短 alarm。
@@ -1694,6 +2322,11 @@ export class RelayRoom {
       avoidRelayData: c.avoidRelayData,
       relayData: c.relayData,
       strictDigest: c.strictDigest,
+      // Secure Mode（不暴露任何密钥/摘要，仅展示开关与白名单条目数）
+      requireSecureMode: c.requireSecureMode,
+      secureModeConfigured: !!(c.localPrivateKey && c.localPublicKey),
+      allowedNetworkCount: c.allowedNetworks ? c.allowedNetworks.size : 0,
+      devForceRehydrate: c.devForceRehydrate,
       maxPeersPerRoom: c.maxPeersPerRoom,
       maxPeersPerGroup: c.maxPeersPerGroup,
       maxConnsPerIp: c.maxConnsPerIp,
