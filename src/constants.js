@@ -102,16 +102,18 @@ export const GROUP_AUTO_DELETE_MS = 60_000;
 // 默认房间 64 peer / 分组 32 peer（部署手册 §5.3）。
 //
 // 上限自洽不变量（看护用例锁定，运维改大配置时 room 启动日志 warn 提醒）：
-//   MAX_ROUTES_PER_GROUP × MAX_ROUTE_INFO_BYTES = 128 × 768 = 96 KiB
-//   < MAX_MESSAGE_BYTES(128 KiB) —— 合法全量路由推送永不触发出站硬闸。
+//   MAX_ROUTES_PER_GROUP × MAX_ROUTE_INFO_BYTES = 512 × 2048 = 1 MiB
+//   < MAX_MESSAGE_BYTES(2 MiB) —— 合法全量路由推送永不触发出站硬闸。
+// （v1.7.0-secure.4 / COMPARE B10/C4/K6：放宽到覆盖官方典型大网络规模，
+//   不再对合法大更新整帧断连/静默截断）
 // ---------------------------------------------------------------------------
 
-/** 单帧 SyncRouteInfo 路由条目数上限：超出整帧拒绝（close 4009，与入站超大消息同类）。默认 256 = 默认房间 64 peer 的 4× 余量 */
-export const MAX_SYNC_ITEMS = 256;
-/** 单条 RoutePeerInfo 原始字节上限：超出丢弃该条（防巨型条目状态膨胀；官方典型条目 ~100-300B） */
-export const MAX_ROUTE_INFO_BYTES = 768;
+/** 单帧 SyncRouteInfo 路由条目数上限（默认 1024，超出截断处理并告警计数，不再整帧断连） */
+export const MAX_SYNC_ITEMS = 1024;
+/** 单条 RoutePeerInfo 原始字节上限：放宽以容纳合法多 proxy_cidrs/长字段条目 */
+export const MAX_ROUTE_INFO_BYTES = 2048;
 /** 每分组路由条目总数上限：transit/幽灵条目的总量闸门，兼作出站全量推送的体积上界 */
-export const MAX_ROUTES_PER_GROUP = 128;
+export const MAX_ROUTES_PER_GROUP = 512;
 /** ReportPeers 单上报者 directPeers 条目上限：控制 GetGlobalPeerMap 响应体积 */
 export const MAX_DIRECT_PEERS_REPORT = 64;
 /** 全量重推最小间隔（毫秒）：会话重置与 GetGlobalPeerMap 全量响应共用的每连接冷却 */

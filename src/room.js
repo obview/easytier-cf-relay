@@ -182,7 +182,9 @@ export function buildConfig(env) {
     // 每分组 peer 上限（v1.5）：单个网络分组的在线节点数上限，防单网络吃满
     // 整个房间影响其它网络；0 = 不限（仅受房间总上限约束）
     maxPeersPerGroup: intOrZero(env, 'MAX_PEERS_PER_GROUP', 32),
-    maxMessageBytes: int(env, 'MAX_MESSAGE_BYTES', 131072),
+    // v1.7.0-secure.4（COMPARE B10/C4/K6）：默认出/入站消息上限放宽到 2 MiB，
+    // 与 maxRoutesPerGroup(512) × maxRouteInfoBytes(2048) = 1 MiB 的自洽不变量配合。
+    maxMessageBytes: int(env, 'MAX_MESSAGE_BYTES', 2 * 1024 * 1024),
     handshakeTimeoutMs: int(env, 'HANDSHAKE_TIMEOUT_MS', 15000),
     peerIdleTimeoutMs: int(env, 'PEER_IDLE_TIMEOUT_MS', 75000),
     serverPingIdleMs: int(env, 'SERVER_PING_IDLE_MS', 40000),

@@ -25,6 +25,7 @@ const SYNC_REQ_IS_INITIATOR = 3;
 const SYNC_REQ_PEER_INFOS = 4;
 const SYNC_REQ_CONN_BITMAP = 5;
 const SYNC_REQ_FOREIGN_NETWORK = 6;
+const SYNC_REQ_CONN_PEER_LIST = 7;
 
 // RoutePeerInfos.items 字段号
 const ROUTE_PEER_INFOS_ITEM = 1;
@@ -212,6 +213,8 @@ export function buildSyncRouteInfoRequestBytes(parts) {
   }
   if (parts.connBitmapBytes && parts.connBitmapBytes.length > 0) {
     chunks.push(lenDelim(SYNC_REQ_CONN_BITMAP, parts.connBitmapBytes));
+  } else if (parts.connPeerListBytes && parts.connPeerListBytes.length > 0) {
+    chunks.push(lenDelim(SYNC_REQ_CONN_PEER_LIST, parts.connPeerListBytes));
   }
   if (parts.foreignNetworkInfosBytes && parts.foreignNetworkInfosBytes.length > 0) {
     chunks.push(lenDelim(SYNC_REQ_FOREIGN_NETWORK, parts.foreignNetworkInfosBytes));

@@ -134,6 +134,9 @@ export function encodeRoutePush(push) {
   const connBitmapBytes = push.connBitmap
     ? types.RouteConnBitmap.encode(push.connBitmap).finish()
     : null;
+  const connPeerListBytes = push.connPeerList
+    ? types.RouteConnPeerList.encode(push.connPeerList).finish()
+    : null;
   const foreignBytes = push.foreignNetworkInfos
     ? types.RouteForeignNetworkInfos.encode(push.foreignNetworkInfos).finish()
     : null;
@@ -143,6 +146,7 @@ export function encodeRoutePush(push) {
     isInitiator: push.isInitiator,
     peerInfoItems: items,
     connBitmapBytes,
+    connPeerListBytes,
     foreignNetworkInfosBytes: foreignBytes,
   });
 }
@@ -431,20 +435,8 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   }
 
   // 提取原始 RoutePeerInfo 字节（未知字段保留），与解码后的 items 一一对应
-  const rawItems = extractRawPeerInfos(innerBody);
-  const items = (req.peerInfos && req.peerInfos.items) || [];
-
-  // 资源滥用防线：单帧条目数上限。默认 256 = 默认房间 64 peer 的 4× 余量，
-  // 超出整帧拒绝（close 4009，与入站超大消息同类语义）。
-  const maxSyncItems = ctx.config.maxSyncItems ?? MAX_SYNC_ITEMS;
-  if (maxSyncItems > 0 && items.length > maxSyncItems) {
-    if (ctx.counters) ctx.counters.routeFlooded = (ctx.counters.routeFlooded || 0) + 1;
-    ctx.log.warn(
-      `route flood guard: ${items.length} items > ${maxSyncItems} from=${sourcePeerId}, closing (4009)`
-    );
-    if (ctx.close) ctx.close(ws, WS_CLOSE.ROUTE_FLOOD, 'route flood');
-    return;
-  }
+  let rawItems = extractRawPeerInfos(innerBody);
+  let items = (req.peerInfos && req.peerInfos.items) || [];
 
   // F2/B9（官方 peer_ospf_route.rs:3697-3718）：raw protobuf 输入与 decoded 条目
   // 必须一一对应且 peer_id 一致，否则拒绝且不更新状态。
@@ -471,6 +463,19 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
       });
       return;
     }
+  }
+
+  // K6/B10：单帧条目数上限改为可配置运维护栏——默认 1024；超出时告警+计数并
+  // 截断处理，不再整帧断连（官方协议无此硬上限，安全上限只防滥用）。
+  const maxSyncItems = ctx.config.maxSyncItems ?? MAX_SYNC_ITEMS;
+  if (maxSyncItems > 0 && items.length > maxSyncItems) {
+    if (ctx.counters) ctx.counters.routeFlooded = (ctx.counters.routeFlooded || 0) + 1;
+    ctx.log.warn(
+      `route items guard: ${items.length} items > ${maxSyncItems} from=${sourcePeerId}, ` +
+      'truncating excess (connection kept)'
+    );
+    items = items.slice(0, maxSyncItems);
+    if (rawItems) rawItems = rawItems.slice(0, maxSyncItems);
   }
 
   // E1/E2/F4：会话建立/准入（官方 do_sync_route_info:4067-4077,4103-4113）

@@ -71,7 +71,7 @@ test('部分网状：A 拿到的表有 B-C 真实边、无 server-C 假边、版
   assert.equal(rowVersion(push, C), 4);
 });
 
-test('连接行版本严格递增才接受；他报不得覆盖直连成员自报行', () => {
+test('连接行版本严格递增才接受；任意发送者高版本可更新（官方 update_conn_info_one_peer）', () => {
   const pm = makeManager();
   const gk = 'net:digest';
   pm.addPeer(gk, A, { readyState: 1 });
@@ -88,19 +88,25 @@ test('连接行版本严格递增才接受；他报不得覆盖直连成员自�
   assert.equal(pm.updateConnInfo(gk, [
     { peerId: B, version: 3, connectedPeerIds: [B] },
   ], B), false);
-  // A 他报 B 的行（更高版本）也不得覆盖直连成员 B 的自报行（防投毒）
+  // 官方 C3/B3：连接行更新同样只比版本，任意发送者更高版本都接受
   assert.equal(pm.updateConnInfo(gk, [
     { peerId: B, version: 99, connectedPeerIds: [B, A] },
-  ], A), false);
+  ], A), true);
+  // 等/低版本仍拒绝
+  assert.equal(pm.updateConnInfo(gk, [
+    { peerId: B, version: 99, connectedPeerIds: [B, C] },
+  ], B), false);
   // 服务端自身行不接受外部上报
   assert.equal(pm.updateConnInfo(gk, [
     { peerId: SERVER_ID, version: 99, connectedPeerIds: [SERVER_ID, C] },
   ], A), false);
 
   const push = pm.buildRoutePush(gk, A, true, true, null);
-  assert.equal(edge(push, B, C), 1);
-  assert.equal(rowVersion(push, B), 5);
-  assert.equal(edge(push, SERVER_ID, C), 0);
+  assert.equal(edge(push, B, A), 1);
+  // connected 集合原样保存、不自动补对角/自身：报告 [B,A] 时不含 B->C
+  assert.equal(rowVersion(push, B), 99);
+  // C6：仅作为占位 info / 无 conn 行的节点不进入 bitmap
+  assert.equal(push.connBitmap.peerIds.some((p) => p.peerId === C), false);
 });
 
 test('extractConnRows 双格式：connBitmap 与 connPeerList', () => {

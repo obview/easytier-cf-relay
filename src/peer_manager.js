@@ -365,9 +365,8 @@ export class PeerManager {
     g.peers.set(peerId, ws);
     g.emptySince = null; // 分组重新有在线节点，撤销自动删除计时
     if (!old) this.bumpAllConnVersions(groupKey);
-    // 幽灵防线：节点（重）连时清掉其名下遗留的路由条目（transit 幽灵 /
-    // 持久化残留的过期 direct），由节点随后的自报（direct）重建干净条目。
-    if (g.infos.has(peerId)) this._removeInfoEntry(g, peerId, 'reconnect');
+    // B6/G7（官方 peer_ospf_route.rs:3402-3416）：重连不删除该节点已有路由/连接
+    // 条目，统一由 90s 不可达 / 3660s 死亡老化清理，避免重连风暴造成拓扑抖动。
     return old && old !== ws ? old : null;
   }
 
@@ -390,15 +389,13 @@ export class PeerManager {
     const g = this.groups.get(groupKey);
     if (!g) return false;
     const removed = g.peers.delete(peerId);
-    this._removeInfoEntry(g, peerId, 'peer-left');
+    // B6/G7：断线不立即删除 peer_infos/conn_map（官方由 clear_expired_peer 在
+    // 90s 不可达或 3660s 死亡时统一 remove_peers）；只停止该 peer 的同步会话（E12）。
     g.sessions.delete(peerId);
     if (removed) this.bumpAllConnVersions(groupKey);
     if (g.peers.size === 0 && g.emptySince == null) {
       g.emptySince = Date.now(); // 启动空分组自动删除计时（含摘要注册一并解除）
     }
-    // 幽灵防线：该节点断开后，其上报过的 transit 条目失去来源；
-    // 无其他在线上报者的条目立即删除（返回 pid 列表供上层广播）。
-    this._removeReporterFromGroup(g, peerId);
     return removed;
   }
 
@@ -461,8 +458,9 @@ export class PeerManager {
    * 仅当上报版本严格大于已存版本才更新；版本号原样保存、原样转发，
    * 中继不改写、不抬高（旧星形表的时间基大版本号会覆盖设备真实行，
    * 是拓扑断流的根源之一）。
-   * 防投毒（与 updatePeerInfo 同口径）：直连中继的设备其连接行只接受
-   * 本人自报；他报行不得覆盖自报行。服务端自身行永不接受外部上报。
+   * 官方 update_conn_info_one_peer（peer_ospf_route.rs:1410-1432）：任意发送者
+   * 上报的连接行只要 version 严格大于旧值就接受（C2/C3）；connected 集合原样
+   * 保存，不自动加入自身/对角（C1）。
    * @param {string} groupKey
    * @param {{peerId:number, version:number, connectedPeerIds:number[]}[]} rows
    * @param {number} reporterPid 上报连接的 peerId（连接级身份）
@@ -473,10 +471,10 @@ export class PeerManager {
     const g = this.ensureGroup(groupKey);
     if (!g.connMap) g.connMap = new Map();
     const nowMs = Date.now();
-    const capRows = this.config.maxRoutesPerGroup > 0
-      ? this.config.maxRoutesPerGroup : 256;
+    const capRows = this.config.maxRoutesPerGroup;
+    const rowList = capRows > 0 ? rows.slice(0, capRows) : rows;
     let changed = false;
-    for (const row of rows.slice(0, capRows)) {
+    for (const row of rowList) {
       const pid = Number(row && row.peerId);
       const version = Number(row && row.version);
       if (!Number.isInteger(pid) || pid <= 0 || pid === this.config.serverPeerId) continue;
@@ -491,16 +489,16 @@ export class PeerManager {
       }
       const selfReported = pid === reporterPid;
       const existing = g.connMap.get(pid);
-      if (!selfReported && g.peers.has(pid)) continue; // 直连成员只认自报
-      if (!selfReported && existing && existing.selfReported) continue;
       if (existing && version <= existing.version) continue; // 官方：严格大于才接受
-      if (!existing && g.connMap.size >= capRows) continue;
+      if (!existing && capRows > 0 && g.connMap.size >= capRows) continue;
       const connected = new Set();
-      for (const raw of (row.connectedPeerIds || []).slice(0, capRows)) {
+      const connectedCap = capRows > 0 ? Math.max(capRows, 1024) : Infinity;
+      const rawConnected = row.connectedPeerIds || [];
+      const list = connectedCap === Infinity ? rawConnected : rawConnected.slice(0, connectedCap);
+      for (const raw of list) {
         const cid = Number(raw);
         if (Number.isInteger(cid) && cid > 0) connected.add(cid);
       }
-      connected.add(pid); // 官方连接行含自身（对角线）
       g.connMap.set(pid, {
         connected,
         version,
@@ -543,8 +541,9 @@ export class PeerManager {
 
   /** 服务端自身连接行：只标真实直连的 peer；集合变化才推进版本。 */
   _serverConnRow(g) {
+    // C1（官方 update_my_conn_info / build_conn_bitmap）：连接行只含真实直连
+    // peers，不自动加入自身（对角线）
     const connected = new Set(g.peers.keys());
-    connected.add(this.config.serverPeerId);
     const sig = Array.from(connected).sort((a, b) => a - b).join(',');
     if (g.serverConnSig !== sig) {
       g.serverConnSig = sig;
@@ -748,19 +747,11 @@ export class PeerManager {
         return { isNew: false, changed: false, rejected: true, capped: true };
       }
     }
-    const existingSource = g.infoSource.get(pid);
-
-    // 幽灵防线 A：已连接节点的条目只接受其本人自报（防他报覆盖在线节点）
-    if (source === 'transit' && g.peers.has(pid)) {
-      return { isNew: false, changed: false, rejected: true };
-    }
-    // 加固：他报（transit）信息不得覆盖直连成员的自报（direct）信息，
-    // 防止路由投毒污染在线成员的路由条目。直连成员离线后其条目随 removePeer 删除，
-    // 此时 transit 信息可重新作为唯一来源被接受（保持 mesh 可达性）。
-    if (source === 'transit' && existingSource === 'direct') {
-      return { isNew: false, changed: false, rejected: true };
-    }
-
+    // 官方 update_peer_infos（peer_ospf_route.rs:1363-1408）：
+    // 发送者身份不限制，任意 peer 上报的 RoutePeerInfo 只要 version 严格大于旧值
+    // 就接受（B3/K2，不再拒绝 transit 覆盖在线/直连成员）；不接受等版本/旧版本
+    // 刷新 infoUpdatedAt（B1/B12），不再按 peer_route_id 或 direct/transit 无条件
+    // 覆盖（B2/B4/K2）。只有 source 记录用于审计与展示。
     if (!existing) {
       g.infos.set(pid, info);
       g.infoSource.set(pid, source);
@@ -777,26 +768,9 @@ export class PeerManager {
       return { isNew: true, changed: true, rejected: false };
     }
 
-    // 幽灵防线 B：direct 自报无条件覆盖遗留 transit 条目（忽略版本号）——
-    // 场景：节点重启后 version 从 1 重新计数，而遗留 transit 幽灵持有高版本，
-    // 版本比较会拒绝节点自报，使幽灵永久存活。自报是权威来源，必须接受。
-    if (source === 'direct' && existingSource === 'transit') {
-      g.infos.set(pid, info);
-      g.infoSource.set(pid, 'direct');
-      g.infoUpdatedAt.set(pid, now);
-      g.infoReporters.delete(pid);
-      if (rawBytes) g.rawInfos.set(pid, rawBytes);
-      else g.rawInfos.delete(pid);
-      this._emit({ kind: 'route-add', groupKey, peerId: pid, source, replaced: 'transit' });
-      return { isNew: false, changed: true, rejected: false };
-    }
-
-    const existingRouteId = longToString(existing.peerRouteId);
-    const incomingRouteId = longToString(info.peerRouteId);
     const existingVer = Number(existing.version) || 0;
     const incomingVer = Number(info.version) || 0;
-    // 官方语义：peer_route_id 变化 = 新路由实例，无条件替换（处理版本回退）
-    if (incomingRouteId !== existingRouteId || incomingVer >= existingVer) {
+    if (incomingVer > existingVer) {
       g.infos.set(pid, info);
       g.infoSource.set(pid, source);
       g.infoUpdatedAt.set(pid, now);
@@ -807,15 +781,17 @@ export class PeerManager {
           g.infoReporters.set(pid, reporters);
         }
         if (reporterPid != null) reporters.add(reporterPid);
+      } else {
+        g.infoReporters.delete(pid);
       }
       if (rawBytes) {
         g.rawInfos.set(pid, rawBytes);
       } else {
         g.rawInfos.delete(pid); // 无法保留原始字节时退回对象路径
       }
-      return { isNew: false, changed: incomingRouteId !== existingRouteId || incomingVer !== existingVer, rejected: false };
+      return { isNew: false, changed: true, rejected: false };
     }
-    return { isNew: false, changed: false, rejected: false };
+    return { isNew: false, changed: false, rejected: false, stale: true };
   }
 
   /**
@@ -907,21 +883,42 @@ export class PeerManager {
     const out = [];
     for (const [gk, g] of this.groups) {
       const removed = [];
+      // B7：不可达判定改用 OSPF 拓扑可达性（官方 route_table.topology_peer_reachable，
+      // peer_ospf_route.rs:3402-3416,265-267）；不再给在线节点豁免（在线节点靠
+      // 自身 3600s 周期刷新保持，停更同样按 3660s 死亡层清理）。
+      const topo = this.buildTopology(g);
       for (const pid of g.infos.keys()) {
-        if (g.peers.has(pid)) continue; // 在线节点由连接生命周期管理
         const age = now - (g.infoUpdatedAt.get(pid) ?? now);
         if (age > this.config.routeInfoTtlMs) {
           removed.push(pid);
           continue;
         }
-        if (age > this.config.routeInfoUnreachableMs && !this._peerCenterReachable(g, pid, now)) {
+        if (age > this.config.routeInfoUnreachableMs && !topo.reachable.has(pid)) {
           removed.push(pid);
+        }
+      }
+      // C11：只在 connMap 出现、无 info 的遗留行同样纳入老化清理
+      const removedConn = [];
+      if (g.connMap) {
+        for (const [pid, row] of g.connMap) {
+          if (g.infos.has(pid)) continue;
+          const age = now - (row.updatedAt ?? now);
+          if (age > this.config.routeInfoTtlMs
+              || (age > this.config.routeInfoUnreachableMs && !topo.reachable.has(pid))) {
+            removedConn.push(pid);
+          }
         }
       }
       if (removed.length) {
         for (const pid of removed) this._removeInfoEntry(g, pid, 'expire');
+      }
+      for (const pid of removedConn) {
+        if (g.connMap) g.connMap.delete(pid);
+        g.rawInfos.delete(pid);
+      }
+      if (removed.length || removedConn.length) {
         this.bumpAllConnVersions(gk);
-        out.push({ groupKey: gk, removed });
+        out.push({ groupKey: gk, removed: [...removed, ...removedConn] });
       }
     }
     return out;
@@ -1472,7 +1469,6 @@ export class PeerManager {
     const peerIdVersions = allIds.map((pid) => {
       const row = reachableRows.get(pid) || null;
       const r = idx.get(pid);
-      setBit(r, r);
       if (row) {
         for (const cid of row.connected) {
           const c = idx.get(cid);
@@ -1501,12 +1497,45 @@ export class PeerManager {
       }
     }
     let connBitmap = null;
+    let connPeerList = null;
     const sentConn = [];
     if (connDirty) {
-      connBitmap = { peerIds: peerIdVersions, bitmap };
-      for (const p of peerIdVersions) {
-        if (p.peerId === targetPeerId || !(Number(p.version) > 0)) continue;
-        sentConn.push({ peerId: p.peerId, version: Number(p.version) });
+      // C7（官方 peer_ospf_route.rs:3374-3400）：目标支持 support_conn_list_sync
+      // 且 peerList 体积估算小于 bitmap 时，改用 RouteConnPeerList 增量行
+      const targetInfo = g.infos.get(targetPeerId);
+      const targetSupportsList = !!(
+        targetInfo && targetInfo.featureFlag && targetInfo.featureFlag.supportConnListSync
+      ) || this.config.forceConnListSync === true;
+      let listRows = null;
+      let listSize = 0;
+      if (targetSupportsList) {
+        listRows = [];
+        for (const [pid, row] of reachableRows) {
+          const ver = Number(row.version) || 0;
+          if (ver <= 0 || pid === targetPeerId) continue;
+          if (!ignoreSaved && this.checkSavedConn(session, pid, ver, nowMs)
+              && !session.unreachableConn.has(pid) && !session.expiredConn.has(pid)) {
+            continue;
+          }
+          listRows.push({
+            peerId: { peerId: pid, version: ver },
+            connectedPeerIds: Array.from(row.connected),
+          });
+          listSize += 8 + row.connected.size * 4;
+        }
+      }
+      const bitmapSize = bitmap.length + allIds.length * 8;
+      if (listRows && listRows.length > 0 && listSize < bitmapSize) {
+        connPeerList = { peerConnInfos: listRows };
+        for (const r of listRows) {
+          sentConn.push({ peerId: Number(r.peerId.peerId), version: Number(r.peerId.version) });
+        }
+      } else {
+        connBitmap = { peerIds: peerIdVersions, bitmap };
+        for (const p of peerIdVersions) {
+          if (p.peerId === targetPeerId || !(Number(p.version) > 0)) continue;
+          sentConn.push({ peerId: p.peerId, version: Number(p.version) });
+        }
       }
     }
 
@@ -1547,7 +1576,7 @@ export class PeerManager {
       }
     }
 
-    if (items.length === 0 && !connBitmap && !foreignNetworkInfos) return null;
+    if (items.length === 0 && !connBitmap && !connPeerList && !foreignNetworkInfos) return null;
 
     return {
       myPeerId: this.config.serverPeerId,
@@ -1555,6 +1584,7 @@ export class PeerManager {
       isInitiator: !!weAreInitiator,
       items,
       connBitmap,
+      connPeerList,
       foreignNetworkInfos,
       sent: { peerInfos: sentPeerInfos, connRows: sentConn, foreign: sentForeign },
       serverInfoBumped: !!serverInfoState.bumped,
@@ -1807,7 +1837,7 @@ export class PeerManager {
           const source = g.infoSource.get(pid) || 'direct';
           const connected = g.peers.has(pid);
           const ageMs = now - (g.infoUpdatedAt.get(pid) ?? now);
-          const reachable = connected || this._peerCenterReachable(g, pid, now);
+          const reachable = connected || this.topologyPeerReachable(g, pid);
           const isGhost = !connected && !reachable
             && ageMs > this.config.routeInfoUnreachableMs;
           if (source === 'direct') direct += 1; else transit += 1;
@@ -1891,7 +1921,7 @@ export class PeerManager {
         routesTotal += 1;
         if (g.infoSource.get(pid) === 'direct') routesDirect += 1; else routesTransit += 1;
         if (!g.peers.has(pid)
-          && !this._peerCenterReachable(g, pid, now)
+          && !this.topologyPeerReachable(g, pid)
           && now - (g.infoUpdatedAt.get(pid) ?? now) > this.config.routeInfoUnreachableMs) {
           routesGhost += 1;
         }
@@ -2102,7 +2132,6 @@ export class PeerManager {
               (Array.isArray(row.connected) ? row.connected : [])
                 .map(Number).filter((x) => Number.isInteger(x) && x > 0)
             );
-            connected.add(pid);
             group.connMap.set(pid, {
               connected,
               version,
