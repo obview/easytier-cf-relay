@@ -7,7 +7,7 @@
 
 ## 和原版有什么不同
 
-| | 原版 v1.7.0 | 本改版 1.7.0-secure.3 |
+| | 原版 v1.7.0 | 本改版 1.7.0-secure.4 |
 |---|---|---|
 | EasyTier 安全模式（`secure_mode`） | 不支持，收到加密握手直接断开 | 支持（Noise XX），以共享节点身份接入 |
 | 网络密钥放哪 | 需配置在 Worker（`NETWORK_SECRETS`） | **不进 Cloudflare**，Worker 只存网络名 + 密钥摘要白名单 |
@@ -19,8 +19,10 @@
 
 - 新增 `wasm/`：Rust 编译的 Secure Mode 核心（改编自 [fordes123/easytier-edge](https://github.com/fordes123/easytier-edge)，LGPL-3.0，见 `THIRD_PARTY_NOTICES.md`）
 - `src/room.js`：握手白名单（网络名 + 摘要双校验）、控制包加解密、休眠恢复
-- `src/peer_manager.js`：修复休眠恢复后「老节点看不到新加入节点」，版本号改为只增不减
+- `src/peer_manager.js`：路由同步协议对齐官方魔改版（服务端 RoutePeerInfo 版本刷新、会话准入/确认/重试/missing、严格版本与老化清理、OSPF 路由表下一跳转发、多跳安全直达 RPC、公共服务器字段）；修复休眠恢复后「老节点看不到新加入节点」，版本号只增不减
 - 新增单测与 CI（`npm test` / `npm run ci`）、摘要计算工具 `tools/digest.mjs`
+
+`1.7.0-secure.4` 起路由同步行为对齐魔改版 `peer_ospf_route.rs` 等官方语义：中继默认只作响应方（`RELAY_INITIATOR_ENABLED=0`，不新增高频定时器；开启后可参与 initiator 选举并在既有 alarm 内做 10s 强制同步）；不再伪造 `foreignNetworkInfos`；Noise msg2 宣告 `liveness-echo-v1`；PeerCenter 以 `request.my_peer_id` 为键并按实测延迟过滤；Ping/Pong 使用官方 40 字节 `ETBW` 带宽窗口报告。
 
 ## 适用范围
 
