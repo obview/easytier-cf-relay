@@ -1,17 +1,16 @@
 /**
  * 静态 Protobuf 模块（pbjs 生成，勿手改）——由 tools/regen_proto.sh 重新生成。
  *
- * proto 来源：EasyTier-official main@81487c363a56779e745eae927e130a813535c71e（2026-08-24T09:49:27+08:00 快照）；
- * schema 与 easytier-core v2.7.0 等价，口径详见 docs/技术文档.md §4.2。
- * 生成日期：2026-11-21
- * 输入摘要：peer_rpc=4e6431a674b5 common=de7b0af74820 error=b188bc24d665
+ * proto 来源：EasyTier-Custom 2.7.0-custom-0fefd3bb (easytier-proto/proto vendored at wasm/protos)；
+ * 生成日期：2026-12-20
+ * 输入摘要：peer_rpc=e07253209b4e common=0492c2907f62 error=b188bc24d665 annotations=c0db045733a2
  */
 /*eslint-disable block-scoped-var, id-length, no-control-regex, no-magic-numbers, no-mixed-operators, no-prototype-builtins, no-redeclare, no-shadow, no-var, sort-vars, default-case, jsdoc/require-param*/
 import $protobuf from "protobufjs/minimal.js";
 
 // Common aliases
 const $Reader = $protobuf.Reader, $Writer = $protobuf.Writer, $util = $protobuf.util;
-const $Object = $util.global.Object, $undefined = $util.global.undefined, $Error = $util.global.Error;
+const $Object = $util.global.Object, $undefined = $util.global.undefined, $Error = $util.global.Error, $RangeError = $util.global.RangeError;
 
 // Exported root namespace
 const $root = $protobuf.roots["default"] || ($protobuf.roots["default"] = {});
@@ -180,7 +179,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.TrustedCredentialPubkey(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.TrustedCredentialPubkey();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -246,6 +255,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -353,7 +367,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.TrustedCredentialPubkeyProof(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.TrustedCredentialPubkeyProof();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -384,6 +408,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -745,7 +774,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.RoutePeerInfo(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.RoutePeerInfo();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -927,6 +966,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -1033,7 +1077,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.PeerIdVersion(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.PeerIdVersion();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -1067,6 +1121,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -1176,7 +1235,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.RouteConnBitmap(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.RouteConnBitmap();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -1209,6 +1278,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -1307,7 +1381,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.RouteConnPeerList();
+            let end, message;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.RouteConnPeerList();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -1331,6 +1415,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -1436,7 +1525,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     _depth = 0;
                 if (_depth > $Reader.recursionLimit)
                     throw $Error("max depth exceeded");
-                let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.RouteConnPeerList.PeerConnInfo(), value;
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.peer_rpc.RouteConnPeerList.PeerConnInfo();
                 while (reader.pos < end) {
                     let start = reader.pos;
                     let tag = reader.tag();
@@ -1472,6 +1571,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         $util.makeProp(message, "$unknowns", false);
                         (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                     }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
                 }
                 if (_end !== $undefined)
                     throw $Error("missing end group");
@@ -1573,7 +1677,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.RoutePeerInfos();
+            let end, message;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.RoutePeerInfos();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -1597,6 +1711,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -1704,7 +1823,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.ForeignNetworkRouteInfoKey(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.ForeignNetworkRouteInfoKey();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -1738,6 +1867,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -1879,7 +2013,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.ForeignNetworkRouteInfoEntry(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.ForeignNetworkRouteInfoEntry();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -1942,6 +2086,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -2040,7 +2189,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.RouteForeignNetworkInfos();
+            let end, message;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.RouteForeignNetworkInfos();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -2064,6 +2223,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -2168,7 +2332,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     _depth = 0;
                 if (_depth > $Reader.recursionLimit)
                     throw $Error("max depth exceeded");
-                let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.RouteForeignNetworkInfos.Info(), value;
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.peer_rpc.RouteForeignNetworkInfos.Info();
                 while (reader.pos < end) {
                     let start = reader.pos;
                     let tag = reader.tag();
@@ -2196,6 +2370,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         $util.makeProp(message, "$unknowns", false);
                         (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                     }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
                 }
                 if (_end !== $undefined)
                     throw $Error("missing end group");
@@ -2299,7 +2478,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.RouteForeignNetworkSummary(), key, value;
+            let end, message, key, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.RouteForeignNetworkSummary();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -2315,6 +2504,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         if (message.infoMap === $util.emptyObject)
                             message.infoMap = {};
                         let end2 = reader.uint32() + reader.pos;
+                        if (end2 > reader.len)
+                            throw $RangeError("index out of range");
+                        reader.len = end2;
                         key = 0;
                         value = null;
                         while (reader.pos < end2) {
@@ -2334,6 +2526,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
                             }
                             reader.skipType(wireType, _depth, tag2);
                         }
+                        if (reader.pos !== end2)
+                            throw $RangeError("index out of range");
+                        reader.len = end;
                         message.infoMap[key] = value || new $root.peer_rpc.RouteForeignNetworkSummary.Info();
                         continue;
                     }
@@ -2343,6 +2538,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -2458,7 +2658,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     _depth = 0;
                 if (_depth > $Reader.recursionLimit)
                     throw $Error("max depth exceeded");
-                let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.RouteForeignNetworkSummary.Info(), value;
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.peer_rpc.RouteForeignNetworkSummary.Info();
                 while (reader.pos < end) {
                     let start = reader.pos;
                     let tag = reader.tag();
@@ -2501,6 +2711,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         $util.makeProp(message, "$unknowns", false);
                         (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                     }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
                 }
                 if (_end !== $undefined)
                     throw $Error("missing end group");
@@ -2611,7 +2826,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.PeerGroupInfo(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.PeerGroupInfo();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -2645,6 +2870,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -2833,7 +3063,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.SyncRouteInfoRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.SyncRouteInfoRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -2903,6 +3143,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -2933,6 +3178,8 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @property {boolean|null} [isInitiator] SyncRouteInfoResponse isInitiator
          * @property {Long|null} [sessionId] SyncRouteInfoResponse sessionId
          * @property {peer_rpc.SyncRouteInfoError|null} [error] SyncRouteInfoResponse error
+         * @property {Array.<number>|null} [missingPeerIds] SyncRouteInfoResponse missingPeerIds
+         * @property {Array.<number>|null} [missingConnPeerIds] SyncRouteInfoResponse missingConnPeerIds
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -2958,6 +3205,8 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
         const SyncRouteInfoResponse = function (properties) {
+            this.missingPeerIds = [];
+            this.missingConnPeerIds = [];
             if (properties)
                 for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                     if (properties[keys[i]] != null && keys[i] !== "__proto__")
@@ -2987,6 +3236,22 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @instance
          */
         SyncRouteInfoResponse.prototype.error = null;
+
+        /**
+         * SyncRouteInfoResponse missingPeerIds.
+         * @member {Array.<number>} missingPeerIds
+         * @memberof peer_rpc.SyncRouteInfoResponse
+         * @instance
+         */
+        SyncRouteInfoResponse.prototype.missingPeerIds = $util.emptyArray;
+
+        /**
+         * SyncRouteInfoResponse missingConnPeerIds.
+         * @member {Array.<number>} missingConnPeerIds
+         * @memberof peer_rpc.SyncRouteInfoResponse
+         * @instance
+         */
+        SyncRouteInfoResponse.prototype.missingConnPeerIds = $util.emptyArray;
 
         // OneOf field names bound to virtual getters and setters
         let $oneOfFields;
@@ -3019,6 +3284,10 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 writer.uint32(/* id 2, wireType 0 =*/16).uint64(message.sessionId);
             if (message.error != null && $Object.hasOwnProperty.call(message, "error"))
                 writer.uint32(/* id 3, wireType 0 =*/24).int32(message.error);
+            if (message.missingPeerIds != null && message.missingPeerIds.length)
+                writer.uint32(/* id 4, wireType 2 =*/34).uint32s(message.missingPeerIds);
+            if (message.missingConnPeerIds != null && message.missingConnPeerIds.length)
+                writer.uint32(/* id 5, wireType 2 =*/42).uint32s(message.missingConnPeerIds);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -3043,7 +3312,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.SyncRouteInfoResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.SyncRouteInfoResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -3078,12 +3357,45 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         message._error = "error";
                         continue;
                     }
+                case 4: {
+                        if (wireType === 2) {
+                            if (!(message.missingPeerIds && message.missingPeerIds.length))
+                                message.missingPeerIds = [];
+                            reader.uint32s(message.missingPeerIds);
+                            continue;
+                        }
+                        if (wireType !== 0)
+                            break;
+                        if (!(message.missingPeerIds && message.missingPeerIds.length))
+                            message.missingPeerIds = [];
+                        message.missingPeerIds.push(reader.uint32());
+                        continue;
+                    }
+                case 5: {
+                        if (wireType === 2) {
+                            if (!(message.missingConnPeerIds && message.missingConnPeerIds.length))
+                                message.missingConnPeerIds = [];
+                            reader.uint32s(message.missingConnPeerIds);
+                            continue;
+                        }
+                        if (wireType !== 0)
+                            break;
+                        if (!(message.missingConnPeerIds && message.missingConnPeerIds.length))
+                            message.missingConnPeerIds = [];
+                        message.missingConnPeerIds.push(reader.uint32());
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -3191,7 +3503,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.AcquireIpv6PublicAddrLeaseRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.AcquireIpv6PublicAddrLeaseRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -3222,6 +3544,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -3340,7 +3667,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.RenewIpv6PublicAddrLeaseRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.RenewIpv6PublicAddrLeaseRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -3377,6 +3714,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -3484,7 +3826,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.ReleaseIpv6PublicAddrLeaseRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.ReleaseIpv6PublicAddrLeaseRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -3515,6 +3867,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -3622,7 +3979,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.GetIpv6PublicAddrLeaseRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.GetIpv6PublicAddrLeaseRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -3653,6 +4020,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -3824,7 +4196,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.Ipv6PublicAddrLeaseReply(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.Ipv6PublicAddrLeaseReply();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -3889,6 +4271,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -3974,7 +4361,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.GetIpListRequest();
+            let end, message;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.GetIpListRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -3987,6 +4384,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -4006,6 +4408,7 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @property {common.Ipv6Addr.$Properties|null} [publicIpv6] GetIpListResponse publicIpv6
          * @property {Array.<common.Ipv6Addr.$Properties>|null} [interfaceIpv6s] GetIpListResponse interfaceIpv6s
          * @property {Array.<common.Url.$Properties>|null} [listeners] GetIpListResponse listeners
+         * @property {Array.<common.Url.$Properties>|null} [udpHttp3Listeners] GetIpListResponse udpHttp3Listeners
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -4034,6 +4437,7 @@ export const peer_rpc = $root.peer_rpc = (() => {
             this.interfaceIpv4s = [];
             this.interfaceIpv6s = [];
             this.listeners = [];
+            this.udpHttp3Listeners = [];
             if (properties)
                 for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                     if (properties[keys[i]] != null && keys[i] !== "__proto__")
@@ -4081,6 +4485,14 @@ export const peer_rpc = $root.peer_rpc = (() => {
         GetIpListResponse.prototype.listeners = $util.emptyArray;
 
         /**
+         * GetIpListResponse udpHttp3Listeners.
+         * @member {Array.<common.Url.$Properties>} udpHttp3Listeners
+         * @memberof peer_rpc.GetIpListResponse
+         * @instance
+         */
+        GetIpListResponse.prototype.udpHttp3Listeners = $util.emptyArray;
+
+        /**
          * Encodes the specified GetIpListResponse message. Does not implicitly {@link peer_rpc.GetIpListResponse.verify|verify} messages.
          * @function encode
          * @memberof peer_rpc.GetIpListResponse
@@ -4109,6 +4521,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
             if (message.listeners != null && message.listeners.length)
                 for (let i = 0; i < message.listeners.length; ++i)
                     $root.common.Url.encode(message.listeners[i], writer.uint32(/* id 5, wireType 2 =*/42).fork(), _depth + 1).ldelim();
+            if (message.udpHttp3Listeners != null && message.udpHttp3Listeners.length)
+                for (let i = 0; i < message.udpHttp3Listeners.length; ++i)
+                    $root.common.Url.encode(message.udpHttp3Listeners[i], writer.uint32(/* id 50006, wireType 2 =*/400050).fork(), _depth + 1).ldelim();
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -4133,7 +4548,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.GetIpListResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.GetIpListResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -4179,12 +4604,25 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         message.listeners.push($root.common.Url.decode(reader, reader.uint32(), $undefined, _depth + 1));
                         continue;
                     }
+                case 50006: {
+                        if (wireType !== 2)
+                            break;
+                        if (!(message.udpHttp3Listeners && message.udpHttp3Listeners.length))
+                            message.udpHttp3Listeners = [];
+                        message.udpHttp3Listeners.push($root.common.Url.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -4322,7 +4760,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.SendUdpHolePunchPacketRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.SendUdpHolePunchPacketRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -4368,6 +4816,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -4383,6 +4836,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @typedef {Object} peer_rpc.SelectPunchListenerRequest.$Properties
          * @property {boolean|null} [forceNew] SelectPunchListenerRequest forceNew
          * @property {boolean|null} [preferPortMapping] SelectPunchListenerRequest preferPortMapping
+         * @property {string|null} [scheme] SelectPunchListenerRequest scheme
+         * @property {boolean|null} [nativeHttp3] SelectPunchListenerRequest nativeHttp3
+         * @property {number|null} [transactionId] SelectPunchListenerRequest transactionId
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -4431,6 +4887,39 @@ export const peer_rpc = $root.peer_rpc = (() => {
         SelectPunchListenerRequest.prototype.preferPortMapping = false;
 
         /**
+         * SelectPunchListenerRequest scheme.
+         * @member {string} scheme
+         * @memberof peer_rpc.SelectPunchListenerRequest
+         * @instance
+         */
+        SelectPunchListenerRequest.prototype.scheme = "";
+
+        /**
+         * SelectPunchListenerRequest nativeHttp3.
+         * @member {boolean} nativeHttp3
+         * @memberof peer_rpc.SelectPunchListenerRequest
+         * @instance
+         */
+        SelectPunchListenerRequest.prototype.nativeHttp3 = false;
+
+        /**
+         * SelectPunchListenerRequest transactionId.
+         * @member {number|null|undefined} transactionId
+         * @memberof peer_rpc.SelectPunchListenerRequest
+         * @instance
+         */
+        SelectPunchListenerRequest.prototype.transactionId = null;
+
+        // OneOf field names bound to virtual getters and setters
+        let $oneOfFields;
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(SelectPunchListenerRequest.prototype, "_transactionId", {
+            get: $util.oneOfGetter($oneOfFields = ["transactionId"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        /**
          * Encodes the specified SelectPunchListenerRequest message. Does not implicitly {@link peer_rpc.SelectPunchListenerRequest.verify|verify} messages.
          * @function encode
          * @memberof peer_rpc.SelectPunchListenerRequest
@@ -4450,6 +4939,12 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 writer.uint32(/* id 1, wireType 0 =*/8).bool(message.forceNew);
             if (message.preferPortMapping != null && $Object.hasOwnProperty.call(message, "preferPortMapping") && message.preferPortMapping !== false)
                 writer.uint32(/* id 2, wireType 0 =*/16).bool(message.preferPortMapping);
+            if (message.transactionId != null && $Object.hasOwnProperty.call(message, "transactionId"))
+                writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.transactionId);
+            if (message.scheme != null && $Object.hasOwnProperty.call(message, "scheme") && message.scheme !== "")
+                writer.uint32(/* id 50003, wireType 2 =*/400026).string(message.scheme);
+            if (message.nativeHttp3 != null && $Object.hasOwnProperty.call(message, "nativeHttp3") && message.nativeHttp3 !== false)
+                writer.uint32(/* id 50004, wireType 0 =*/400032).bool(message.nativeHttp3);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -4474,7 +4969,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.SelectPunchListenerRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.SelectPunchListenerRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -4502,12 +5007,42 @@ export const peer_rpc = $root.peer_rpc = (() => {
                             delete message.preferPortMapping;
                         continue;
                     }
+                case 50003: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.scheme = value;
+                        else
+                            delete message.scheme;
+                        continue;
+                    }
+                case 50004: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.nativeHttp3 = value;
+                        else
+                            delete message.nativeHttp3;
+                        continue;
+                    }
+                case 3: {
+                        if (wireType !== 0)
+                            break;
+                        message.transactionId = reader.uint32();
+                        message._transactionId = "transactionId";
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -4523,6 +5058,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * Properties of a SelectPunchListenerResponse.
          * @typedef {Object} peer_rpc.SelectPunchListenerResponse.$Properties
          * @property {common.SocketAddr.$Properties|null} [listenerMappedAddr] SelectPunchListenerResponse listenerMappedAddr
+         * @property {string|null} [scheme] SelectPunchListenerResponse scheme
+         * @property {boolean|null} [nativeHttp3] SelectPunchListenerResponse nativeHttp3
+         * @property {number|null} [transactionId] SelectPunchListenerResponse transactionId
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -4538,6 +5076,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * Shape of a SelectPunchListenerResponse.
          * @typedef {{
          *   listenerMappedAddr?: common.SocketAddr.$Shape|null;
+         *   scheme?: string|null;
+         *   nativeHttp3?: boolean|null;
+         *   transactionId?: number|null;
          *   $unknowns?: Array.<Uint8Array>;
          * }} peer_rpc.SelectPunchListenerResponse.$Shape
          */
@@ -4566,6 +5107,39 @@ export const peer_rpc = $root.peer_rpc = (() => {
         SelectPunchListenerResponse.prototype.listenerMappedAddr = null;
 
         /**
+         * SelectPunchListenerResponse scheme.
+         * @member {string} scheme
+         * @memberof peer_rpc.SelectPunchListenerResponse
+         * @instance
+         */
+        SelectPunchListenerResponse.prototype.scheme = "";
+
+        /**
+         * SelectPunchListenerResponse nativeHttp3.
+         * @member {boolean} nativeHttp3
+         * @memberof peer_rpc.SelectPunchListenerResponse
+         * @instance
+         */
+        SelectPunchListenerResponse.prototype.nativeHttp3 = false;
+
+        /**
+         * SelectPunchListenerResponse transactionId.
+         * @member {number|null|undefined} transactionId
+         * @memberof peer_rpc.SelectPunchListenerResponse
+         * @instance
+         */
+        SelectPunchListenerResponse.prototype.transactionId = null;
+
+        // OneOf field names bound to virtual getters and setters
+        let $oneOfFields;
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(SelectPunchListenerResponse.prototype, "_transactionId", {
+            get: $util.oneOfGetter($oneOfFields = ["transactionId"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        /**
          * Encodes the specified SelectPunchListenerResponse message. Does not implicitly {@link peer_rpc.SelectPunchListenerResponse.verify|verify} messages.
          * @function encode
          * @memberof peer_rpc.SelectPunchListenerResponse
@@ -4583,6 +5157,12 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 throw $Error("max depth exceeded");
             if (message.listenerMappedAddr != null && $Object.hasOwnProperty.call(message, "listenerMappedAddr"))
                 $root.common.SocketAddr.encode(message.listenerMappedAddr, writer.uint32(/* id 1, wireType 2 =*/10).fork(), _depth + 1).ldelim();
+            if (message.transactionId != null && $Object.hasOwnProperty.call(message, "transactionId"))
+                writer.uint32(/* id 2, wireType 0 =*/16).uint32(message.transactionId);
+            if (message.scheme != null && $Object.hasOwnProperty.call(message, "scheme") && message.scheme !== "")
+                writer.uint32(/* id 50002, wireType 2 =*/400018).string(message.scheme);
+            if (message.nativeHttp3 != null && $Object.hasOwnProperty.call(message, "nativeHttp3") && message.nativeHttp3 !== false)
+                writer.uint32(/* id 50003, wireType 0 =*/400024).bool(message.nativeHttp3);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -4607,7 +5187,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.SelectPunchListenerResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.SelectPunchListenerResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -4623,12 +5213,42 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         message.listenerMappedAddr = $root.common.SocketAddr.decode(reader, reader.uint32(), $undefined, _depth + 1, message.listenerMappedAddr);
                         continue;
                     }
+                case 50002: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.scheme = value;
+                        else
+                            delete message.scheme;
+                        continue;
+                    }
+                case 50003: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.nativeHttp3 = value;
+                        else
+                            delete message.nativeHttp3;
+                        continue;
+                    }
+                case 2: {
+                        if (wireType !== 0)
+                            break;
+                        message.transactionId = reader.uint32();
+                        message._transactionId = "transactionId";
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -4788,7 +5408,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.SendPunchPacketConeRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.SendPunchPacketConeRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -4852,6 +5482,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -5001,7 +5636,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.SendPunchPacketHardSymRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.SendPunchPacketHardSymRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -5058,6 +5703,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -5154,7 +5804,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.SendPunchPacketHardSymResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.SendPunchPacketHardSymResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -5179,6 +5839,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -5340,7 +6005,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.SendPunchPacketEasySymRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.SendPunchPacketEasySymRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -5407,6 +6082,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -5425,6 +6105,8 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @property {number|null} [transactionId] SendPunchPacketBothEasySymRequest transactionId
          * @property {number|null} [dstPortNum] SendPunchPacketBothEasySymRequest dstPortNum
          * @property {number|null} [waitTimeMs] SendPunchPacketBothEasySymRequest waitTimeMs
+         * @property {string|null} [scheme] SendPunchPacketBothEasySymRequest scheme
+         * @property {boolean|null} [nativeHttp3] SendPunchPacketBothEasySymRequest nativeHttp3
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -5497,6 +6179,22 @@ export const peer_rpc = $root.peer_rpc = (() => {
         SendPunchPacketBothEasySymRequest.prototype.waitTimeMs = 0;
 
         /**
+         * SendPunchPacketBothEasySymRequest scheme.
+         * @member {string} scheme
+         * @memberof peer_rpc.SendPunchPacketBothEasySymRequest
+         * @instance
+         */
+        SendPunchPacketBothEasySymRequest.prototype.scheme = "";
+
+        /**
+         * SendPunchPacketBothEasySymRequest nativeHttp3.
+         * @member {boolean} nativeHttp3
+         * @memberof peer_rpc.SendPunchPacketBothEasySymRequest
+         * @instance
+         */
+        SendPunchPacketBothEasySymRequest.prototype.nativeHttp3 = false;
+
+        /**
          * Encodes the specified SendPunchPacketBothEasySymRequest message. Does not implicitly {@link peer_rpc.SendPunchPacketBothEasySymRequest.verify|verify} messages.
          * @function encode
          * @memberof peer_rpc.SendPunchPacketBothEasySymRequest
@@ -5522,6 +6220,10 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 writer.uint32(/* id 4, wireType 0 =*/32).uint32(message.dstPortNum);
             if (message.waitTimeMs != null && $Object.hasOwnProperty.call(message, "waitTimeMs") && message.waitTimeMs !== 0)
                 writer.uint32(/* id 5, wireType 0 =*/40).uint32(message.waitTimeMs);
+            if (message.scheme != null && $Object.hasOwnProperty.call(message, "scheme") && message.scheme !== "")
+                writer.uint32(/* id 50006, wireType 2 =*/400050).string(message.scheme);
+            if (message.nativeHttp3 != null && $Object.hasOwnProperty.call(message, "nativeHttp3") && message.nativeHttp3 !== false)
+                writer.uint32(/* id 50007, wireType 0 =*/400056).bool(message.nativeHttp3);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -5546,7 +6248,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.SendPunchPacketBothEasySymRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.SendPunchPacketBothEasySymRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -5598,12 +6310,35 @@ export const peer_rpc = $root.peer_rpc = (() => {
                             delete message.waitTimeMs;
                         continue;
                     }
+                case 50006: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.scheme = value;
+                        else
+                            delete message.scheme;
+                        continue;
+                    }
+                case 50007: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.nativeHttp3 = value;
+                        else
+                            delete message.nativeHttp3;
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -5620,6 +6355,8 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @typedef {Object} peer_rpc.SendPunchPacketBothEasySymResponse.$Properties
          * @property {boolean|null} [isBusy] SendPunchPacketBothEasySymResponse isBusy
          * @property {common.SocketAddr.$Properties|null} [baseMappedAddr] SendPunchPacketBothEasySymResponse baseMappedAddr
+         * @property {string|null} [scheme] SendPunchPacketBothEasySymResponse scheme
+         * @property {boolean|null} [nativeHttp3] SendPunchPacketBothEasySymResponse nativeHttp3
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -5636,6 +6373,8 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @typedef {{
          *   isBusy?: boolean|null;
          *   baseMappedAddr?: common.SocketAddr.$Shape|null;
+         *   scheme?: string|null;
+         *   nativeHttp3?: boolean|null;
          *   $unknowns?: Array.<Uint8Array>;
          * }} peer_rpc.SendPunchPacketBothEasySymResponse.$Shape
          */
@@ -5672,6 +6411,22 @@ export const peer_rpc = $root.peer_rpc = (() => {
         SendPunchPacketBothEasySymResponse.prototype.baseMappedAddr = null;
 
         /**
+         * SendPunchPacketBothEasySymResponse scheme.
+         * @member {string} scheme
+         * @memberof peer_rpc.SendPunchPacketBothEasySymResponse
+         * @instance
+         */
+        SendPunchPacketBothEasySymResponse.prototype.scheme = "";
+
+        /**
+         * SendPunchPacketBothEasySymResponse nativeHttp3.
+         * @member {boolean} nativeHttp3
+         * @memberof peer_rpc.SendPunchPacketBothEasySymResponse
+         * @instance
+         */
+        SendPunchPacketBothEasySymResponse.prototype.nativeHttp3 = false;
+
+        /**
          * Encodes the specified SendPunchPacketBothEasySymResponse message. Does not implicitly {@link peer_rpc.SendPunchPacketBothEasySymResponse.verify|verify} messages.
          * @function encode
          * @memberof peer_rpc.SendPunchPacketBothEasySymResponse
@@ -5691,6 +6446,10 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 writer.uint32(/* id 1, wireType 0 =*/8).bool(message.isBusy);
             if (message.baseMappedAddr != null && $Object.hasOwnProperty.call(message, "baseMappedAddr"))
                 $root.common.SocketAddr.encode(message.baseMappedAddr, writer.uint32(/* id 2, wireType 2 =*/18).fork(), _depth + 1).ldelim();
+            if (message.scheme != null && $Object.hasOwnProperty.call(message, "scheme") && message.scheme !== "")
+                writer.uint32(/* id 50003, wireType 2 =*/400026).string(message.scheme);
+            if (message.nativeHttp3 != null && $Object.hasOwnProperty.call(message, "nativeHttp3") && message.nativeHttp3 !== false)
+                writer.uint32(/* id 50004, wireType 0 =*/400032).bool(message.nativeHttp3);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -5715,7 +6474,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.SendPunchPacketBothEasySymResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.SendPunchPacketBothEasySymResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -5740,12 +6509,35 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         message.baseMappedAddr = $root.common.SocketAddr.decode(reader, reader.uint32(), $undefined, _depth + 1, message.baseMappedAddr);
                         continue;
                     }
+                case 50003: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.scheme = value;
+                        else
+                            delete message.scheme;
+                        continue;
+                    }
+                case 50004: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.nativeHttp3 = value;
+                        else
+                            delete message.nativeHttp3;
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -5755,12 +6547,209 @@ export const peer_rpc = $root.peer_rpc = (() => {
         return SendPunchPacketBothEasySymResponse;
     })();
 
+    /**
+     * PortSequenceDirection enum.
+     * @name peer_rpc.PortSequenceDirection
+     * @enum {number}
+     * @property {number} UNKNOWN=0 UNKNOWN value
+     * @property {number} INCREMENTAL=1 INCREMENTAL value
+     * @property {number} DECREMENTAL=2 DECREMENTAL value
+     */
+    peer_rpc.PortSequenceDirection = (function() {
+        const valuesById = $Object.create(null), values = $Object.create(valuesById);
+        values[valuesById[0] = "UNKNOWN"] = 0;
+        values[valuesById[1] = "INCREMENTAL"] = 1;
+        values[valuesById[2] = "DECREMENTAL"] = 2;
+        return values;
+    })();
+
+    peer_rpc.TcpHolePunchPredictedPorts = (function() {
+
+        /**
+         * Properties of a TcpHolePunchPredictedPorts.
+         * @typedef {Object} peer_rpc.TcpHolePunchPredictedPorts.$Properties
+         * @property {common.SocketAddr.$Properties|null} [baseMappedAddr] TcpHolePunchPredictedPorts baseMappedAddr
+         * @property {number|null} [maxPortNum] TcpHolePunchPredictedPorts maxPortNum
+         * @property {peer_rpc.PortSequenceDirection|null} [direction] TcpHolePunchPredictedPorts direction
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of a TcpHolePunchPredictedPorts.
+         * @memberof peer_rpc
+         * @interface ITcpHolePunchPredictedPorts
+         * @augments peer_rpc.TcpHolePunchPredictedPorts.$Properties
+         * @deprecated Use peer_rpc.TcpHolePunchPredictedPorts.$Properties instead.
+         */
+
+        /**
+         * Shape of a TcpHolePunchPredictedPorts.
+         * @typedef {{
+         *   baseMappedAddr?: common.SocketAddr.$Shape|null;
+         *   maxPortNum?: number|null;
+         *   direction?: peer_rpc.PortSequenceDirection|null;
+         *   $unknowns?: Array.<Uint8Array>;
+         * }} peer_rpc.TcpHolePunchPredictedPorts.$Shape
+         */
+
+        /**
+         * Constructs a new TcpHolePunchPredictedPorts.
+         * @memberof peer_rpc
+         * @classdesc Represents a TcpHolePunchPredictedPorts.
+         * @constructor
+         * @param {peer_rpc.TcpHolePunchPredictedPorts.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const TcpHolePunchPredictedPorts = function (properties) {
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * TcpHolePunchPredictedPorts baseMappedAddr.
+         * @member {common.SocketAddr.$Properties|null|undefined} baseMappedAddr
+         * @memberof peer_rpc.TcpHolePunchPredictedPorts
+         * @instance
+         */
+        TcpHolePunchPredictedPorts.prototype.baseMappedAddr = null;
+
+        /**
+         * TcpHolePunchPredictedPorts maxPortNum.
+         * @member {number} maxPortNum
+         * @memberof peer_rpc.TcpHolePunchPredictedPorts
+         * @instance
+         */
+        TcpHolePunchPredictedPorts.prototype.maxPortNum = 0;
+
+        /**
+         * TcpHolePunchPredictedPorts direction.
+         * @member {peer_rpc.PortSequenceDirection} direction
+         * @memberof peer_rpc.TcpHolePunchPredictedPorts
+         * @instance
+         */
+        TcpHolePunchPredictedPorts.prototype.direction = 0;
+
+        /**
+         * Encodes the specified TcpHolePunchPredictedPorts message. Does not implicitly {@link peer_rpc.TcpHolePunchPredictedPorts.verify|verify} messages.
+         * @function encode
+         * @memberof peer_rpc.TcpHolePunchPredictedPorts
+         * @static
+         * @param {peer_rpc.TcpHolePunchPredictedPorts.$Properties} message TcpHolePunchPredictedPorts message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        TcpHolePunchPredictedPorts.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message.baseMappedAddr != null && $Object.hasOwnProperty.call(message, "baseMappedAddr"))
+                $root.common.SocketAddr.encode(message.baseMappedAddr, writer.uint32(/* id 50001, wireType 2 =*/400010).fork(), _depth + 1).ldelim();
+            if (message.maxPortNum != null && $Object.hasOwnProperty.call(message, "maxPortNum") && message.maxPortNum !== 0)
+                writer.uint32(/* id 50002, wireType 0 =*/400016).uint32(message.maxPortNum);
+            if (message.direction != null && $Object.hasOwnProperty.call(message, "direction") && message.direction !== 0)
+                writer.uint32(/* id 50003, wireType 0 =*/400024).int32(message.direction);
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Decodes a TcpHolePunchPredictedPorts message from the specified reader or buffer.
+         * @function decode
+         * @memberof peer_rpc.TcpHolePunchPredictedPorts
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {peer_rpc.TcpHolePunchPredictedPorts & peer_rpc.TcpHolePunchPredictedPorts.$Shape} TcpHolePunchPredictedPorts
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        TcpHolePunchPredictedPorts.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.TcpHolePunchPredictedPorts();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 50001: {
+                        if (wireType !== 2)
+                            break;
+                        message.baseMappedAddr = $root.common.SocketAddr.decode(reader, reader.uint32(), $undefined, _depth + 1, message.baseMappedAddr);
+                        continue;
+                    }
+                case 50002: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.uint32())
+                            message.maxPortNum = value;
+                        else
+                            delete message.maxPortNum;
+                        continue;
+                    }
+                case 50003: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.int32())
+                            message.direction = value;
+                        else
+                            delete message.direction;
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        return TcpHolePunchPredictedPorts;
+    })();
+
     peer_rpc.TcpHolePunchRequest = (function() {
 
         /**
          * Properties of a TcpHolePunchRequest.
          * @typedef {Object} peer_rpc.TcpHolePunchRequest.$Properties
          * @property {common.SocketAddr.$Properties|null} [connectorMappedAddr] TcpHolePunchRequest connectorMappedAddr
+         * @property {string|null} [scheme] TcpHolePunchRequest scheme
+         * @property {boolean|null} [supportsPortPrediction] TcpHolePunchRequest supportsPortPrediction
+         * @property {string|null} [parallelMember] TcpHolePunchRequest parallelMember
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -5776,6 +6765,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * Shape of a TcpHolePunchRequest.
          * @typedef {{
          *   connectorMappedAddr?: common.SocketAddr.$Shape|null;
+         *   scheme?: string|null;
+         *   supportsPortPrediction?: boolean|null;
+         *   parallelMember?: string|null;
          *   $unknowns?: Array.<Uint8Array>;
          * }} peer_rpc.TcpHolePunchRequest.$Shape
          */
@@ -5804,6 +6796,30 @@ export const peer_rpc = $root.peer_rpc = (() => {
         TcpHolePunchRequest.prototype.connectorMappedAddr = null;
 
         /**
+         * TcpHolePunchRequest scheme.
+         * @member {string} scheme
+         * @memberof peer_rpc.TcpHolePunchRequest
+         * @instance
+         */
+        TcpHolePunchRequest.prototype.scheme = "";
+
+        /**
+         * TcpHolePunchRequest supportsPortPrediction.
+         * @member {boolean} supportsPortPrediction
+         * @memberof peer_rpc.TcpHolePunchRequest
+         * @instance
+         */
+        TcpHolePunchRequest.prototype.supportsPortPrediction = false;
+
+        /**
+         * TcpHolePunchRequest parallelMember.
+         * @member {string} parallelMember
+         * @memberof peer_rpc.TcpHolePunchRequest
+         * @instance
+         */
+        TcpHolePunchRequest.prototype.parallelMember = "";
+
+        /**
          * Encodes the specified TcpHolePunchRequest message. Does not implicitly {@link peer_rpc.TcpHolePunchRequest.verify|verify} messages.
          * @function encode
          * @memberof peer_rpc.TcpHolePunchRequest
@@ -5821,6 +6837,12 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 throw $Error("max depth exceeded");
             if (message.connectorMappedAddr != null && $Object.hasOwnProperty.call(message, "connectorMappedAddr"))
                 $root.common.SocketAddr.encode(message.connectorMappedAddr, writer.uint32(/* id 1, wireType 2 =*/10).fork(), _depth + 1).ldelim();
+            if (message.scheme != null && $Object.hasOwnProperty.call(message, "scheme") && message.scheme !== "")
+                writer.uint32(/* id 50002, wireType 2 =*/400018).string(message.scheme);
+            if (message.supportsPortPrediction != null && $Object.hasOwnProperty.call(message, "supportsPortPrediction") && message.supportsPortPrediction !== false)
+                writer.uint32(/* id 50003, wireType 0 =*/400024).bool(message.supportsPortPrediction);
+            if (message.parallelMember != null && $Object.hasOwnProperty.call(message, "parallelMember") && message.parallelMember !== "")
+                writer.uint32(/* id 50004, wireType 2 =*/400034).string(message.parallelMember);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -5845,7 +6867,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.TcpHolePunchRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.TcpHolePunchRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -5861,12 +6893,44 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         message.connectorMappedAddr = $root.common.SocketAddr.decode(reader, reader.uint32(), $undefined, _depth + 1, message.connectorMappedAddr);
                         continue;
                     }
+                case 50002: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.scheme = value;
+                        else
+                            delete message.scheme;
+                        continue;
+                    }
+                case 50003: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.supportsPortPrediction = value;
+                        else
+                            delete message.supportsPortPrediction;
+                        continue;
+                    }
+                case 50004: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.parallelMember = value;
+                        else
+                            delete message.parallelMember;
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -5882,6 +6946,8 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * Properties of a TcpHolePunchResponse.
          * @typedef {Object} peer_rpc.TcpHolePunchResponse.$Properties
          * @property {common.SocketAddr.$Properties|null} [listenerMappedAddr] TcpHolePunchResponse listenerMappedAddr
+         * @property {string|null} [scheme] TcpHolePunchResponse scheme
+         * @property {peer_rpc.TcpHolePunchPredictedPorts.$Properties|null} [predictedPorts] TcpHolePunchResponse predictedPorts
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -5897,6 +6963,8 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * Shape of a TcpHolePunchResponse.
          * @typedef {{
          *   listenerMappedAddr?: common.SocketAddr.$Shape|null;
+         *   scheme?: string|null;
+         *   predictedPorts?: peer_rpc.TcpHolePunchPredictedPorts.$Shape|null;
          *   $unknowns?: Array.<Uint8Array>;
          * }} peer_rpc.TcpHolePunchResponse.$Shape
          */
@@ -5925,6 +6993,22 @@ export const peer_rpc = $root.peer_rpc = (() => {
         TcpHolePunchResponse.prototype.listenerMappedAddr = null;
 
         /**
+         * TcpHolePunchResponse scheme.
+         * @member {string} scheme
+         * @memberof peer_rpc.TcpHolePunchResponse
+         * @instance
+         */
+        TcpHolePunchResponse.prototype.scheme = "";
+
+        /**
+         * TcpHolePunchResponse predictedPorts.
+         * @member {peer_rpc.TcpHolePunchPredictedPorts.$Properties|null|undefined} predictedPorts
+         * @memberof peer_rpc.TcpHolePunchResponse
+         * @instance
+         */
+        TcpHolePunchResponse.prototype.predictedPorts = null;
+
+        /**
          * Encodes the specified TcpHolePunchResponse message. Does not implicitly {@link peer_rpc.TcpHolePunchResponse.verify|verify} messages.
          * @function encode
          * @memberof peer_rpc.TcpHolePunchResponse
@@ -5942,6 +7026,10 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 throw $Error("max depth exceeded");
             if (message.listenerMappedAddr != null && $Object.hasOwnProperty.call(message, "listenerMappedAddr"))
                 $root.common.SocketAddr.encode(message.listenerMappedAddr, writer.uint32(/* id 1, wireType 2 =*/10).fork(), _depth + 1).ldelim();
+            if (message.scheme != null && $Object.hasOwnProperty.call(message, "scheme") && message.scheme !== "")
+                writer.uint32(/* id 50002, wireType 2 =*/400018).string(message.scheme);
+            if (message.predictedPorts != null && $Object.hasOwnProperty.call(message, "predictedPorts"))
+                $root.peer_rpc.TcpHolePunchPredictedPorts.encode(message.predictedPorts, writer.uint32(/* id 50003, wireType 2 =*/400026).fork(), _depth + 1).ldelim();
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -5966,7 +7054,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.TcpHolePunchResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.TcpHolePunchResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -5982,12 +7080,32 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         message.listenerMappedAddr = $root.common.SocketAddr.decode(reader, reader.uint32(), $undefined, _depth + 1, message.listenerMappedAddr);
                         continue;
                     }
+                case 50002: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.scheme = value;
+                        else
+                            delete message.scheme;
+                        continue;
+                    }
+                case 50003: {
+                        if (wireType !== 2)
+                            break;
+                        message.predictedPorts = $root.peer_rpc.TcpHolePunchPredictedPorts.decode(reader, reader.uint32(), $undefined, _depth + 1, message.predictedPorts);
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -6084,7 +7202,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.DirectConnectedPeerInfo(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.DirectConnectedPeerInfo();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -6109,6 +7237,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -6209,7 +7342,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.PeerInfoForGlobalMap(), key, value;
+            let end, message, key, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.PeerInfoForGlobalMap();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -6225,6 +7368,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         if (message.directPeers === $util.emptyObject)
                             message.directPeers = {};
                         let end2 = reader.uint32() + reader.pos;
+                        if (end2 > reader.len)
+                            throw $RangeError("index out of range");
+                        reader.len = end2;
                         key = 0;
                         value = null;
                         while (reader.pos < end2) {
@@ -6244,6 +7390,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
                             }
                             reader.skipType(wireType, _depth, tag2);
                         }
+                        if (reader.pos !== end2)
+                            throw $RangeError("index out of range");
+                        reader.len = end;
                         message.directPeers[key] = value || new $root.peer_rpc.DirectConnectedPeerInfo();
                         continue;
                     }
@@ -6253,6 +7402,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -6360,7 +7514,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.ReportPeersRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.ReportPeersRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -6391,6 +7555,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -6476,7 +7645,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.ReportPeersResponse();
+            let end, message;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.ReportPeersResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -6489,6 +7668,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -6589,7 +7773,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.GlobalPeerMap(), key, value;
+            let end, message, key, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.GlobalPeerMap();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -6605,6 +7799,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         if (message.map === $util.emptyObject)
                             message.map = {};
                         let end2 = reader.uint32() + reader.pos;
+                        if (end2 > reader.len)
+                            throw $RangeError("index out of range");
+                        reader.len = end2;
                         key = 0;
                         value = null;
                         while (reader.pos < end2) {
@@ -6624,6 +7821,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
                             }
                             reader.skipType(wireType, _depth, tag2);
                         }
+                        if (reader.pos !== end2)
+                            throw $RangeError("index out of range");
+                        reader.len = end;
                         message.map[key] = value || new $root.peer_rpc.PeerInfoForGlobalMap();
                         continue;
                     }
@@ -6633,6 +7833,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -6729,7 +7934,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.GetGlobalPeerMapRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.GetGlobalPeerMapRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -6754,6 +7969,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -6874,7 +8094,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.GetGlobalPeerMapResponse(), key, value;
+            let end, message, key, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.GetGlobalPeerMapResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -6890,6 +8120,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         if (message.globalPeerMap === $util.emptyObject)
                             message.globalPeerMap = {};
                         let end2 = reader.uint32() + reader.pos;
+                        if (end2 > reader.len)
+                            throw $RangeError("index out of range");
+                        reader.len = end2;
                         key = 0;
                         value = null;
                         while (reader.pos < end2) {
@@ -6909,6 +8142,9 @@ export const peer_rpc = $root.peer_rpc = (() => {
                             }
                             reader.skipType(wireType, _depth, tag2);
                         }
+                        if (reader.pos !== end2)
+                            throw $RangeError("index out of range");
+                        reader.len = end;
                         message.globalPeerMap[key] = value || new $root.peer_rpc.PeerInfoForGlobalMap();
                         continue;
                     }
@@ -6925,6 +8161,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -7078,7 +8319,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.HandshakeRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.HandshakeRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -7147,6 +8398,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -7258,7 +8514,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.KcpConnData(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.KcpConnData();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -7286,6 +8552,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -7498,7 +8769,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.PeerConnNoiseMsg1Pb(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.PeerConnNoiseMsg1Pb();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -7562,6 +8843,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -7785,7 +9071,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.PeerConnNoiseMsg2Pb(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.PeerConnNoiseMsg2Pb();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -7889,6 +9185,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -8027,7 +9328,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.RelayNoiseMsg1Pb(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.RelayNoiseMsg1Pb();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -8074,6 +9385,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -8245,7 +9561,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.RelayNoiseMsg2Pb(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.RelayNoiseMsg2Pb();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -8316,6 +9642,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -8454,7 +9785,17 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.peer_rpc.PeerConnNoiseMsg3Pb(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.peer_rpc.PeerConnNoiseMsg3Pb();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -8498,6 +9839,11 @@ export const peer_rpc = $root.peer_rpc = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -8626,7 +9972,17 @@ export const google = $root.google = (() => {
                     _depth = 0;
                 if (_depth > $Reader.recursionLimit)
                     throw $Error("max depth exceeded");
-                let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.google.protobuf.Timestamp(), value;
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.Timestamp();
                 while (reader.pos < end) {
                     let start = reader.pos;
                     let tag = reader.tag();
@@ -8661,12 +10017,7870 @@ export const google = $root.google = (() => {
                         (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                     }
                 }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
                 if (_end !== $undefined)
                     throw $Error("missing end group");
                 return message;
             };
 
             return Timestamp;
+        })();
+
+        protobuf.FileDescriptorSet = (function() {
+
+            /**
+             * Properties of a FileDescriptorSet.
+             * @typedef {Object} google.protobuf.FileDescriptorSet.$Properties
+             * @property {Array.<google.protobuf.FileDescriptorProto.$Properties>|null} [file] FileDescriptorSet file
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a FileDescriptorSet.
+             * @memberof google.protobuf
+             * @interface IFileDescriptorSet
+             * @augments google.protobuf.FileDescriptorSet.$Properties
+             * @deprecated Use google.protobuf.FileDescriptorSet.$Properties instead.
+             */
+
+            /**
+             * Shape of a FileDescriptorSet.
+             * @typedef {google.protobuf.FileDescriptorSet.$Properties} google.protobuf.FileDescriptorSet.$Shape
+             */
+
+            /**
+             * Constructs a new FileDescriptorSet.
+             * @memberof google.protobuf
+             * @classdesc Represents a FileDescriptorSet.
+             * @constructor
+             * @param {google.protobuf.FileDescriptorSet.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const FileDescriptorSet = function (properties) {
+                this.file = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * FileDescriptorSet file.
+             * @member {Array.<google.protobuf.FileDescriptorProto.$Properties>} file
+             * @memberof google.protobuf.FileDescriptorSet
+             * @instance
+             */
+            FileDescriptorSet.prototype.file = $util.emptyArray;
+
+            /**
+             * Encodes the specified FileDescriptorSet message. Does not implicitly {@link google.protobuf.FileDescriptorSet.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.FileDescriptorSet
+             * @static
+             * @param {google.protobuf.FileDescriptorSet.$Properties} message FileDescriptorSet message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            FileDescriptorSet.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.file != null && message.file.length)
+                    for (let i = 0; i < message.file.length; ++i)
+                        $root.google.protobuf.FileDescriptorProto.encode(message.file[i], writer.uint32(/* id 1, wireType 2 =*/10).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a FileDescriptorSet message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.FileDescriptorSet
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.FileDescriptorSet & google.protobuf.FileDescriptorSet.$Shape} FileDescriptorSet
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            FileDescriptorSet.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.FileDescriptorSet();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.file && message.file.length))
+                                message.file = [];
+                            message.file.push($root.google.protobuf.FileDescriptorProto.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            return FileDescriptorSet;
+        })();
+
+        /**
+         * Edition enum.
+         * @name google.protobuf.Edition
+         * @enum {number}
+         * @property {number} EDITION_UNKNOWN=0 EDITION_UNKNOWN value
+         * @property {number} EDITION_LEGACY=900 EDITION_LEGACY value
+         * @property {number} EDITION_PROTO2=998 EDITION_PROTO2 value
+         * @property {number} EDITION_PROTO3=999 EDITION_PROTO3 value
+         * @property {number} EDITION_2023=1000 EDITION_2023 value
+         * @property {number} EDITION_2024=1001 EDITION_2024 value
+         * @property {number} EDITION_2026=1002 EDITION_2026 value
+         * @property {number} EDITION_1_TEST_ONLY=1 EDITION_1_TEST_ONLY value
+         * @property {number} EDITION_2_TEST_ONLY=2 EDITION_2_TEST_ONLY value
+         * @property {number} EDITION_99997_TEST_ONLY=99997 EDITION_99997_TEST_ONLY value
+         * @property {number} EDITION_99998_TEST_ONLY=99998 EDITION_99998_TEST_ONLY value
+         * @property {number} EDITION_99999_TEST_ONLY=99999 EDITION_99999_TEST_ONLY value
+         * @property {number} EDITION_MAX=2147483647 EDITION_MAX value
+         */
+        protobuf.Edition = (function() {
+            const valuesById = $Object.create(null), values = $Object.create(valuesById);
+            values[valuesById[0] = "EDITION_UNKNOWN"] = 0;
+            values[valuesById[900] = "EDITION_LEGACY"] = 900;
+            values[valuesById[998] = "EDITION_PROTO2"] = 998;
+            values[valuesById[999] = "EDITION_PROTO3"] = 999;
+            values[valuesById[1000] = "EDITION_2023"] = 1000;
+            values[valuesById[1001] = "EDITION_2024"] = 1001;
+            values[valuesById[1002] = "EDITION_2026"] = 1002;
+            values[valuesById[1] = "EDITION_1_TEST_ONLY"] = 1;
+            values[valuesById[2] = "EDITION_2_TEST_ONLY"] = 2;
+            values[valuesById[99997] = "EDITION_99997_TEST_ONLY"] = 99997;
+            values[valuesById[99998] = "EDITION_99998_TEST_ONLY"] = 99998;
+            values[valuesById[99999] = "EDITION_99999_TEST_ONLY"] = 99999;
+            values[valuesById[2147483647] = "EDITION_MAX"] = 2147483647;
+            return values;
+        })();
+
+        protobuf.FileDescriptorProto = (function() {
+
+            /**
+             * Properties of a FileDescriptorProto.
+             * @typedef {Object} google.protobuf.FileDescriptorProto.$Properties
+             * @property {string|null} [name] FileDescriptorProto name
+             * @property {string|null} ["package"] FileDescriptorProto package
+             * @property {Array.<string>|null} [dependency] FileDescriptorProto dependency
+             * @property {Array.<number>|null} [publicDependency] FileDescriptorProto publicDependency
+             * @property {Array.<number>|null} [weakDependency] FileDescriptorProto weakDependency
+             * @property {Array.<string>|null} [optionDependency] FileDescriptorProto optionDependency
+             * @property {Array.<google.protobuf.DescriptorProto.$Properties>|null} [messageType] FileDescriptorProto messageType
+             * @property {Array.<google.protobuf.EnumDescriptorProto.$Properties>|null} [enumType] FileDescriptorProto enumType
+             * @property {Array.<google.protobuf.ServiceDescriptorProto.$Properties>|null} [service] FileDescriptorProto service
+             * @property {Array.<google.protobuf.FieldDescriptorProto.$Properties>|null} [extension] FileDescriptorProto extension
+             * @property {google.protobuf.FileOptions.$Properties|null} [options] FileDescriptorProto options
+             * @property {google.protobuf.SourceCodeInfo.$Properties|null} [sourceCodeInfo] FileDescriptorProto sourceCodeInfo
+             * @property {string|null} [syntax] FileDescriptorProto syntax
+             * @property {google.protobuf.Edition|null} [edition] FileDescriptorProto edition
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a FileDescriptorProto.
+             * @memberof google.protobuf
+             * @interface IFileDescriptorProto
+             * @augments google.protobuf.FileDescriptorProto.$Properties
+             * @deprecated Use google.protobuf.FileDescriptorProto.$Properties instead.
+             */
+
+            /**
+             * Shape of a FileDescriptorProto.
+             * @typedef {google.protobuf.FileDescriptorProto.$Properties} google.protobuf.FileDescriptorProto.$Shape
+             */
+
+            /**
+             * Constructs a new FileDescriptorProto.
+             * @memberof google.protobuf
+             * @classdesc Represents a FileDescriptorProto.
+             * @constructor
+             * @param {google.protobuf.FileDescriptorProto.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const FileDescriptorProto = function (properties) {
+                this.dependency = [];
+                this.publicDependency = [];
+                this.weakDependency = [];
+                this.optionDependency = [];
+                this.messageType = [];
+                this.enumType = [];
+                this.service = [];
+                this.extension = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * FileDescriptorProto name.
+             * @member {string} name
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.name = "";
+
+            /**
+             * FileDescriptorProto package.
+             * @member {string} package
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype["package"] = "";
+
+            /**
+             * FileDescriptorProto dependency.
+             * @member {Array.<string>} dependency
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.dependency = $util.emptyArray;
+
+            /**
+             * FileDescriptorProto publicDependency.
+             * @member {Array.<number>} publicDependency
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.publicDependency = $util.emptyArray;
+
+            /**
+             * FileDescriptorProto weakDependency.
+             * @member {Array.<number>} weakDependency
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.weakDependency = $util.emptyArray;
+
+            /**
+             * FileDescriptorProto optionDependency.
+             * @member {Array.<string>} optionDependency
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.optionDependency = $util.emptyArray;
+
+            /**
+             * FileDescriptorProto messageType.
+             * @member {Array.<google.protobuf.DescriptorProto.$Properties>} messageType
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.messageType = $util.emptyArray;
+
+            /**
+             * FileDescriptorProto enumType.
+             * @member {Array.<google.protobuf.EnumDescriptorProto.$Properties>} enumType
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.enumType = $util.emptyArray;
+
+            /**
+             * FileDescriptorProto service.
+             * @member {Array.<google.protobuf.ServiceDescriptorProto.$Properties>} service
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.service = $util.emptyArray;
+
+            /**
+             * FileDescriptorProto extension.
+             * @member {Array.<google.protobuf.FieldDescriptorProto.$Properties>} extension
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.extension = $util.emptyArray;
+
+            /**
+             * FileDescriptorProto options.
+             * @member {google.protobuf.FileOptions.$Properties|null|undefined} options
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.options = null;
+
+            /**
+             * FileDescriptorProto sourceCodeInfo.
+             * @member {google.protobuf.SourceCodeInfo.$Properties|null|undefined} sourceCodeInfo
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.sourceCodeInfo = null;
+
+            /**
+             * FileDescriptorProto syntax.
+             * @member {string} syntax
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.syntax = "";
+
+            /**
+             * FileDescriptorProto edition.
+             * @member {google.protobuf.Edition} edition
+             * @memberof google.protobuf.FileDescriptorProto
+             * @instance
+             */
+            FileDescriptorProto.prototype.edition = 0;
+
+            /**
+             * Encodes the specified FileDescriptorProto message. Does not implicitly {@link google.protobuf.FileDescriptorProto.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.FileDescriptorProto
+             * @static
+             * @param {google.protobuf.FileDescriptorProto.$Properties} message FileDescriptorProto message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            FileDescriptorProto.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                    writer.uint32(/* id 1, wireType 2 =*/10).string(message.name);
+                if (message["package"] != null && $Object.hasOwnProperty.call(message, "package"))
+                    writer.uint32(/* id 2, wireType 2 =*/18).string(message["package"]);
+                if (message.dependency != null && message.dependency.length)
+                    for (let i = 0; i < message.dependency.length; ++i)
+                        writer.uint32(/* id 3, wireType 2 =*/26).string(message.dependency[i]);
+                if (message.messageType != null && message.messageType.length)
+                    for (let i = 0; i < message.messageType.length; ++i)
+                        $root.google.protobuf.DescriptorProto.encode(message.messageType[i], writer.uint32(/* id 4, wireType 2 =*/34).fork(), _depth + 1).ldelim();
+                if (message.enumType != null && message.enumType.length)
+                    for (let i = 0; i < message.enumType.length; ++i)
+                        $root.google.protobuf.EnumDescriptorProto.encode(message.enumType[i], writer.uint32(/* id 5, wireType 2 =*/42).fork(), _depth + 1).ldelim();
+                if (message.service != null && message.service.length)
+                    for (let i = 0; i < message.service.length; ++i)
+                        $root.google.protobuf.ServiceDescriptorProto.encode(message.service[i], writer.uint32(/* id 6, wireType 2 =*/50).fork(), _depth + 1).ldelim();
+                if (message.extension != null && message.extension.length)
+                    for (let i = 0; i < message.extension.length; ++i)
+                        $root.google.protobuf.FieldDescriptorProto.encode(message.extension[i], writer.uint32(/* id 7, wireType 2 =*/58).fork(), _depth + 1).ldelim();
+                if (message.options != null && $Object.hasOwnProperty.call(message, "options"))
+                    $root.google.protobuf.FileOptions.encode(message.options, writer.uint32(/* id 8, wireType 2 =*/66).fork(), _depth + 1).ldelim();
+                if (message.sourceCodeInfo != null && $Object.hasOwnProperty.call(message, "sourceCodeInfo"))
+                    $root.google.protobuf.SourceCodeInfo.encode(message.sourceCodeInfo, writer.uint32(/* id 9, wireType 2 =*/74).fork(), _depth + 1).ldelim();
+                if (message.publicDependency != null && message.publicDependency.length)
+                    for (let i = 0; i < message.publicDependency.length; ++i)
+                        writer.uint32(/* id 10, wireType 0 =*/80).int32(message.publicDependency[i]);
+                if (message.weakDependency != null && message.weakDependency.length)
+                    for (let i = 0; i < message.weakDependency.length; ++i)
+                        writer.uint32(/* id 11, wireType 0 =*/88).int32(message.weakDependency[i]);
+                if (message.syntax != null && $Object.hasOwnProperty.call(message, "syntax"))
+                    writer.uint32(/* id 12, wireType 2 =*/98).string(message.syntax);
+                if (message.edition != null && $Object.hasOwnProperty.call(message, "edition"))
+                    writer.uint32(/* id 14, wireType 0 =*/112).int32(message.edition);
+                if (message.optionDependency != null && message.optionDependency.length)
+                    for (let i = 0; i < message.optionDependency.length; ++i)
+                        writer.uint32(/* id 15, wireType 2 =*/122).string(message.optionDependency[i]);
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a FileDescriptorProto message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.FileDescriptorProto
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.FileDescriptorProto & google.protobuf.FileDescriptorProto.$Shape} FileDescriptorProto
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            FileDescriptorProto.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.FileDescriptorProto();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            message.name = reader.string();
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 2)
+                                break;
+                            message["package"] = reader.string();
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.dependency && message.dependency.length))
+                                message.dependency = [];
+                            message.dependency.push(reader.string());
+                            continue;
+                        }
+                    case 10: {
+                            if (wireType === 2) {
+                                if (!(message.publicDependency && message.publicDependency.length))
+                                    message.publicDependency = [];
+                                reader.int32s(message.publicDependency);
+                                continue;
+                            }
+                            if (wireType !== 0)
+                                break;
+                            if (!(message.publicDependency && message.publicDependency.length))
+                                message.publicDependency = [];
+                            message.publicDependency.push(reader.int32());
+                            continue;
+                        }
+                    case 11: {
+                            if (wireType === 2) {
+                                if (!(message.weakDependency && message.weakDependency.length))
+                                    message.weakDependency = [];
+                                reader.int32s(message.weakDependency);
+                                continue;
+                            }
+                            if (wireType !== 0)
+                                break;
+                            if (!(message.weakDependency && message.weakDependency.length))
+                                message.weakDependency = [];
+                            message.weakDependency.push(reader.int32());
+                            continue;
+                        }
+                    case 15: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.optionDependency && message.optionDependency.length))
+                                message.optionDependency = [];
+                            message.optionDependency.push(reader.string());
+                            continue;
+                        }
+                    case 4: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.messageType && message.messageType.length))
+                                message.messageType = [];
+                            message.messageType.push($root.google.protobuf.DescriptorProto.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 5: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.enumType && message.enumType.length))
+                                message.enumType = [];
+                            message.enumType.push($root.google.protobuf.EnumDescriptorProto.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 6: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.service && message.service.length))
+                                message.service = [];
+                            message.service.push($root.google.protobuf.ServiceDescriptorProto.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 7: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.extension && message.extension.length))
+                                message.extension = [];
+                            message.extension.push($root.google.protobuf.FieldDescriptorProto.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 8: {
+                            if (wireType !== 2)
+                                break;
+                            message.options = $root.google.protobuf.FileOptions.decode(reader, reader.uint32(), $undefined, _depth + 1, message.options);
+                            continue;
+                        }
+                    case 9: {
+                            if (wireType !== 2)
+                                break;
+                            message.sourceCodeInfo = $root.google.protobuf.SourceCodeInfo.decode(reader, reader.uint32(), $undefined, _depth + 1, message.sourceCodeInfo);
+                            continue;
+                        }
+                    case 12: {
+                            if (wireType !== 2)
+                                break;
+                            message.syntax = reader.string();
+                            continue;
+                        }
+                    case 14: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.Edition[value] !== $undefined)
+                                message.edition = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            return FileDescriptorProto;
+        })();
+
+        protobuf.DescriptorProto = (function() {
+
+            /**
+             * Properties of a DescriptorProto.
+             * @typedef {Object} google.protobuf.DescriptorProto.$Properties
+             * @property {string|null} [name] DescriptorProto name
+             * @property {Array.<google.protobuf.FieldDescriptorProto.$Properties>|null} [field] DescriptorProto field
+             * @property {Array.<google.protobuf.FieldDescriptorProto.$Properties>|null} [extension] DescriptorProto extension
+             * @property {Array.<google.protobuf.DescriptorProto.$Properties>|null} [nestedType] DescriptorProto nestedType
+             * @property {Array.<google.protobuf.EnumDescriptorProto.$Properties>|null} [enumType] DescriptorProto enumType
+             * @property {Array.<google.protobuf.DescriptorProto.ExtensionRange.$Properties>|null} [extensionRange] DescriptorProto extensionRange
+             * @property {Array.<google.protobuf.OneofDescriptorProto.$Properties>|null} [oneofDecl] DescriptorProto oneofDecl
+             * @property {google.protobuf.MessageOptions.$Properties|null} [options] DescriptorProto options
+             * @property {Array.<google.protobuf.DescriptorProto.ReservedRange.$Properties>|null} [reservedRange] DescriptorProto reservedRange
+             * @property {Array.<string>|null} [reservedName] DescriptorProto reservedName
+             * @property {google.protobuf.SymbolVisibility|null} [visibility] DescriptorProto visibility
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a DescriptorProto.
+             * @memberof google.protobuf
+             * @interface IDescriptorProto
+             * @augments google.protobuf.DescriptorProto.$Properties
+             * @deprecated Use google.protobuf.DescriptorProto.$Properties instead.
+             */
+
+            /**
+             * Shape of a DescriptorProto.
+             * @typedef {google.protobuf.DescriptorProto.$Properties} google.protobuf.DescriptorProto.$Shape
+             */
+
+            /**
+             * Constructs a new DescriptorProto.
+             * @memberof google.protobuf
+             * @classdesc Represents a DescriptorProto.
+             * @constructor
+             * @param {google.protobuf.DescriptorProto.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const DescriptorProto = function (properties) {
+                this.field = [];
+                this.extension = [];
+                this.nestedType = [];
+                this.enumType = [];
+                this.extensionRange = [];
+                this.oneofDecl = [];
+                this.reservedRange = [];
+                this.reservedName = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * DescriptorProto name.
+             * @member {string} name
+             * @memberof google.protobuf.DescriptorProto
+             * @instance
+             */
+            DescriptorProto.prototype.name = "";
+
+            /**
+             * DescriptorProto field.
+             * @member {Array.<google.protobuf.FieldDescriptorProto.$Properties>} field
+             * @memberof google.protobuf.DescriptorProto
+             * @instance
+             */
+            DescriptorProto.prototype.field = $util.emptyArray;
+
+            /**
+             * DescriptorProto extension.
+             * @member {Array.<google.protobuf.FieldDescriptorProto.$Properties>} extension
+             * @memberof google.protobuf.DescriptorProto
+             * @instance
+             */
+            DescriptorProto.prototype.extension = $util.emptyArray;
+
+            /**
+             * DescriptorProto nestedType.
+             * @member {Array.<google.protobuf.DescriptorProto.$Properties>} nestedType
+             * @memberof google.protobuf.DescriptorProto
+             * @instance
+             */
+            DescriptorProto.prototype.nestedType = $util.emptyArray;
+
+            /**
+             * DescriptorProto enumType.
+             * @member {Array.<google.protobuf.EnumDescriptorProto.$Properties>} enumType
+             * @memberof google.protobuf.DescriptorProto
+             * @instance
+             */
+            DescriptorProto.prototype.enumType = $util.emptyArray;
+
+            /**
+             * DescriptorProto extensionRange.
+             * @member {Array.<google.protobuf.DescriptorProto.ExtensionRange.$Properties>} extensionRange
+             * @memberof google.protobuf.DescriptorProto
+             * @instance
+             */
+            DescriptorProto.prototype.extensionRange = $util.emptyArray;
+
+            /**
+             * DescriptorProto oneofDecl.
+             * @member {Array.<google.protobuf.OneofDescriptorProto.$Properties>} oneofDecl
+             * @memberof google.protobuf.DescriptorProto
+             * @instance
+             */
+            DescriptorProto.prototype.oneofDecl = $util.emptyArray;
+
+            /**
+             * DescriptorProto options.
+             * @member {google.protobuf.MessageOptions.$Properties|null|undefined} options
+             * @memberof google.protobuf.DescriptorProto
+             * @instance
+             */
+            DescriptorProto.prototype.options = null;
+
+            /**
+             * DescriptorProto reservedRange.
+             * @member {Array.<google.protobuf.DescriptorProto.ReservedRange.$Properties>} reservedRange
+             * @memberof google.protobuf.DescriptorProto
+             * @instance
+             */
+            DescriptorProto.prototype.reservedRange = $util.emptyArray;
+
+            /**
+             * DescriptorProto reservedName.
+             * @member {Array.<string>} reservedName
+             * @memberof google.protobuf.DescriptorProto
+             * @instance
+             */
+            DescriptorProto.prototype.reservedName = $util.emptyArray;
+
+            /**
+             * DescriptorProto visibility.
+             * @member {google.protobuf.SymbolVisibility} visibility
+             * @memberof google.protobuf.DescriptorProto
+             * @instance
+             */
+            DescriptorProto.prototype.visibility = 0;
+
+            /**
+             * Encodes the specified DescriptorProto message. Does not implicitly {@link google.protobuf.DescriptorProto.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.DescriptorProto
+             * @static
+             * @param {google.protobuf.DescriptorProto.$Properties} message DescriptorProto message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            DescriptorProto.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                    writer.uint32(/* id 1, wireType 2 =*/10).string(message.name);
+                if (message.field != null && message.field.length)
+                    for (let i = 0; i < message.field.length; ++i)
+                        $root.google.protobuf.FieldDescriptorProto.encode(message.field[i], writer.uint32(/* id 2, wireType 2 =*/18).fork(), _depth + 1).ldelim();
+                if (message.nestedType != null && message.nestedType.length)
+                    for (let i = 0; i < message.nestedType.length; ++i)
+                        $root.google.protobuf.DescriptorProto.encode(message.nestedType[i], writer.uint32(/* id 3, wireType 2 =*/26).fork(), _depth + 1).ldelim();
+                if (message.enumType != null && message.enumType.length)
+                    for (let i = 0; i < message.enumType.length; ++i)
+                        $root.google.protobuf.EnumDescriptorProto.encode(message.enumType[i], writer.uint32(/* id 4, wireType 2 =*/34).fork(), _depth + 1).ldelim();
+                if (message.extensionRange != null && message.extensionRange.length)
+                    for (let i = 0; i < message.extensionRange.length; ++i)
+                        $root.google.protobuf.DescriptorProto.ExtensionRange.encode(message.extensionRange[i], writer.uint32(/* id 5, wireType 2 =*/42).fork(), _depth + 1).ldelim();
+                if (message.extension != null && message.extension.length)
+                    for (let i = 0; i < message.extension.length; ++i)
+                        $root.google.protobuf.FieldDescriptorProto.encode(message.extension[i], writer.uint32(/* id 6, wireType 2 =*/50).fork(), _depth + 1).ldelim();
+                if (message.options != null && $Object.hasOwnProperty.call(message, "options"))
+                    $root.google.protobuf.MessageOptions.encode(message.options, writer.uint32(/* id 7, wireType 2 =*/58).fork(), _depth + 1).ldelim();
+                if (message.oneofDecl != null && message.oneofDecl.length)
+                    for (let i = 0; i < message.oneofDecl.length; ++i)
+                        $root.google.protobuf.OneofDescriptorProto.encode(message.oneofDecl[i], writer.uint32(/* id 8, wireType 2 =*/66).fork(), _depth + 1).ldelim();
+                if (message.reservedRange != null && message.reservedRange.length)
+                    for (let i = 0; i < message.reservedRange.length; ++i)
+                        $root.google.protobuf.DescriptorProto.ReservedRange.encode(message.reservedRange[i], writer.uint32(/* id 9, wireType 2 =*/74).fork(), _depth + 1).ldelim();
+                if (message.reservedName != null && message.reservedName.length)
+                    for (let i = 0; i < message.reservedName.length; ++i)
+                        writer.uint32(/* id 10, wireType 2 =*/82).string(message.reservedName[i]);
+                if (message.visibility != null && $Object.hasOwnProperty.call(message, "visibility"))
+                    writer.uint32(/* id 11, wireType 0 =*/88).int32(message.visibility);
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a DescriptorProto message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.DescriptorProto
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.DescriptorProto & google.protobuf.DescriptorProto.$Shape} DescriptorProto
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            DescriptorProto.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.DescriptorProto();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            message.name = reader.string();
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.field && message.field.length))
+                                message.field = [];
+                            message.field.push($root.google.protobuf.FieldDescriptorProto.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 6: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.extension && message.extension.length))
+                                message.extension = [];
+                            message.extension.push($root.google.protobuf.FieldDescriptorProto.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.nestedType && message.nestedType.length))
+                                message.nestedType = [];
+                            message.nestedType.push($root.google.protobuf.DescriptorProto.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 4: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.enumType && message.enumType.length))
+                                message.enumType = [];
+                            message.enumType.push($root.google.protobuf.EnumDescriptorProto.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 5: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.extensionRange && message.extensionRange.length))
+                                message.extensionRange = [];
+                            message.extensionRange.push($root.google.protobuf.DescriptorProto.ExtensionRange.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 8: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.oneofDecl && message.oneofDecl.length))
+                                message.oneofDecl = [];
+                            message.oneofDecl.push($root.google.protobuf.OneofDescriptorProto.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 7: {
+                            if (wireType !== 2)
+                                break;
+                            message.options = $root.google.protobuf.MessageOptions.decode(reader, reader.uint32(), $undefined, _depth + 1, message.options);
+                            continue;
+                        }
+                    case 9: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.reservedRange && message.reservedRange.length))
+                                message.reservedRange = [];
+                            message.reservedRange.push($root.google.protobuf.DescriptorProto.ReservedRange.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 10: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.reservedName && message.reservedName.length))
+                                message.reservedName = [];
+                            message.reservedName.push(reader.string());
+                            continue;
+                        }
+                    case 11: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.SymbolVisibility[value] !== $undefined)
+                                message.visibility = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            DescriptorProto.ExtensionRange = (function() {
+
+                /**
+                 * Properties of an ExtensionRange.
+                 * @typedef {Object} google.protobuf.DescriptorProto.ExtensionRange.$Properties
+                 * @property {number|null} [start] ExtensionRange start
+                 * @property {number|null} [end] ExtensionRange end
+                 * @property {google.protobuf.ExtensionRangeOptions.$Properties|null} [options] ExtensionRange options
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+
+                /**
+                 * Properties of an ExtensionRange.
+                 * @memberof google.protobuf.DescriptorProto
+                 * @interface IExtensionRange
+                 * @augments google.protobuf.DescriptorProto.ExtensionRange.$Properties
+                 * @deprecated Use google.protobuf.DescriptorProto.ExtensionRange.$Properties instead.
+                 */
+
+                /**
+                 * Shape of an ExtensionRange.
+                 * @typedef {google.protobuf.DescriptorProto.ExtensionRange.$Properties} google.protobuf.DescriptorProto.ExtensionRange.$Shape
+                 */
+
+                /**
+                 * Constructs a new ExtensionRange.
+                 * @memberof google.protobuf.DescriptorProto
+                 * @classdesc Represents an ExtensionRange.
+                 * @constructor
+                 * @param {google.protobuf.DescriptorProto.ExtensionRange.$Properties=} [properties] Properties to set
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+                const ExtensionRange = function (properties) {
+                    if (properties)
+                        for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                /**
+                 * ExtensionRange start.
+                 * @member {number} start
+                 * @memberof google.protobuf.DescriptorProto.ExtensionRange
+                 * @instance
+                 */
+                ExtensionRange.prototype.start = 0;
+
+                /**
+                 * ExtensionRange end.
+                 * @member {number} end
+                 * @memberof google.protobuf.DescriptorProto.ExtensionRange
+                 * @instance
+                 */
+                ExtensionRange.prototype.end = 0;
+
+                /**
+                 * ExtensionRange options.
+                 * @member {google.protobuf.ExtensionRangeOptions.$Properties|null|undefined} options
+                 * @memberof google.protobuf.DescriptorProto.ExtensionRange
+                 * @instance
+                 */
+                ExtensionRange.prototype.options = null;
+
+                /**
+                 * Encodes the specified ExtensionRange message. Does not implicitly {@link google.protobuf.DescriptorProto.ExtensionRange.verify|verify} messages.
+                 * @function encode
+                 * @memberof google.protobuf.DescriptorProto.ExtensionRange
+                 * @static
+                 * @param {google.protobuf.DescriptorProto.ExtensionRange.$Properties} message ExtensionRange message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                ExtensionRange.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.start != null && $Object.hasOwnProperty.call(message, "start"))
+                        writer.uint32(/* id 1, wireType 0 =*/8).int32(message.start);
+                    if (message.end != null && $Object.hasOwnProperty.call(message, "end"))
+                        writer.uint32(/* id 2, wireType 0 =*/16).int32(message.end);
+                    if (message.options != null && $Object.hasOwnProperty.call(message, "options"))
+                        $root.google.protobuf.ExtensionRangeOptions.encode(message.options, writer.uint32(/* id 3, wireType 2 =*/26).fork(), _depth + 1).ldelim();
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (let i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                /**
+                 * Decodes an ExtensionRange message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof google.protobuf.DescriptorProto.ExtensionRange
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {google.protobuf.DescriptorProto.ExtensionRange & google.protobuf.DescriptorProto.ExtensionRange.$Shape} ExtensionRange
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                ExtensionRange.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    let end, message;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.google.protobuf.DescriptorProto.ExtensionRange();
+                    while (reader.pos < end) {
+                        let start = reader.pos;
+                        let tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        let wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 0)
+                                    break;
+                                message.start = reader.int32();
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 0)
+                                    break;
+                                message.end = reader.int32();
+                                continue;
+                            }
+                        case 3: {
+                                if (wireType !== 2)
+                                    break;
+                                message.options = $root.google.protobuf.ExtensionRangeOptions.decode(reader, reader.uint32(), $undefined, _depth + 1, message.options);
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                return ExtensionRange;
+            })();
+
+            DescriptorProto.ReservedRange = (function() {
+
+                /**
+                 * Properties of a ReservedRange.
+                 * @typedef {Object} google.protobuf.DescriptorProto.ReservedRange.$Properties
+                 * @property {number|null} [start] ReservedRange start
+                 * @property {number|null} [end] ReservedRange end
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+
+                /**
+                 * Properties of a ReservedRange.
+                 * @memberof google.protobuf.DescriptorProto
+                 * @interface IReservedRange
+                 * @augments google.protobuf.DescriptorProto.ReservedRange.$Properties
+                 * @deprecated Use google.protobuf.DescriptorProto.ReservedRange.$Properties instead.
+                 */
+
+                /**
+                 * Shape of a ReservedRange.
+                 * @typedef {google.protobuf.DescriptorProto.ReservedRange.$Properties} google.protobuf.DescriptorProto.ReservedRange.$Shape
+                 */
+
+                /**
+                 * Constructs a new ReservedRange.
+                 * @memberof google.protobuf.DescriptorProto
+                 * @classdesc Represents a ReservedRange.
+                 * @constructor
+                 * @param {google.protobuf.DescriptorProto.ReservedRange.$Properties=} [properties] Properties to set
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+                const ReservedRange = function (properties) {
+                    if (properties)
+                        for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                /**
+                 * ReservedRange start.
+                 * @member {number} start
+                 * @memberof google.protobuf.DescriptorProto.ReservedRange
+                 * @instance
+                 */
+                ReservedRange.prototype.start = 0;
+
+                /**
+                 * ReservedRange end.
+                 * @member {number} end
+                 * @memberof google.protobuf.DescriptorProto.ReservedRange
+                 * @instance
+                 */
+                ReservedRange.prototype.end = 0;
+
+                /**
+                 * Encodes the specified ReservedRange message. Does not implicitly {@link google.protobuf.DescriptorProto.ReservedRange.verify|verify} messages.
+                 * @function encode
+                 * @memberof google.protobuf.DescriptorProto.ReservedRange
+                 * @static
+                 * @param {google.protobuf.DescriptorProto.ReservedRange.$Properties} message ReservedRange message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                ReservedRange.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.start != null && $Object.hasOwnProperty.call(message, "start"))
+                        writer.uint32(/* id 1, wireType 0 =*/8).int32(message.start);
+                    if (message.end != null && $Object.hasOwnProperty.call(message, "end"))
+                        writer.uint32(/* id 2, wireType 0 =*/16).int32(message.end);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (let i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                /**
+                 * Decodes a ReservedRange message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof google.protobuf.DescriptorProto.ReservedRange
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {google.protobuf.DescriptorProto.ReservedRange & google.protobuf.DescriptorProto.ReservedRange.$Shape} ReservedRange
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                ReservedRange.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    let end, message;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.google.protobuf.DescriptorProto.ReservedRange();
+                    while (reader.pos < end) {
+                        let start = reader.pos;
+                        let tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        let wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 0)
+                                    break;
+                                message.start = reader.int32();
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 0)
+                                    break;
+                                message.end = reader.int32();
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                return ReservedRange;
+            })();
+
+            return DescriptorProto;
+        })();
+
+        protobuf.ExtensionRangeOptions = (function() {
+
+            /**
+             * Properties of an ExtensionRangeOptions.
+             * @typedef {Object} google.protobuf.ExtensionRangeOptions.$Properties
+             * @property {Array.<google.protobuf.UninterpretedOption.$Properties>|null} [uninterpretedOption] ExtensionRangeOptions uninterpretedOption
+             * @property {Array.<google.protobuf.ExtensionRangeOptions.Declaration.$Properties>|null} [declaration] ExtensionRangeOptions declaration
+             * @property {google.protobuf.FeatureSet.$Properties|null} [features] ExtensionRangeOptions features
+             * @property {google.protobuf.ExtensionRangeOptions.VerificationState|null} [verification] ExtensionRangeOptions verification
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of an ExtensionRangeOptions.
+             * @memberof google.protobuf
+             * @interface IExtensionRangeOptions
+             * @augments google.protobuf.ExtensionRangeOptions.$Properties
+             * @deprecated Use google.protobuf.ExtensionRangeOptions.$Properties instead.
+             */
+
+            /**
+             * Shape of an ExtensionRangeOptions.
+             * @typedef {google.protobuf.ExtensionRangeOptions.$Properties} google.protobuf.ExtensionRangeOptions.$Shape
+             */
+
+            /**
+             * Constructs a new ExtensionRangeOptions.
+             * @memberof google.protobuf
+             * @classdesc Represents an ExtensionRangeOptions.
+             * @constructor
+             * @param {google.protobuf.ExtensionRangeOptions.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const ExtensionRangeOptions = function (properties) {
+                this.uninterpretedOption = [];
+                this.declaration = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * ExtensionRangeOptions uninterpretedOption.
+             * @member {Array.<google.protobuf.UninterpretedOption.$Properties>} uninterpretedOption
+             * @memberof google.protobuf.ExtensionRangeOptions
+             * @instance
+             */
+            ExtensionRangeOptions.prototype.uninterpretedOption = $util.emptyArray;
+
+            /**
+             * ExtensionRangeOptions declaration.
+             * @member {Array.<google.protobuf.ExtensionRangeOptions.Declaration.$Properties>} declaration
+             * @memberof google.protobuf.ExtensionRangeOptions
+             * @instance
+             */
+            ExtensionRangeOptions.prototype.declaration = $util.emptyArray;
+
+            /**
+             * ExtensionRangeOptions features.
+             * @member {google.protobuf.FeatureSet.$Properties|null|undefined} features
+             * @memberof google.protobuf.ExtensionRangeOptions
+             * @instance
+             */
+            ExtensionRangeOptions.prototype.features = null;
+
+            /**
+             * ExtensionRangeOptions verification.
+             * @member {google.protobuf.ExtensionRangeOptions.VerificationState} verification
+             * @memberof google.protobuf.ExtensionRangeOptions
+             * @instance
+             */
+            ExtensionRangeOptions.prototype.verification = 1;
+
+            /**
+             * Encodes the specified ExtensionRangeOptions message. Does not implicitly {@link google.protobuf.ExtensionRangeOptions.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.ExtensionRangeOptions
+             * @static
+             * @param {google.protobuf.ExtensionRangeOptions.$Properties} message ExtensionRangeOptions message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            ExtensionRangeOptions.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.declaration != null && message.declaration.length)
+                    for (let i = 0; i < message.declaration.length; ++i)
+                        $root.google.protobuf.ExtensionRangeOptions.Declaration.encode(message.declaration[i], writer.uint32(/* id 2, wireType 2 =*/18).fork(), _depth + 1).ldelim();
+                if (message.verification != null && $Object.hasOwnProperty.call(message, "verification"))
+                    writer.uint32(/* id 3, wireType 0 =*/24).int32(message.verification);
+                if (message.features != null && $Object.hasOwnProperty.call(message, "features"))
+                    $root.google.protobuf.FeatureSet.encode(message.features, writer.uint32(/* id 50, wireType 2 =*/402).fork(), _depth + 1).ldelim();
+                if (message.uninterpretedOption != null && message.uninterpretedOption.length)
+                    for (let i = 0; i < message.uninterpretedOption.length; ++i)
+                        $root.google.protobuf.UninterpretedOption.encode(message.uninterpretedOption[i], writer.uint32(/* id 999, wireType 2 =*/7994).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes an ExtensionRangeOptions message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.ExtensionRangeOptions
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.ExtensionRangeOptions & google.protobuf.ExtensionRangeOptions.$Shape} ExtensionRangeOptions
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            ExtensionRangeOptions.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.ExtensionRangeOptions();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 999: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.uninterpretedOption && message.uninterpretedOption.length))
+                                message.uninterpretedOption = [];
+                            message.uninterpretedOption.push($root.google.protobuf.UninterpretedOption.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.declaration && message.declaration.length))
+                                message.declaration = [];
+                            message.declaration.push($root.google.protobuf.ExtensionRangeOptions.Declaration.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 50: {
+                            if (wireType !== 2)
+                                break;
+                            message.features = $root.google.protobuf.FeatureSet.decode(reader, reader.uint32(), $undefined, _depth + 1, message.features);
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.ExtensionRangeOptions.VerificationState[value] !== $undefined)
+                                message.verification = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            ExtensionRangeOptions.Declaration = (function() {
+
+                /**
+                 * Properties of a Declaration.
+                 * @typedef {Object} google.protobuf.ExtensionRangeOptions.Declaration.$Properties
+                 * @property {number|null} [number] Declaration number
+                 * @property {string|null} [fullName] Declaration fullName
+                 * @property {string|null} [type] Declaration type
+                 * @property {boolean|null} [reserved] Declaration reserved
+                 * @property {boolean|null} [repeated] Declaration repeated
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+
+                /**
+                 * Properties of a Declaration.
+                 * @memberof google.protobuf.ExtensionRangeOptions
+                 * @interface IDeclaration
+                 * @augments google.protobuf.ExtensionRangeOptions.Declaration.$Properties
+                 * @deprecated Use google.protobuf.ExtensionRangeOptions.Declaration.$Properties instead.
+                 */
+
+                /**
+                 * Shape of a Declaration.
+                 * @typedef {google.protobuf.ExtensionRangeOptions.Declaration.$Properties} google.protobuf.ExtensionRangeOptions.Declaration.$Shape
+                 */
+
+                /**
+                 * Constructs a new Declaration.
+                 * @memberof google.protobuf.ExtensionRangeOptions
+                 * @classdesc Represents a Declaration.
+                 * @constructor
+                 * @param {google.protobuf.ExtensionRangeOptions.Declaration.$Properties=} [properties] Properties to set
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+                const Declaration = function (properties) {
+                    if (properties)
+                        for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                /**
+                 * Declaration number.
+                 * @member {number} number
+                 * @memberof google.protobuf.ExtensionRangeOptions.Declaration
+                 * @instance
+                 */
+                Declaration.prototype.number = 0;
+
+                /**
+                 * Declaration fullName.
+                 * @member {string} fullName
+                 * @memberof google.protobuf.ExtensionRangeOptions.Declaration
+                 * @instance
+                 */
+                Declaration.prototype.fullName = "";
+
+                /**
+                 * Declaration type.
+                 * @member {string} type
+                 * @memberof google.protobuf.ExtensionRangeOptions.Declaration
+                 * @instance
+                 */
+                Declaration.prototype.type = "";
+
+                /**
+                 * Declaration reserved.
+                 * @member {boolean} reserved
+                 * @memberof google.protobuf.ExtensionRangeOptions.Declaration
+                 * @instance
+                 */
+                Declaration.prototype.reserved = false;
+
+                /**
+                 * Declaration repeated.
+                 * @member {boolean} repeated
+                 * @memberof google.protobuf.ExtensionRangeOptions.Declaration
+                 * @instance
+                 */
+                Declaration.prototype.repeated = false;
+
+                /**
+                 * Encodes the specified Declaration message. Does not implicitly {@link google.protobuf.ExtensionRangeOptions.Declaration.verify|verify} messages.
+                 * @function encode
+                 * @memberof google.protobuf.ExtensionRangeOptions.Declaration
+                 * @static
+                 * @param {google.protobuf.ExtensionRangeOptions.Declaration.$Properties} message Declaration message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Declaration.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.number != null && $Object.hasOwnProperty.call(message, "number"))
+                        writer.uint32(/* id 1, wireType 0 =*/8).int32(message.number);
+                    if (message.fullName != null && $Object.hasOwnProperty.call(message, "fullName"))
+                        writer.uint32(/* id 2, wireType 2 =*/18).string(message.fullName);
+                    if (message.type != null && $Object.hasOwnProperty.call(message, "type"))
+                        writer.uint32(/* id 3, wireType 2 =*/26).string(message.type);
+                    if (message.reserved != null && $Object.hasOwnProperty.call(message, "reserved"))
+                        writer.uint32(/* id 5, wireType 0 =*/40).bool(message.reserved);
+                    if (message.repeated != null && $Object.hasOwnProperty.call(message, "repeated"))
+                        writer.uint32(/* id 6, wireType 0 =*/48).bool(message.repeated);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (let i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                /**
+                 * Decodes a Declaration message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof google.protobuf.ExtensionRangeOptions.Declaration
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {google.protobuf.ExtensionRangeOptions.Declaration & google.protobuf.ExtensionRangeOptions.Declaration.$Shape} Declaration
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Declaration.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    let end, message;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.google.protobuf.ExtensionRangeOptions.Declaration();
+                    while (reader.pos < end) {
+                        let start = reader.pos;
+                        let tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        let wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 0)
+                                    break;
+                                message.number = reader.int32();
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 2)
+                                    break;
+                                message.fullName = reader.string();
+                                continue;
+                            }
+                        case 3: {
+                                if (wireType !== 2)
+                                    break;
+                                message.type = reader.string();
+                                continue;
+                            }
+                        case 5: {
+                                if (wireType !== 0)
+                                    break;
+                                message.reserved = reader.bool();
+                                continue;
+                            }
+                        case 6: {
+                                if (wireType !== 0)
+                                    break;
+                                message.repeated = reader.bool();
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                return Declaration;
+            })();
+
+            /**
+             * VerificationState enum.
+             * @name google.protobuf.ExtensionRangeOptions.VerificationState
+             * @enum {number}
+             * @property {number} DECLARATION=0 DECLARATION value
+             * @property {number} UNVERIFIED=1 UNVERIFIED value
+             */
+            ExtensionRangeOptions.VerificationState = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "DECLARATION"] = 0;
+                values[valuesById[1] = "UNVERIFIED"] = 1;
+                return values;
+            })();
+
+            return ExtensionRangeOptions;
+        })();
+
+        protobuf.FieldDescriptorProto = (function() {
+
+            /**
+             * Properties of a FieldDescriptorProto.
+             * @typedef {Object} google.protobuf.FieldDescriptorProto.$Properties
+             * @property {string|null} [name] FieldDescriptorProto name
+             * @property {number|null} [number] FieldDescriptorProto number
+             * @property {google.protobuf.FieldDescriptorProto.Label|null} [label] FieldDescriptorProto label
+             * @property {google.protobuf.FieldDescriptorProto.Type|null} [type] FieldDescriptorProto type
+             * @property {string|null} [typeName] FieldDescriptorProto typeName
+             * @property {string|null} [extendee] FieldDescriptorProto extendee
+             * @property {string|null} [defaultValue] FieldDescriptorProto defaultValue
+             * @property {number|null} [oneofIndex] FieldDescriptorProto oneofIndex
+             * @property {string|null} [jsonName] FieldDescriptorProto jsonName
+             * @property {google.protobuf.FieldOptions.$Properties|null} [options] FieldDescriptorProto options
+             * @property {boolean|null} [proto3Optional] FieldDescriptorProto proto3Optional
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a FieldDescriptorProto.
+             * @memberof google.protobuf
+             * @interface IFieldDescriptorProto
+             * @augments google.protobuf.FieldDescriptorProto.$Properties
+             * @deprecated Use google.protobuf.FieldDescriptorProto.$Properties instead.
+             */
+
+            /**
+             * Shape of a FieldDescriptorProto.
+             * @typedef {google.protobuf.FieldDescriptorProto.$Properties} google.protobuf.FieldDescriptorProto.$Shape
+             */
+
+            /**
+             * Constructs a new FieldDescriptorProto.
+             * @memberof google.protobuf
+             * @classdesc Represents a FieldDescriptorProto.
+             * @constructor
+             * @param {google.protobuf.FieldDescriptorProto.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const FieldDescriptorProto = function (properties) {
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * FieldDescriptorProto name.
+             * @member {string} name
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @instance
+             */
+            FieldDescriptorProto.prototype.name = "";
+
+            /**
+             * FieldDescriptorProto number.
+             * @member {number} number
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @instance
+             */
+            FieldDescriptorProto.prototype.number = 0;
+
+            /**
+             * FieldDescriptorProto label.
+             * @member {google.protobuf.FieldDescriptorProto.Label} label
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @instance
+             */
+            FieldDescriptorProto.prototype.label = 1;
+
+            /**
+             * FieldDescriptorProto type.
+             * @member {google.protobuf.FieldDescriptorProto.Type} type
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @instance
+             */
+            FieldDescriptorProto.prototype.type = 1;
+
+            /**
+             * FieldDescriptorProto typeName.
+             * @member {string} typeName
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @instance
+             */
+            FieldDescriptorProto.prototype.typeName = "";
+
+            /**
+             * FieldDescriptorProto extendee.
+             * @member {string} extendee
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @instance
+             */
+            FieldDescriptorProto.prototype.extendee = "";
+
+            /**
+             * FieldDescriptorProto defaultValue.
+             * @member {string} defaultValue
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @instance
+             */
+            FieldDescriptorProto.prototype.defaultValue = "";
+
+            /**
+             * FieldDescriptorProto oneofIndex.
+             * @member {number} oneofIndex
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @instance
+             */
+            FieldDescriptorProto.prototype.oneofIndex = 0;
+
+            /**
+             * FieldDescriptorProto jsonName.
+             * @member {string} jsonName
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @instance
+             */
+            FieldDescriptorProto.prototype.jsonName = "";
+
+            /**
+             * FieldDescriptorProto options.
+             * @member {google.protobuf.FieldOptions.$Properties|null|undefined} options
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @instance
+             */
+            FieldDescriptorProto.prototype.options = null;
+
+            /**
+             * FieldDescriptorProto proto3Optional.
+             * @member {boolean} proto3Optional
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @instance
+             */
+            FieldDescriptorProto.prototype.proto3Optional = false;
+
+            /**
+             * Encodes the specified FieldDescriptorProto message. Does not implicitly {@link google.protobuf.FieldDescriptorProto.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @static
+             * @param {google.protobuf.FieldDescriptorProto.$Properties} message FieldDescriptorProto message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            FieldDescriptorProto.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                    writer.uint32(/* id 1, wireType 2 =*/10).string(message.name);
+                if (message.extendee != null && $Object.hasOwnProperty.call(message, "extendee"))
+                    writer.uint32(/* id 2, wireType 2 =*/18).string(message.extendee);
+                if (message.number != null && $Object.hasOwnProperty.call(message, "number"))
+                    writer.uint32(/* id 3, wireType 0 =*/24).int32(message.number);
+                if (message.label != null && $Object.hasOwnProperty.call(message, "label"))
+                    writer.uint32(/* id 4, wireType 0 =*/32).int32(message.label);
+                if (message.type != null && $Object.hasOwnProperty.call(message, "type"))
+                    writer.uint32(/* id 5, wireType 0 =*/40).int32(message.type);
+                if (message.typeName != null && $Object.hasOwnProperty.call(message, "typeName"))
+                    writer.uint32(/* id 6, wireType 2 =*/50).string(message.typeName);
+                if (message.defaultValue != null && $Object.hasOwnProperty.call(message, "defaultValue"))
+                    writer.uint32(/* id 7, wireType 2 =*/58).string(message.defaultValue);
+                if (message.options != null && $Object.hasOwnProperty.call(message, "options"))
+                    $root.google.protobuf.FieldOptions.encode(message.options, writer.uint32(/* id 8, wireType 2 =*/66).fork(), _depth + 1).ldelim();
+                if (message.oneofIndex != null && $Object.hasOwnProperty.call(message, "oneofIndex"))
+                    writer.uint32(/* id 9, wireType 0 =*/72).int32(message.oneofIndex);
+                if (message.jsonName != null && $Object.hasOwnProperty.call(message, "jsonName"))
+                    writer.uint32(/* id 10, wireType 2 =*/82).string(message.jsonName);
+                if (message.proto3Optional != null && $Object.hasOwnProperty.call(message, "proto3Optional"))
+                    writer.uint32(/* id 17, wireType 0 =*/136).bool(message.proto3Optional);
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a FieldDescriptorProto message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.FieldDescriptorProto
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.FieldDescriptorProto & google.protobuf.FieldDescriptorProto.$Shape} FieldDescriptorProto
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            FieldDescriptorProto.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.FieldDescriptorProto();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            message.name = reader.string();
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 0)
+                                break;
+                            message.number = reader.int32();
+                            continue;
+                        }
+                    case 4: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FieldDescriptorProto.Label[value] !== $undefined)
+                                message.label = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 5: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FieldDescriptorProto.Type[value] !== $undefined)
+                                message.type = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 6: {
+                            if (wireType !== 2)
+                                break;
+                            message.typeName = reader.string();
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 2)
+                                break;
+                            message.extendee = reader.string();
+                            continue;
+                        }
+                    case 7: {
+                            if (wireType !== 2)
+                                break;
+                            message.defaultValue = reader.string();
+                            continue;
+                        }
+                    case 9: {
+                            if (wireType !== 0)
+                                break;
+                            message.oneofIndex = reader.int32();
+                            continue;
+                        }
+                    case 10: {
+                            if (wireType !== 2)
+                                break;
+                            message.jsonName = reader.string();
+                            continue;
+                        }
+                    case 8: {
+                            if (wireType !== 2)
+                                break;
+                            message.options = $root.google.protobuf.FieldOptions.decode(reader, reader.uint32(), $undefined, _depth + 1, message.options);
+                            continue;
+                        }
+                    case 17: {
+                            if (wireType !== 0)
+                                break;
+                            message.proto3Optional = reader.bool();
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            /**
+             * Type enum.
+             * @name google.protobuf.FieldDescriptorProto.Type
+             * @enum {number}
+             * @property {number} TYPE_DOUBLE=1 TYPE_DOUBLE value
+             * @property {number} TYPE_FLOAT=2 TYPE_FLOAT value
+             * @property {number} TYPE_INT64=3 TYPE_INT64 value
+             * @property {number} TYPE_UINT64=4 TYPE_UINT64 value
+             * @property {number} TYPE_INT32=5 TYPE_INT32 value
+             * @property {number} TYPE_FIXED64=6 TYPE_FIXED64 value
+             * @property {number} TYPE_FIXED32=7 TYPE_FIXED32 value
+             * @property {number} TYPE_BOOL=8 TYPE_BOOL value
+             * @property {number} TYPE_STRING=9 TYPE_STRING value
+             * @property {number} TYPE_GROUP=10 TYPE_GROUP value
+             * @property {number} TYPE_MESSAGE=11 TYPE_MESSAGE value
+             * @property {number} TYPE_BYTES=12 TYPE_BYTES value
+             * @property {number} TYPE_UINT32=13 TYPE_UINT32 value
+             * @property {number} TYPE_ENUM=14 TYPE_ENUM value
+             * @property {number} TYPE_SFIXED32=15 TYPE_SFIXED32 value
+             * @property {number} TYPE_SFIXED64=16 TYPE_SFIXED64 value
+             * @property {number} TYPE_SINT32=17 TYPE_SINT32 value
+             * @property {number} TYPE_SINT64=18 TYPE_SINT64 value
+             */
+            FieldDescriptorProto.Type = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[1] = "TYPE_DOUBLE"] = 1;
+                values[valuesById[2] = "TYPE_FLOAT"] = 2;
+                values[valuesById[3] = "TYPE_INT64"] = 3;
+                values[valuesById[4] = "TYPE_UINT64"] = 4;
+                values[valuesById[5] = "TYPE_INT32"] = 5;
+                values[valuesById[6] = "TYPE_FIXED64"] = 6;
+                values[valuesById[7] = "TYPE_FIXED32"] = 7;
+                values[valuesById[8] = "TYPE_BOOL"] = 8;
+                values[valuesById[9] = "TYPE_STRING"] = 9;
+                values[valuesById[10] = "TYPE_GROUP"] = 10;
+                values[valuesById[11] = "TYPE_MESSAGE"] = 11;
+                values[valuesById[12] = "TYPE_BYTES"] = 12;
+                values[valuesById[13] = "TYPE_UINT32"] = 13;
+                values[valuesById[14] = "TYPE_ENUM"] = 14;
+                values[valuesById[15] = "TYPE_SFIXED32"] = 15;
+                values[valuesById[16] = "TYPE_SFIXED64"] = 16;
+                values[valuesById[17] = "TYPE_SINT32"] = 17;
+                values[valuesById[18] = "TYPE_SINT64"] = 18;
+                return values;
+            })();
+
+            /**
+             * Label enum.
+             * @name google.protobuf.FieldDescriptorProto.Label
+             * @enum {number}
+             * @property {number} LABEL_OPTIONAL=1 LABEL_OPTIONAL value
+             * @property {number} LABEL_REPEATED=3 LABEL_REPEATED value
+             * @property {number} LABEL_REQUIRED=2 LABEL_REQUIRED value
+             */
+            FieldDescriptorProto.Label = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[1] = "LABEL_OPTIONAL"] = 1;
+                values[valuesById[3] = "LABEL_REPEATED"] = 3;
+                values[valuesById[2] = "LABEL_REQUIRED"] = 2;
+                return values;
+            })();
+
+            return FieldDescriptorProto;
+        })();
+
+        protobuf.OneofDescriptorProto = (function() {
+
+            /**
+             * Properties of a OneofDescriptorProto.
+             * @typedef {Object} google.protobuf.OneofDescriptorProto.$Properties
+             * @property {string|null} [name] OneofDescriptorProto name
+             * @property {google.protobuf.OneofOptions.$Properties|null} [options] OneofDescriptorProto options
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a OneofDescriptorProto.
+             * @memberof google.protobuf
+             * @interface IOneofDescriptorProto
+             * @augments google.protobuf.OneofDescriptorProto.$Properties
+             * @deprecated Use google.protobuf.OneofDescriptorProto.$Properties instead.
+             */
+
+            /**
+             * Shape of a OneofDescriptorProto.
+             * @typedef {google.protobuf.OneofDescriptorProto.$Properties} google.protobuf.OneofDescriptorProto.$Shape
+             */
+
+            /**
+             * Constructs a new OneofDescriptorProto.
+             * @memberof google.protobuf
+             * @classdesc Represents a OneofDescriptorProto.
+             * @constructor
+             * @param {google.protobuf.OneofDescriptorProto.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const OneofDescriptorProto = function (properties) {
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * OneofDescriptorProto name.
+             * @member {string} name
+             * @memberof google.protobuf.OneofDescriptorProto
+             * @instance
+             */
+            OneofDescriptorProto.prototype.name = "";
+
+            /**
+             * OneofDescriptorProto options.
+             * @member {google.protobuf.OneofOptions.$Properties|null|undefined} options
+             * @memberof google.protobuf.OneofDescriptorProto
+             * @instance
+             */
+            OneofDescriptorProto.prototype.options = null;
+
+            /**
+             * Encodes the specified OneofDescriptorProto message. Does not implicitly {@link google.protobuf.OneofDescriptorProto.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.OneofDescriptorProto
+             * @static
+             * @param {google.protobuf.OneofDescriptorProto.$Properties} message OneofDescriptorProto message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            OneofDescriptorProto.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                    writer.uint32(/* id 1, wireType 2 =*/10).string(message.name);
+                if (message.options != null && $Object.hasOwnProperty.call(message, "options"))
+                    $root.google.protobuf.OneofOptions.encode(message.options, writer.uint32(/* id 2, wireType 2 =*/18).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a OneofDescriptorProto message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.OneofDescriptorProto
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.OneofDescriptorProto & google.protobuf.OneofDescriptorProto.$Shape} OneofDescriptorProto
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            OneofDescriptorProto.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.OneofDescriptorProto();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            message.name = reader.string();
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 2)
+                                break;
+                            message.options = $root.google.protobuf.OneofOptions.decode(reader, reader.uint32(), $undefined, _depth + 1, message.options);
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            return OneofDescriptorProto;
+        })();
+
+        protobuf.EnumDescriptorProto = (function() {
+
+            /**
+             * Properties of an EnumDescriptorProto.
+             * @typedef {Object} google.protobuf.EnumDescriptorProto.$Properties
+             * @property {string|null} [name] EnumDescriptorProto name
+             * @property {Array.<google.protobuf.EnumValueDescriptorProto.$Properties>|null} [value] EnumDescriptorProto value
+             * @property {google.protobuf.EnumOptions.$Properties|null} [options] EnumDescriptorProto options
+             * @property {Array.<google.protobuf.EnumDescriptorProto.EnumReservedRange.$Properties>|null} [reservedRange] EnumDescriptorProto reservedRange
+             * @property {Array.<string>|null} [reservedName] EnumDescriptorProto reservedName
+             * @property {google.protobuf.SymbolVisibility|null} [visibility] EnumDescriptorProto visibility
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of an EnumDescriptorProto.
+             * @memberof google.protobuf
+             * @interface IEnumDescriptorProto
+             * @augments google.protobuf.EnumDescriptorProto.$Properties
+             * @deprecated Use google.protobuf.EnumDescriptorProto.$Properties instead.
+             */
+
+            /**
+             * Shape of an EnumDescriptorProto.
+             * @typedef {google.protobuf.EnumDescriptorProto.$Properties} google.protobuf.EnumDescriptorProto.$Shape
+             */
+
+            /**
+             * Constructs a new EnumDescriptorProto.
+             * @memberof google.protobuf
+             * @classdesc Represents an EnumDescriptorProto.
+             * @constructor
+             * @param {google.protobuf.EnumDescriptorProto.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const EnumDescriptorProto = function (properties) {
+                this.value = [];
+                this.reservedRange = [];
+                this.reservedName = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * EnumDescriptorProto name.
+             * @member {string} name
+             * @memberof google.protobuf.EnumDescriptorProto
+             * @instance
+             */
+            EnumDescriptorProto.prototype.name = "";
+
+            /**
+             * EnumDescriptorProto value.
+             * @member {Array.<google.protobuf.EnumValueDescriptorProto.$Properties>} value
+             * @memberof google.protobuf.EnumDescriptorProto
+             * @instance
+             */
+            EnumDescriptorProto.prototype.value = $util.emptyArray;
+
+            /**
+             * EnumDescriptorProto options.
+             * @member {google.protobuf.EnumOptions.$Properties|null|undefined} options
+             * @memberof google.protobuf.EnumDescriptorProto
+             * @instance
+             */
+            EnumDescriptorProto.prototype.options = null;
+
+            /**
+             * EnumDescriptorProto reservedRange.
+             * @member {Array.<google.protobuf.EnumDescriptorProto.EnumReservedRange.$Properties>} reservedRange
+             * @memberof google.protobuf.EnumDescriptorProto
+             * @instance
+             */
+            EnumDescriptorProto.prototype.reservedRange = $util.emptyArray;
+
+            /**
+             * EnumDescriptorProto reservedName.
+             * @member {Array.<string>} reservedName
+             * @memberof google.protobuf.EnumDescriptorProto
+             * @instance
+             */
+            EnumDescriptorProto.prototype.reservedName = $util.emptyArray;
+
+            /**
+             * EnumDescriptorProto visibility.
+             * @member {google.protobuf.SymbolVisibility} visibility
+             * @memberof google.protobuf.EnumDescriptorProto
+             * @instance
+             */
+            EnumDescriptorProto.prototype.visibility = 0;
+
+            /**
+             * Encodes the specified EnumDescriptorProto message. Does not implicitly {@link google.protobuf.EnumDescriptorProto.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.EnumDescriptorProto
+             * @static
+             * @param {google.protobuf.EnumDescriptorProto.$Properties} message EnumDescriptorProto message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            EnumDescriptorProto.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                    writer.uint32(/* id 1, wireType 2 =*/10).string(message.name);
+                if (message.value != null && message.value.length)
+                    for (let i = 0; i < message.value.length; ++i)
+                        $root.google.protobuf.EnumValueDescriptorProto.encode(message.value[i], writer.uint32(/* id 2, wireType 2 =*/18).fork(), _depth + 1).ldelim();
+                if (message.options != null && $Object.hasOwnProperty.call(message, "options"))
+                    $root.google.protobuf.EnumOptions.encode(message.options, writer.uint32(/* id 3, wireType 2 =*/26).fork(), _depth + 1).ldelim();
+                if (message.reservedRange != null && message.reservedRange.length)
+                    for (let i = 0; i < message.reservedRange.length; ++i)
+                        $root.google.protobuf.EnumDescriptorProto.EnumReservedRange.encode(message.reservedRange[i], writer.uint32(/* id 4, wireType 2 =*/34).fork(), _depth + 1).ldelim();
+                if (message.reservedName != null && message.reservedName.length)
+                    for (let i = 0; i < message.reservedName.length; ++i)
+                        writer.uint32(/* id 5, wireType 2 =*/42).string(message.reservedName[i]);
+                if (message.visibility != null && $Object.hasOwnProperty.call(message, "visibility"))
+                    writer.uint32(/* id 6, wireType 0 =*/48).int32(message.visibility);
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes an EnumDescriptorProto message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.EnumDescriptorProto
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.EnumDescriptorProto & google.protobuf.EnumDescriptorProto.$Shape} EnumDescriptorProto
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            EnumDescriptorProto.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.EnumDescriptorProto();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            message.name = reader.string();
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.value && message.value.length))
+                                message.value = [];
+                            message.value.push($root.google.protobuf.EnumValueDescriptorProto.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 2)
+                                break;
+                            message.options = $root.google.protobuf.EnumOptions.decode(reader, reader.uint32(), $undefined, _depth + 1, message.options);
+                            continue;
+                        }
+                    case 4: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.reservedRange && message.reservedRange.length))
+                                message.reservedRange = [];
+                            message.reservedRange.push($root.google.protobuf.EnumDescriptorProto.EnumReservedRange.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 5: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.reservedName && message.reservedName.length))
+                                message.reservedName = [];
+                            message.reservedName.push(reader.string());
+                            continue;
+                        }
+                    case 6: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.SymbolVisibility[value] !== $undefined)
+                                message.visibility = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            EnumDescriptorProto.EnumReservedRange = (function() {
+
+                /**
+                 * Properties of an EnumReservedRange.
+                 * @typedef {Object} google.protobuf.EnumDescriptorProto.EnumReservedRange.$Properties
+                 * @property {number|null} [start] EnumReservedRange start
+                 * @property {number|null} [end] EnumReservedRange end
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+
+                /**
+                 * Properties of an EnumReservedRange.
+                 * @memberof google.protobuf.EnumDescriptorProto
+                 * @interface IEnumReservedRange
+                 * @augments google.protobuf.EnumDescriptorProto.EnumReservedRange.$Properties
+                 * @deprecated Use google.protobuf.EnumDescriptorProto.EnumReservedRange.$Properties instead.
+                 */
+
+                /**
+                 * Shape of an EnumReservedRange.
+                 * @typedef {google.protobuf.EnumDescriptorProto.EnumReservedRange.$Properties} google.protobuf.EnumDescriptorProto.EnumReservedRange.$Shape
+                 */
+
+                /**
+                 * Constructs a new EnumReservedRange.
+                 * @memberof google.protobuf.EnumDescriptorProto
+                 * @classdesc Represents an EnumReservedRange.
+                 * @constructor
+                 * @param {google.protobuf.EnumDescriptorProto.EnumReservedRange.$Properties=} [properties] Properties to set
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+                const EnumReservedRange = function (properties) {
+                    if (properties)
+                        for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                /**
+                 * EnumReservedRange start.
+                 * @member {number} start
+                 * @memberof google.protobuf.EnumDescriptorProto.EnumReservedRange
+                 * @instance
+                 */
+                EnumReservedRange.prototype.start = 0;
+
+                /**
+                 * EnumReservedRange end.
+                 * @member {number} end
+                 * @memberof google.protobuf.EnumDescriptorProto.EnumReservedRange
+                 * @instance
+                 */
+                EnumReservedRange.prototype.end = 0;
+
+                /**
+                 * Encodes the specified EnumReservedRange message. Does not implicitly {@link google.protobuf.EnumDescriptorProto.EnumReservedRange.verify|verify} messages.
+                 * @function encode
+                 * @memberof google.protobuf.EnumDescriptorProto.EnumReservedRange
+                 * @static
+                 * @param {google.protobuf.EnumDescriptorProto.EnumReservedRange.$Properties} message EnumReservedRange message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                EnumReservedRange.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.start != null && $Object.hasOwnProperty.call(message, "start"))
+                        writer.uint32(/* id 1, wireType 0 =*/8).int32(message.start);
+                    if (message.end != null && $Object.hasOwnProperty.call(message, "end"))
+                        writer.uint32(/* id 2, wireType 0 =*/16).int32(message.end);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (let i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                /**
+                 * Decodes an EnumReservedRange message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof google.protobuf.EnumDescriptorProto.EnumReservedRange
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {google.protobuf.EnumDescriptorProto.EnumReservedRange & google.protobuf.EnumDescriptorProto.EnumReservedRange.$Shape} EnumReservedRange
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                EnumReservedRange.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    let end, message;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.google.protobuf.EnumDescriptorProto.EnumReservedRange();
+                    while (reader.pos < end) {
+                        let start = reader.pos;
+                        let tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        let wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 0)
+                                    break;
+                                message.start = reader.int32();
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 0)
+                                    break;
+                                message.end = reader.int32();
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                return EnumReservedRange;
+            })();
+
+            return EnumDescriptorProto;
+        })();
+
+        protobuf.EnumValueDescriptorProto = (function() {
+
+            /**
+             * Properties of an EnumValueDescriptorProto.
+             * @typedef {Object} google.protobuf.EnumValueDescriptorProto.$Properties
+             * @property {string|null} [name] EnumValueDescriptorProto name
+             * @property {number|null} [number] EnumValueDescriptorProto number
+             * @property {google.protobuf.EnumValueOptions.$Properties|null} [options] EnumValueDescriptorProto options
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of an EnumValueDescriptorProto.
+             * @memberof google.protobuf
+             * @interface IEnumValueDescriptorProto
+             * @augments google.protobuf.EnumValueDescriptorProto.$Properties
+             * @deprecated Use google.protobuf.EnumValueDescriptorProto.$Properties instead.
+             */
+
+            /**
+             * Shape of an EnumValueDescriptorProto.
+             * @typedef {google.protobuf.EnumValueDescriptorProto.$Properties} google.protobuf.EnumValueDescriptorProto.$Shape
+             */
+
+            /**
+             * Constructs a new EnumValueDescriptorProto.
+             * @memberof google.protobuf
+             * @classdesc Represents an EnumValueDescriptorProto.
+             * @constructor
+             * @param {google.protobuf.EnumValueDescriptorProto.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const EnumValueDescriptorProto = function (properties) {
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * EnumValueDescriptorProto name.
+             * @member {string} name
+             * @memberof google.protobuf.EnumValueDescriptorProto
+             * @instance
+             */
+            EnumValueDescriptorProto.prototype.name = "";
+
+            /**
+             * EnumValueDescriptorProto number.
+             * @member {number} number
+             * @memberof google.protobuf.EnumValueDescriptorProto
+             * @instance
+             */
+            EnumValueDescriptorProto.prototype.number = 0;
+
+            /**
+             * EnumValueDescriptorProto options.
+             * @member {google.protobuf.EnumValueOptions.$Properties|null|undefined} options
+             * @memberof google.protobuf.EnumValueDescriptorProto
+             * @instance
+             */
+            EnumValueDescriptorProto.prototype.options = null;
+
+            /**
+             * Encodes the specified EnumValueDescriptorProto message. Does not implicitly {@link google.protobuf.EnumValueDescriptorProto.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.EnumValueDescriptorProto
+             * @static
+             * @param {google.protobuf.EnumValueDescriptorProto.$Properties} message EnumValueDescriptorProto message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            EnumValueDescriptorProto.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                    writer.uint32(/* id 1, wireType 2 =*/10).string(message.name);
+                if (message.number != null && $Object.hasOwnProperty.call(message, "number"))
+                    writer.uint32(/* id 2, wireType 0 =*/16).int32(message.number);
+                if (message.options != null && $Object.hasOwnProperty.call(message, "options"))
+                    $root.google.protobuf.EnumValueOptions.encode(message.options, writer.uint32(/* id 3, wireType 2 =*/26).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes an EnumValueDescriptorProto message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.EnumValueDescriptorProto
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.EnumValueDescriptorProto & google.protobuf.EnumValueDescriptorProto.$Shape} EnumValueDescriptorProto
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            EnumValueDescriptorProto.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.EnumValueDescriptorProto();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            message.name = reader.string();
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 0)
+                                break;
+                            message.number = reader.int32();
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 2)
+                                break;
+                            message.options = $root.google.protobuf.EnumValueOptions.decode(reader, reader.uint32(), $undefined, _depth + 1, message.options);
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            return EnumValueDescriptorProto;
+        })();
+
+        protobuf.ServiceDescriptorProto = (function() {
+
+            /**
+             * Properties of a ServiceDescriptorProto.
+             * @typedef {Object} google.protobuf.ServiceDescriptorProto.$Properties
+             * @property {string|null} [name] ServiceDescriptorProto name
+             * @property {Array.<google.protobuf.MethodDescriptorProto.$Properties>|null} [method] ServiceDescriptorProto method
+             * @property {google.protobuf.ServiceOptions.$Properties|null} [options] ServiceDescriptorProto options
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a ServiceDescriptorProto.
+             * @memberof google.protobuf
+             * @interface IServiceDescriptorProto
+             * @augments google.protobuf.ServiceDescriptorProto.$Properties
+             * @deprecated Use google.protobuf.ServiceDescriptorProto.$Properties instead.
+             */
+
+            /**
+             * Shape of a ServiceDescriptorProto.
+             * @typedef {google.protobuf.ServiceDescriptorProto.$Properties} google.protobuf.ServiceDescriptorProto.$Shape
+             */
+
+            /**
+             * Constructs a new ServiceDescriptorProto.
+             * @memberof google.protobuf
+             * @classdesc Represents a ServiceDescriptorProto.
+             * @constructor
+             * @param {google.protobuf.ServiceDescriptorProto.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const ServiceDescriptorProto = function (properties) {
+                this.method = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * ServiceDescriptorProto name.
+             * @member {string} name
+             * @memberof google.protobuf.ServiceDescriptorProto
+             * @instance
+             */
+            ServiceDescriptorProto.prototype.name = "";
+
+            /**
+             * ServiceDescriptorProto method.
+             * @member {Array.<google.protobuf.MethodDescriptorProto.$Properties>} method
+             * @memberof google.protobuf.ServiceDescriptorProto
+             * @instance
+             */
+            ServiceDescriptorProto.prototype.method = $util.emptyArray;
+
+            /**
+             * ServiceDescriptorProto options.
+             * @member {google.protobuf.ServiceOptions.$Properties|null|undefined} options
+             * @memberof google.protobuf.ServiceDescriptorProto
+             * @instance
+             */
+            ServiceDescriptorProto.prototype.options = null;
+
+            /**
+             * Encodes the specified ServiceDescriptorProto message. Does not implicitly {@link google.protobuf.ServiceDescriptorProto.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.ServiceDescriptorProto
+             * @static
+             * @param {google.protobuf.ServiceDescriptorProto.$Properties} message ServiceDescriptorProto message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            ServiceDescriptorProto.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                    writer.uint32(/* id 1, wireType 2 =*/10).string(message.name);
+                if (message.method != null && message.method.length)
+                    for (let i = 0; i < message.method.length; ++i)
+                        $root.google.protobuf.MethodDescriptorProto.encode(message.method[i], writer.uint32(/* id 2, wireType 2 =*/18).fork(), _depth + 1).ldelim();
+                if (message.options != null && $Object.hasOwnProperty.call(message, "options"))
+                    $root.google.protobuf.ServiceOptions.encode(message.options, writer.uint32(/* id 3, wireType 2 =*/26).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a ServiceDescriptorProto message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.ServiceDescriptorProto
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.ServiceDescriptorProto & google.protobuf.ServiceDescriptorProto.$Shape} ServiceDescriptorProto
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            ServiceDescriptorProto.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.ServiceDescriptorProto();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            message.name = reader.string();
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.method && message.method.length))
+                                message.method = [];
+                            message.method.push($root.google.protobuf.MethodDescriptorProto.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 2)
+                                break;
+                            message.options = $root.google.protobuf.ServiceOptions.decode(reader, reader.uint32(), $undefined, _depth + 1, message.options);
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            return ServiceDescriptorProto;
+        })();
+
+        protobuf.MethodDescriptorProto = (function() {
+
+            /**
+             * Properties of a MethodDescriptorProto.
+             * @typedef {Object} google.protobuf.MethodDescriptorProto.$Properties
+             * @property {string|null} [name] MethodDescriptorProto name
+             * @property {string|null} [inputType] MethodDescriptorProto inputType
+             * @property {string|null} [outputType] MethodDescriptorProto outputType
+             * @property {google.protobuf.MethodOptions.$Properties|null} [options] MethodDescriptorProto options
+             * @property {boolean|null} [clientStreaming] MethodDescriptorProto clientStreaming
+             * @property {boolean|null} [serverStreaming] MethodDescriptorProto serverStreaming
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a MethodDescriptorProto.
+             * @memberof google.protobuf
+             * @interface IMethodDescriptorProto
+             * @augments google.protobuf.MethodDescriptorProto.$Properties
+             * @deprecated Use google.protobuf.MethodDescriptorProto.$Properties instead.
+             */
+
+            /**
+             * Shape of a MethodDescriptorProto.
+             * @typedef {google.protobuf.MethodDescriptorProto.$Properties} google.protobuf.MethodDescriptorProto.$Shape
+             */
+
+            /**
+             * Constructs a new MethodDescriptorProto.
+             * @memberof google.protobuf
+             * @classdesc Represents a MethodDescriptorProto.
+             * @constructor
+             * @param {google.protobuf.MethodDescriptorProto.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const MethodDescriptorProto = function (properties) {
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * MethodDescriptorProto name.
+             * @member {string} name
+             * @memberof google.protobuf.MethodDescriptorProto
+             * @instance
+             */
+            MethodDescriptorProto.prototype.name = "";
+
+            /**
+             * MethodDescriptorProto inputType.
+             * @member {string} inputType
+             * @memberof google.protobuf.MethodDescriptorProto
+             * @instance
+             */
+            MethodDescriptorProto.prototype.inputType = "";
+
+            /**
+             * MethodDescriptorProto outputType.
+             * @member {string} outputType
+             * @memberof google.protobuf.MethodDescriptorProto
+             * @instance
+             */
+            MethodDescriptorProto.prototype.outputType = "";
+
+            /**
+             * MethodDescriptorProto options.
+             * @member {google.protobuf.MethodOptions.$Properties|null|undefined} options
+             * @memberof google.protobuf.MethodDescriptorProto
+             * @instance
+             */
+            MethodDescriptorProto.prototype.options = null;
+
+            /**
+             * MethodDescriptorProto clientStreaming.
+             * @member {boolean} clientStreaming
+             * @memberof google.protobuf.MethodDescriptorProto
+             * @instance
+             */
+            MethodDescriptorProto.prototype.clientStreaming = false;
+
+            /**
+             * MethodDescriptorProto serverStreaming.
+             * @member {boolean} serverStreaming
+             * @memberof google.protobuf.MethodDescriptorProto
+             * @instance
+             */
+            MethodDescriptorProto.prototype.serverStreaming = false;
+
+            /**
+             * Encodes the specified MethodDescriptorProto message. Does not implicitly {@link google.protobuf.MethodDescriptorProto.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.MethodDescriptorProto
+             * @static
+             * @param {google.protobuf.MethodDescriptorProto.$Properties} message MethodDescriptorProto message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            MethodDescriptorProto.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.name != null && $Object.hasOwnProperty.call(message, "name"))
+                    writer.uint32(/* id 1, wireType 2 =*/10).string(message.name);
+                if (message.inputType != null && $Object.hasOwnProperty.call(message, "inputType"))
+                    writer.uint32(/* id 2, wireType 2 =*/18).string(message.inputType);
+                if (message.outputType != null && $Object.hasOwnProperty.call(message, "outputType"))
+                    writer.uint32(/* id 3, wireType 2 =*/26).string(message.outputType);
+                if (message.options != null && $Object.hasOwnProperty.call(message, "options"))
+                    $root.google.protobuf.MethodOptions.encode(message.options, writer.uint32(/* id 4, wireType 2 =*/34).fork(), _depth + 1).ldelim();
+                if (message.clientStreaming != null && $Object.hasOwnProperty.call(message, "clientStreaming"))
+                    writer.uint32(/* id 5, wireType 0 =*/40).bool(message.clientStreaming);
+                if (message.serverStreaming != null && $Object.hasOwnProperty.call(message, "serverStreaming"))
+                    writer.uint32(/* id 6, wireType 0 =*/48).bool(message.serverStreaming);
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a MethodDescriptorProto message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.MethodDescriptorProto
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.MethodDescriptorProto & google.protobuf.MethodDescriptorProto.$Shape} MethodDescriptorProto
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            MethodDescriptorProto.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.MethodDescriptorProto();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            message.name = reader.string();
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 2)
+                                break;
+                            message.inputType = reader.string();
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 2)
+                                break;
+                            message.outputType = reader.string();
+                            continue;
+                        }
+                    case 4: {
+                            if (wireType !== 2)
+                                break;
+                            message.options = $root.google.protobuf.MethodOptions.decode(reader, reader.uint32(), $undefined, _depth + 1, message.options);
+                            continue;
+                        }
+                    case 5: {
+                            if (wireType !== 0)
+                                break;
+                            message.clientStreaming = reader.bool();
+                            continue;
+                        }
+                    case 6: {
+                            if (wireType !== 0)
+                                break;
+                            message.serverStreaming = reader.bool();
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            return MethodDescriptorProto;
+        })();
+
+        protobuf.FileOptions = (function() {
+
+            /**
+             * Properties of a FileOptions.
+             * @typedef {Object} google.protobuf.FileOptions.$Properties
+             * @property {string|null} [javaPackage] FileOptions javaPackage
+             * @property {string|null} [javaOuterClassname] FileOptions javaOuterClassname
+             * @property {boolean|null} [javaMultipleFiles] FileOptions javaMultipleFiles
+             * @property {boolean|null} [javaGenerateEqualsAndHash] FileOptions javaGenerateEqualsAndHash
+             * @property {boolean|null} [javaStringCheckUtf8] FileOptions javaStringCheckUtf8
+             * @property {google.protobuf.FileOptions.OptimizeMode|null} [optimizeFor] FileOptions optimizeFor
+             * @property {string|null} [goPackage] FileOptions goPackage
+             * @property {boolean|null} [ccGenericServices] FileOptions ccGenericServices
+             * @property {boolean|null} [javaGenericServices] FileOptions javaGenericServices
+             * @property {boolean|null} [pyGenericServices] FileOptions pyGenericServices
+             * @property {boolean|null} [deprecated] FileOptions deprecated
+             * @property {boolean|null} [ccEnableArenas] FileOptions ccEnableArenas
+             * @property {string|null} [objcClassPrefix] FileOptions objcClassPrefix
+             * @property {string|null} [csharpNamespace] FileOptions csharpNamespace
+             * @property {string|null} [swiftPrefix] FileOptions swiftPrefix
+             * @property {string|null} [phpClassPrefix] FileOptions phpClassPrefix
+             * @property {string|null} [phpNamespace] FileOptions phpNamespace
+             * @property {string|null} [phpMetadataNamespace] FileOptions phpMetadataNamespace
+             * @property {string|null} [rubyPackage] FileOptions rubyPackage
+             * @property {google.protobuf.FeatureSet.$Properties|null} [features] FileOptions features
+             * @property {Array.<google.protobuf.UninterpretedOption.$Properties>|null} [uninterpretedOption] FileOptions uninterpretedOption
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a FileOptions.
+             * @memberof google.protobuf
+             * @interface IFileOptions
+             * @augments google.protobuf.FileOptions.$Properties
+             * @deprecated Use google.protobuf.FileOptions.$Properties instead.
+             */
+
+            /**
+             * Shape of a FileOptions.
+             * @typedef {google.protobuf.FileOptions.$Properties} google.protobuf.FileOptions.$Shape
+             */
+
+            /**
+             * Constructs a new FileOptions.
+             * @memberof google.protobuf
+             * @classdesc Represents a FileOptions.
+             * @constructor
+             * @param {google.protobuf.FileOptions.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const FileOptions = function (properties) {
+                this.uninterpretedOption = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * FileOptions javaPackage.
+             * @member {string} javaPackage
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.javaPackage = "";
+
+            /**
+             * FileOptions javaOuterClassname.
+             * @member {string} javaOuterClassname
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.javaOuterClassname = "";
+
+            /**
+             * FileOptions javaMultipleFiles.
+             * @member {boolean} javaMultipleFiles
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.javaMultipleFiles = false;
+
+            /**
+             * FileOptions javaGenerateEqualsAndHash.
+             * @member {boolean} javaGenerateEqualsAndHash
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.javaGenerateEqualsAndHash = false;
+
+            /**
+             * FileOptions javaStringCheckUtf8.
+             * @member {boolean} javaStringCheckUtf8
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.javaStringCheckUtf8 = false;
+
+            /**
+             * FileOptions optimizeFor.
+             * @member {google.protobuf.FileOptions.OptimizeMode} optimizeFor
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.optimizeFor = 1;
+
+            /**
+             * FileOptions goPackage.
+             * @member {string} goPackage
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.goPackage = "";
+
+            /**
+             * FileOptions ccGenericServices.
+             * @member {boolean} ccGenericServices
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.ccGenericServices = false;
+
+            /**
+             * FileOptions javaGenericServices.
+             * @member {boolean} javaGenericServices
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.javaGenericServices = false;
+
+            /**
+             * FileOptions pyGenericServices.
+             * @member {boolean} pyGenericServices
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.pyGenericServices = false;
+
+            /**
+             * FileOptions deprecated.
+             * @member {boolean} deprecated
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.deprecated = false;
+
+            /**
+             * FileOptions ccEnableArenas.
+             * @member {boolean} ccEnableArenas
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.ccEnableArenas = true;
+
+            /**
+             * FileOptions objcClassPrefix.
+             * @member {string} objcClassPrefix
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.objcClassPrefix = "";
+
+            /**
+             * FileOptions csharpNamespace.
+             * @member {string} csharpNamespace
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.csharpNamespace = "";
+
+            /**
+             * FileOptions swiftPrefix.
+             * @member {string} swiftPrefix
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.swiftPrefix = "";
+
+            /**
+             * FileOptions phpClassPrefix.
+             * @member {string} phpClassPrefix
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.phpClassPrefix = "";
+
+            /**
+             * FileOptions phpNamespace.
+             * @member {string} phpNamespace
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.phpNamespace = "";
+
+            /**
+             * FileOptions phpMetadataNamespace.
+             * @member {string} phpMetadataNamespace
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.phpMetadataNamespace = "";
+
+            /**
+             * FileOptions rubyPackage.
+             * @member {string} rubyPackage
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.rubyPackage = "";
+
+            /**
+             * FileOptions features.
+             * @member {google.protobuf.FeatureSet.$Properties|null|undefined} features
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.features = null;
+
+            /**
+             * FileOptions uninterpretedOption.
+             * @member {Array.<google.protobuf.UninterpretedOption.$Properties>} uninterpretedOption
+             * @memberof google.protobuf.FileOptions
+             * @instance
+             */
+            FileOptions.prototype.uninterpretedOption = $util.emptyArray;
+
+            /**
+             * Encodes the specified FileOptions message. Does not implicitly {@link google.protobuf.FileOptions.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.FileOptions
+             * @static
+             * @param {google.protobuf.FileOptions.$Properties} message FileOptions message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            FileOptions.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.javaPackage != null && $Object.hasOwnProperty.call(message, "javaPackage"))
+                    writer.uint32(/* id 1, wireType 2 =*/10).string(message.javaPackage);
+                if (message.javaOuterClassname != null && $Object.hasOwnProperty.call(message, "javaOuterClassname"))
+                    writer.uint32(/* id 8, wireType 2 =*/66).string(message.javaOuterClassname);
+                if (message.optimizeFor != null && $Object.hasOwnProperty.call(message, "optimizeFor"))
+                    writer.uint32(/* id 9, wireType 0 =*/72).int32(message.optimizeFor);
+                if (message.javaMultipleFiles != null && $Object.hasOwnProperty.call(message, "javaMultipleFiles"))
+                    writer.uint32(/* id 10, wireType 0 =*/80).bool(message.javaMultipleFiles);
+                if (message.goPackage != null && $Object.hasOwnProperty.call(message, "goPackage"))
+                    writer.uint32(/* id 11, wireType 2 =*/90).string(message.goPackage);
+                if (message.ccGenericServices != null && $Object.hasOwnProperty.call(message, "ccGenericServices"))
+                    writer.uint32(/* id 16, wireType 0 =*/128).bool(message.ccGenericServices);
+                if (message.javaGenericServices != null && $Object.hasOwnProperty.call(message, "javaGenericServices"))
+                    writer.uint32(/* id 17, wireType 0 =*/136).bool(message.javaGenericServices);
+                if (message.pyGenericServices != null && $Object.hasOwnProperty.call(message, "pyGenericServices"))
+                    writer.uint32(/* id 18, wireType 0 =*/144).bool(message.pyGenericServices);
+                if (message.javaGenerateEqualsAndHash != null && $Object.hasOwnProperty.call(message, "javaGenerateEqualsAndHash"))
+                    writer.uint32(/* id 20, wireType 0 =*/160).bool(message.javaGenerateEqualsAndHash);
+                if (message.deprecated != null && $Object.hasOwnProperty.call(message, "deprecated"))
+                    writer.uint32(/* id 23, wireType 0 =*/184).bool(message.deprecated);
+                if (message.javaStringCheckUtf8 != null && $Object.hasOwnProperty.call(message, "javaStringCheckUtf8"))
+                    writer.uint32(/* id 27, wireType 0 =*/216).bool(message.javaStringCheckUtf8);
+                if (message.ccEnableArenas != null && $Object.hasOwnProperty.call(message, "ccEnableArenas"))
+                    writer.uint32(/* id 31, wireType 0 =*/248).bool(message.ccEnableArenas);
+                if (message.objcClassPrefix != null && $Object.hasOwnProperty.call(message, "objcClassPrefix"))
+                    writer.uint32(/* id 36, wireType 2 =*/290).string(message.objcClassPrefix);
+                if (message.csharpNamespace != null && $Object.hasOwnProperty.call(message, "csharpNamespace"))
+                    writer.uint32(/* id 37, wireType 2 =*/298).string(message.csharpNamespace);
+                if (message.swiftPrefix != null && $Object.hasOwnProperty.call(message, "swiftPrefix"))
+                    writer.uint32(/* id 39, wireType 2 =*/314).string(message.swiftPrefix);
+                if (message.phpClassPrefix != null && $Object.hasOwnProperty.call(message, "phpClassPrefix"))
+                    writer.uint32(/* id 40, wireType 2 =*/322).string(message.phpClassPrefix);
+                if (message.phpNamespace != null && $Object.hasOwnProperty.call(message, "phpNamespace"))
+                    writer.uint32(/* id 41, wireType 2 =*/330).string(message.phpNamespace);
+                if (message.phpMetadataNamespace != null && $Object.hasOwnProperty.call(message, "phpMetadataNamespace"))
+                    writer.uint32(/* id 44, wireType 2 =*/354).string(message.phpMetadataNamespace);
+                if (message.rubyPackage != null && $Object.hasOwnProperty.call(message, "rubyPackage"))
+                    writer.uint32(/* id 45, wireType 2 =*/362).string(message.rubyPackage);
+                if (message.features != null && $Object.hasOwnProperty.call(message, "features"))
+                    $root.google.protobuf.FeatureSet.encode(message.features, writer.uint32(/* id 50, wireType 2 =*/402).fork(), _depth + 1).ldelim();
+                if (message.uninterpretedOption != null && message.uninterpretedOption.length)
+                    for (let i = 0; i < message.uninterpretedOption.length; ++i)
+                        $root.google.protobuf.UninterpretedOption.encode(message.uninterpretedOption[i], writer.uint32(/* id 999, wireType 2 =*/7994).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a FileOptions message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.FileOptions
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.FileOptions & google.protobuf.FileOptions.$Shape} FileOptions
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            FileOptions.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.FileOptions();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            message.javaPackage = reader.string();
+                            continue;
+                        }
+                    case 8: {
+                            if (wireType !== 2)
+                                break;
+                            message.javaOuterClassname = reader.string();
+                            continue;
+                        }
+                    case 10: {
+                            if (wireType !== 0)
+                                break;
+                            message.javaMultipleFiles = reader.bool();
+                            continue;
+                        }
+                    case 20: {
+                            if (wireType !== 0)
+                                break;
+                            message.javaGenerateEqualsAndHash = reader.bool();
+                            continue;
+                        }
+                    case 27: {
+                            if (wireType !== 0)
+                                break;
+                            message.javaStringCheckUtf8 = reader.bool();
+                            continue;
+                        }
+                    case 9: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FileOptions.OptimizeMode[value] !== $undefined)
+                                message.optimizeFor = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 11: {
+                            if (wireType !== 2)
+                                break;
+                            message.goPackage = reader.string();
+                            continue;
+                        }
+                    case 16: {
+                            if (wireType !== 0)
+                                break;
+                            message.ccGenericServices = reader.bool();
+                            continue;
+                        }
+                    case 17: {
+                            if (wireType !== 0)
+                                break;
+                            message.javaGenericServices = reader.bool();
+                            continue;
+                        }
+                    case 18: {
+                            if (wireType !== 0)
+                                break;
+                            message.pyGenericServices = reader.bool();
+                            continue;
+                        }
+                    case 23: {
+                            if (wireType !== 0)
+                                break;
+                            message.deprecated = reader.bool();
+                            continue;
+                        }
+                    case 31: {
+                            if (wireType !== 0)
+                                break;
+                            message.ccEnableArenas = reader.bool();
+                            continue;
+                        }
+                    case 36: {
+                            if (wireType !== 2)
+                                break;
+                            message.objcClassPrefix = reader.string();
+                            continue;
+                        }
+                    case 37: {
+                            if (wireType !== 2)
+                                break;
+                            message.csharpNamespace = reader.string();
+                            continue;
+                        }
+                    case 39: {
+                            if (wireType !== 2)
+                                break;
+                            message.swiftPrefix = reader.string();
+                            continue;
+                        }
+                    case 40: {
+                            if (wireType !== 2)
+                                break;
+                            message.phpClassPrefix = reader.string();
+                            continue;
+                        }
+                    case 41: {
+                            if (wireType !== 2)
+                                break;
+                            message.phpNamespace = reader.string();
+                            continue;
+                        }
+                    case 44: {
+                            if (wireType !== 2)
+                                break;
+                            message.phpMetadataNamespace = reader.string();
+                            continue;
+                        }
+                    case 45: {
+                            if (wireType !== 2)
+                                break;
+                            message.rubyPackage = reader.string();
+                            continue;
+                        }
+                    case 50: {
+                            if (wireType !== 2)
+                                break;
+                            message.features = $root.google.protobuf.FeatureSet.decode(reader, reader.uint32(), $undefined, _depth + 1, message.features);
+                            continue;
+                        }
+                    case 999: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.uninterpretedOption && message.uninterpretedOption.length))
+                                message.uninterpretedOption = [];
+                            message.uninterpretedOption.push($root.google.protobuf.UninterpretedOption.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            /**
+             * OptimizeMode enum.
+             * @name google.protobuf.FileOptions.OptimizeMode
+             * @enum {number}
+             * @property {number} SPEED=1 SPEED value
+             * @property {number} CODE_SIZE=2 CODE_SIZE value
+             * @property {number} LITE_RUNTIME=3 LITE_RUNTIME value
+             */
+            FileOptions.OptimizeMode = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[1] = "SPEED"] = 1;
+                values[valuesById[2] = "CODE_SIZE"] = 2;
+                values[valuesById[3] = "LITE_RUNTIME"] = 3;
+                return values;
+            })();
+
+            return FileOptions;
+        })();
+
+        protobuf.MessageOptions = (function() {
+
+            /**
+             * Properties of a MessageOptions.
+             * @typedef {Object} google.protobuf.MessageOptions.$Properties
+             * @property {boolean|null} [messageSetWireFormat] MessageOptions messageSetWireFormat
+             * @property {boolean|null} [noStandardDescriptorAccessor] MessageOptions noStandardDescriptorAccessor
+             * @property {boolean|null} [deprecated] MessageOptions deprecated
+             * @property {boolean|null} [mapEntry] MessageOptions mapEntry
+             * @property {boolean|null} [deprecatedLegacyJsonFieldConflicts] MessageOptions deprecatedLegacyJsonFieldConflicts
+             * @property {google.protobuf.FeatureSet.$Properties|null} [features] MessageOptions features
+             * @property {Array.<google.protobuf.UninterpretedOption.$Properties>|null} [uninterpretedOption] MessageOptions uninterpretedOption
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a MessageOptions.
+             * @memberof google.protobuf
+             * @interface IMessageOptions
+             * @augments google.protobuf.MessageOptions.$Properties
+             * @deprecated Use google.protobuf.MessageOptions.$Properties instead.
+             */
+
+            /**
+             * Shape of a MessageOptions.
+             * @typedef {google.protobuf.MessageOptions.$Properties} google.protobuf.MessageOptions.$Shape
+             */
+
+            /**
+             * Constructs a new MessageOptions.
+             * @memberof google.protobuf
+             * @classdesc Represents a MessageOptions.
+             * @constructor
+             * @param {google.protobuf.MessageOptions.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const MessageOptions = function (properties) {
+                this.uninterpretedOption = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * MessageOptions messageSetWireFormat.
+             * @member {boolean} messageSetWireFormat
+             * @memberof google.protobuf.MessageOptions
+             * @instance
+             */
+            MessageOptions.prototype.messageSetWireFormat = false;
+
+            /**
+             * MessageOptions noStandardDescriptorAccessor.
+             * @member {boolean} noStandardDescriptorAccessor
+             * @memberof google.protobuf.MessageOptions
+             * @instance
+             */
+            MessageOptions.prototype.noStandardDescriptorAccessor = false;
+
+            /**
+             * MessageOptions deprecated.
+             * @member {boolean} deprecated
+             * @memberof google.protobuf.MessageOptions
+             * @instance
+             */
+            MessageOptions.prototype.deprecated = false;
+
+            /**
+             * MessageOptions mapEntry.
+             * @member {boolean} mapEntry
+             * @memberof google.protobuf.MessageOptions
+             * @instance
+             */
+            MessageOptions.prototype.mapEntry = false;
+
+            /**
+             * MessageOptions deprecatedLegacyJsonFieldConflicts.
+             * @member {boolean} deprecatedLegacyJsonFieldConflicts
+             * @memberof google.protobuf.MessageOptions
+             * @instance
+             */
+            MessageOptions.prototype.deprecatedLegacyJsonFieldConflicts = false;
+
+            /**
+             * MessageOptions features.
+             * @member {google.protobuf.FeatureSet.$Properties|null|undefined} features
+             * @memberof google.protobuf.MessageOptions
+             * @instance
+             */
+            MessageOptions.prototype.features = null;
+
+            /**
+             * MessageOptions uninterpretedOption.
+             * @member {Array.<google.protobuf.UninterpretedOption.$Properties>} uninterpretedOption
+             * @memberof google.protobuf.MessageOptions
+             * @instance
+             */
+            MessageOptions.prototype.uninterpretedOption = $util.emptyArray;
+
+            /**
+             * Encodes the specified MessageOptions message. Does not implicitly {@link google.protobuf.MessageOptions.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.MessageOptions
+             * @static
+             * @param {google.protobuf.MessageOptions.$Properties} message MessageOptions message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            MessageOptions.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.messageSetWireFormat != null && $Object.hasOwnProperty.call(message, "messageSetWireFormat"))
+                    writer.uint32(/* id 1, wireType 0 =*/8).bool(message.messageSetWireFormat);
+                if (message.noStandardDescriptorAccessor != null && $Object.hasOwnProperty.call(message, "noStandardDescriptorAccessor"))
+                    writer.uint32(/* id 2, wireType 0 =*/16).bool(message.noStandardDescriptorAccessor);
+                if (message.deprecated != null && $Object.hasOwnProperty.call(message, "deprecated"))
+                    writer.uint32(/* id 3, wireType 0 =*/24).bool(message.deprecated);
+                if (message.mapEntry != null && $Object.hasOwnProperty.call(message, "mapEntry"))
+                    writer.uint32(/* id 7, wireType 0 =*/56).bool(message.mapEntry);
+                if (message.deprecatedLegacyJsonFieldConflicts != null && $Object.hasOwnProperty.call(message, "deprecatedLegacyJsonFieldConflicts"))
+                    writer.uint32(/* id 11, wireType 0 =*/88).bool(message.deprecatedLegacyJsonFieldConflicts);
+                if (message.features != null && $Object.hasOwnProperty.call(message, "features"))
+                    $root.google.protobuf.FeatureSet.encode(message.features, writer.uint32(/* id 12, wireType 2 =*/98).fork(), _depth + 1).ldelim();
+                if (message.uninterpretedOption != null && message.uninterpretedOption.length)
+                    for (let i = 0; i < message.uninterpretedOption.length; ++i)
+                        $root.google.protobuf.UninterpretedOption.encode(message.uninterpretedOption[i], writer.uint32(/* id 999, wireType 2 =*/7994).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a MessageOptions message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.MessageOptions
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.MessageOptions & google.protobuf.MessageOptions.$Shape} MessageOptions
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            MessageOptions.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.MessageOptions();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 0)
+                                break;
+                            message.messageSetWireFormat = reader.bool();
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 0)
+                                break;
+                            message.noStandardDescriptorAccessor = reader.bool();
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 0)
+                                break;
+                            message.deprecated = reader.bool();
+                            continue;
+                        }
+                    case 7: {
+                            if (wireType !== 0)
+                                break;
+                            message.mapEntry = reader.bool();
+                            continue;
+                        }
+                    case 11: {
+                            if (wireType !== 0)
+                                break;
+                            message.deprecatedLegacyJsonFieldConflicts = reader.bool();
+                            continue;
+                        }
+                    case 12: {
+                            if (wireType !== 2)
+                                break;
+                            message.features = $root.google.protobuf.FeatureSet.decode(reader, reader.uint32(), $undefined, _depth + 1, message.features);
+                            continue;
+                        }
+                    case 999: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.uninterpretedOption && message.uninterpretedOption.length))
+                                message.uninterpretedOption = [];
+                            message.uninterpretedOption.push($root.google.protobuf.UninterpretedOption.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            return MessageOptions;
+        })();
+
+        protobuf.FieldOptions = (function() {
+
+            /**
+             * Properties of a FieldOptions.
+             * @typedef {Object} google.protobuf.FieldOptions.$Properties
+             * @property {google.protobuf.FieldOptions.CType|null} [ctype] FieldOptions ctype
+             * @property {boolean|null} [packed] FieldOptions packed
+             * @property {google.protobuf.FieldOptions.JSType|null} [jstype] FieldOptions jstype
+             * @property {boolean|null} [lazy] FieldOptions lazy
+             * @property {boolean|null} [unverifiedLazy] FieldOptions unverifiedLazy
+             * @property {boolean|null} [deprecated] FieldOptions deprecated
+             * @property {boolean|null} [weak] FieldOptions weak
+             * @property {boolean|null} [debugRedact] FieldOptions debugRedact
+             * @property {google.protobuf.FieldOptions.OptionRetention|null} [retention] FieldOptions retention
+             * @property {Array.<google.protobuf.FieldOptions.OptionTargetType>|null} [targets] FieldOptions targets
+             * @property {Array.<google.protobuf.FieldOptions.EditionDefault.$Properties>|null} [editionDefaults] FieldOptions editionDefaults
+             * @property {google.protobuf.FeatureSet.$Properties|null} [features] FieldOptions features
+             * @property {google.protobuf.FieldOptions.FeatureSupport.$Properties|null} [featureSupport] FieldOptions featureSupport
+             * @property {Array.<google.protobuf.UninterpretedOption.$Properties>|null} [uninterpretedOption] FieldOptions uninterpretedOption
+             * @property {easytier.FlagMeta.$Properties|null} [".easytier.flag"] FieldOptions .easytier.flag
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a FieldOptions.
+             * @memberof google.protobuf
+             * @interface IFieldOptions
+             * @augments google.protobuf.FieldOptions.$Properties
+             * @deprecated Use google.protobuf.FieldOptions.$Properties instead.
+             */
+
+            /**
+             * Shape of a FieldOptions.
+             * @typedef {google.protobuf.FieldOptions.$Properties} google.protobuf.FieldOptions.$Shape
+             */
+
+            /**
+             * Constructs a new FieldOptions.
+             * @memberof google.protobuf
+             * @classdesc Represents a FieldOptions.
+             * @constructor
+             * @param {google.protobuf.FieldOptions.$Properties=} [properties] Properties to set
+             * @property {easytier.FlagMeta.$Properties|null} [".easytier.flag"] FieldOptions .easytier.flag
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const FieldOptions = function (properties) {
+                this.targets = [];
+                this.editionDefaults = [];
+                this.uninterpretedOption = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * FieldOptions ctype.
+             * @member {google.protobuf.FieldOptions.CType} ctype
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.ctype = 0;
+
+            /**
+             * FieldOptions packed.
+             * @member {boolean} packed
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.packed = false;
+
+            /**
+             * FieldOptions jstype.
+             * @member {google.protobuf.FieldOptions.JSType} jstype
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.jstype = 0;
+
+            /**
+             * FieldOptions lazy.
+             * @member {boolean} lazy
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.lazy = false;
+
+            /**
+             * FieldOptions unverifiedLazy.
+             * @member {boolean} unverifiedLazy
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.unverifiedLazy = false;
+
+            /**
+             * FieldOptions deprecated.
+             * @member {boolean} deprecated
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.deprecated = false;
+
+            /**
+             * FieldOptions weak.
+             * @member {boolean} weak
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.weak = false;
+
+            /**
+             * FieldOptions debugRedact.
+             * @member {boolean} debugRedact
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.debugRedact = false;
+
+            /**
+             * FieldOptions retention.
+             * @member {google.protobuf.FieldOptions.OptionRetention} retention
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.retention = 0;
+
+            /**
+             * FieldOptions targets.
+             * @member {Array.<google.protobuf.FieldOptions.OptionTargetType>} targets
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.targets = $util.emptyArray;
+
+            /**
+             * FieldOptions editionDefaults.
+             * @member {Array.<google.protobuf.FieldOptions.EditionDefault.$Properties>} editionDefaults
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.editionDefaults = $util.emptyArray;
+
+            /**
+             * FieldOptions features.
+             * @member {google.protobuf.FeatureSet.$Properties|null|undefined} features
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.features = null;
+
+            /**
+             * FieldOptions featureSupport.
+             * @member {google.protobuf.FieldOptions.FeatureSupport.$Properties|null|undefined} featureSupport
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.featureSupport = null;
+
+            /**
+             * FieldOptions uninterpretedOption.
+             * @member {Array.<google.protobuf.UninterpretedOption.$Properties>} uninterpretedOption
+             * @memberof google.protobuf.FieldOptions
+             * @instance
+             */
+            FieldOptions.prototype.uninterpretedOption = $util.emptyArray;
+
+            FieldOptions.prototype[".easytier.flag"] = null;
+
+            /**
+             * Encodes the specified FieldOptions message. Does not implicitly {@link google.protobuf.FieldOptions.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.FieldOptions
+             * @static
+             * @param {google.protobuf.FieldOptions.$Properties} message FieldOptions message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            FieldOptions.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.ctype != null && $Object.hasOwnProperty.call(message, "ctype"))
+                    writer.uint32(/* id 1, wireType 0 =*/8).int32(message.ctype);
+                if (message.packed != null && $Object.hasOwnProperty.call(message, "packed"))
+                    writer.uint32(/* id 2, wireType 0 =*/16).bool(message.packed);
+                if (message.deprecated != null && $Object.hasOwnProperty.call(message, "deprecated"))
+                    writer.uint32(/* id 3, wireType 0 =*/24).bool(message.deprecated);
+                if (message.lazy != null && $Object.hasOwnProperty.call(message, "lazy"))
+                    writer.uint32(/* id 5, wireType 0 =*/40).bool(message.lazy);
+                if (message.jstype != null && $Object.hasOwnProperty.call(message, "jstype"))
+                    writer.uint32(/* id 6, wireType 0 =*/48).int32(message.jstype);
+                if (message.weak != null && $Object.hasOwnProperty.call(message, "weak"))
+                    writer.uint32(/* id 10, wireType 0 =*/80).bool(message.weak);
+                if (message.unverifiedLazy != null && $Object.hasOwnProperty.call(message, "unverifiedLazy"))
+                    writer.uint32(/* id 15, wireType 0 =*/120).bool(message.unverifiedLazy);
+                if (message.debugRedact != null && $Object.hasOwnProperty.call(message, "debugRedact"))
+                    writer.uint32(/* id 16, wireType 0 =*/128).bool(message.debugRedact);
+                if (message.retention != null && $Object.hasOwnProperty.call(message, "retention"))
+                    writer.uint32(/* id 17, wireType 0 =*/136).int32(message.retention);
+                if (message.targets != null && message.targets.length)
+                    for (let i = 0; i < message.targets.length; ++i)
+                        writer.uint32(/* id 19, wireType 0 =*/152).int32(message.targets[i]);
+                if (message.editionDefaults != null && message.editionDefaults.length)
+                    for (let i = 0; i < message.editionDefaults.length; ++i)
+                        $root.google.protobuf.FieldOptions.EditionDefault.encode(message.editionDefaults[i], writer.uint32(/* id 20, wireType 2 =*/162).fork(), _depth + 1).ldelim();
+                if (message.features != null && $Object.hasOwnProperty.call(message, "features"))
+                    $root.google.protobuf.FeatureSet.encode(message.features, writer.uint32(/* id 21, wireType 2 =*/170).fork(), _depth + 1).ldelim();
+                if (message.featureSupport != null && $Object.hasOwnProperty.call(message, "featureSupport"))
+                    $root.google.protobuf.FieldOptions.FeatureSupport.encode(message.featureSupport, writer.uint32(/* id 22, wireType 2 =*/178).fork(), _depth + 1).ldelim();
+                if (message.uninterpretedOption != null && message.uninterpretedOption.length)
+                    for (let i = 0; i < message.uninterpretedOption.length; ++i)
+                        $root.google.protobuf.UninterpretedOption.encode(message.uninterpretedOption[i], writer.uint32(/* id 999, wireType 2 =*/7994).fork(), _depth + 1).ldelim();
+                if (message[".easytier.flag"] != null && $Object.hasOwnProperty.call(message, ".easytier.flag"))
+                    $root.easytier.FlagMeta.encode(message[".easytier.flag"], writer.uint32(/* id 50001, wireType 2 =*/400010).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a FieldOptions message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.FieldOptions
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.FieldOptions & google.protobuf.FieldOptions.$Shape} FieldOptions
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            FieldOptions.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.FieldOptions();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FieldOptions.CType[value] !== $undefined)
+                                message.ctype = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 0)
+                                break;
+                            message.packed = reader.bool();
+                            continue;
+                        }
+                    case 6: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FieldOptions.JSType[value] !== $undefined)
+                                message.jstype = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 5: {
+                            if (wireType !== 0)
+                                break;
+                            message.lazy = reader.bool();
+                            continue;
+                        }
+                    case 15: {
+                            if (wireType !== 0)
+                                break;
+                            message.unverifiedLazy = reader.bool();
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 0)
+                                break;
+                            message.deprecated = reader.bool();
+                            continue;
+                        }
+                    case 10: {
+                            if (wireType !== 0)
+                                break;
+                            message.weak = reader.bool();
+                            continue;
+                        }
+                    case 16: {
+                            if (wireType !== 0)
+                                break;
+                            message.debugRedact = reader.bool();
+                            continue;
+                        }
+                    case 17: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FieldOptions.OptionRetention[value] !== $undefined)
+                                message.retention = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 19: {
+                            if (wireType === 2) {
+                                let end2 = reader.uint32() + reader.pos;
+                                if (end2 > reader.len)
+                                    throw $RangeError("index out of range");
+                                reader.len = end2;
+                                while (reader.pos < end2) {
+                                    start = reader.pos;
+                                    value = reader.int32();
+                                    if ($root.google.protobuf.FieldOptions.OptionTargetType[value] !== $undefined) {
+                                        if (!(message.targets && message.targets.length))
+                                            message.targets = [];
+                                        message.targets.push(value);
+                                    } else if (!reader.discardUnknown) {
+                                        $util.makeProp(message, "$unknowns", false);
+                                        (message.$unknowns || (message.$unknowns = [])).push($util.rawField(19, 0, reader.raw(start, reader.pos)));
+                                    }
+                                }
+                                if (reader.pos !== end2)
+                                    throw $RangeError("index out of range");
+                                reader.len = end;
+                                continue;
+                            }
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FieldOptions.OptionTargetType[value] !== $undefined) {
+                                if (!(message.targets && message.targets.length))
+                                    message.targets = [];
+                                message.targets.push(value);
+                            } else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 20: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.editionDefaults && message.editionDefaults.length))
+                                message.editionDefaults = [];
+                            message.editionDefaults.push($root.google.protobuf.FieldOptions.EditionDefault.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 21: {
+                            if (wireType !== 2)
+                                break;
+                            message.features = $root.google.protobuf.FeatureSet.decode(reader, reader.uint32(), $undefined, _depth + 1, message.features);
+                            continue;
+                        }
+                    case 22: {
+                            if (wireType !== 2)
+                                break;
+                            message.featureSupport = $root.google.protobuf.FieldOptions.FeatureSupport.decode(reader, reader.uint32(), $undefined, _depth + 1, message.featureSupport);
+                            continue;
+                        }
+                    case 999: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.uninterpretedOption && message.uninterpretedOption.length))
+                                message.uninterpretedOption = [];
+                            message.uninterpretedOption.push($root.google.protobuf.UninterpretedOption.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 50001: {
+                            if (wireType !== 2)
+                                break;
+                            message[".easytier.flag"] = $root.easytier.FlagMeta.decode(reader, reader.uint32(), $undefined, _depth + 1, message[".easytier.flag"]);
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            /**
+             * CType enum.
+             * @name google.protobuf.FieldOptions.CType
+             * @enum {number}
+             * @property {number} STRING=0 STRING value
+             * @property {number} CORD=1 CORD value
+             * @property {number} STRING_PIECE=2 STRING_PIECE value
+             */
+            FieldOptions.CType = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "STRING"] = 0;
+                values[valuesById[1] = "CORD"] = 1;
+                values[valuesById[2] = "STRING_PIECE"] = 2;
+                return values;
+            })();
+
+            /**
+             * JSType enum.
+             * @name google.protobuf.FieldOptions.JSType
+             * @enum {number}
+             * @property {number} JS_NORMAL=0 JS_NORMAL value
+             * @property {number} JS_STRING=1 JS_STRING value
+             * @property {number} JS_NUMBER=2 JS_NUMBER value
+             */
+            FieldOptions.JSType = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "JS_NORMAL"] = 0;
+                values[valuesById[1] = "JS_STRING"] = 1;
+                values[valuesById[2] = "JS_NUMBER"] = 2;
+                return values;
+            })();
+
+            /**
+             * OptionRetention enum.
+             * @name google.protobuf.FieldOptions.OptionRetention
+             * @enum {number}
+             * @property {number} RETENTION_UNKNOWN=0 RETENTION_UNKNOWN value
+             * @property {number} RETENTION_RUNTIME=1 RETENTION_RUNTIME value
+             * @property {number} RETENTION_SOURCE=2 RETENTION_SOURCE value
+             */
+            FieldOptions.OptionRetention = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "RETENTION_UNKNOWN"] = 0;
+                values[valuesById[1] = "RETENTION_RUNTIME"] = 1;
+                values[valuesById[2] = "RETENTION_SOURCE"] = 2;
+                return values;
+            })();
+
+            /**
+             * OptionTargetType enum.
+             * @name google.protobuf.FieldOptions.OptionTargetType
+             * @enum {number}
+             * @property {number} TARGET_TYPE_UNKNOWN=0 TARGET_TYPE_UNKNOWN value
+             * @property {number} TARGET_TYPE_FILE=1 TARGET_TYPE_FILE value
+             * @property {number} TARGET_TYPE_EXTENSION_RANGE=2 TARGET_TYPE_EXTENSION_RANGE value
+             * @property {number} TARGET_TYPE_MESSAGE=3 TARGET_TYPE_MESSAGE value
+             * @property {number} TARGET_TYPE_FIELD=4 TARGET_TYPE_FIELD value
+             * @property {number} TARGET_TYPE_ONEOF=5 TARGET_TYPE_ONEOF value
+             * @property {number} TARGET_TYPE_ENUM=6 TARGET_TYPE_ENUM value
+             * @property {number} TARGET_TYPE_ENUM_ENTRY=7 TARGET_TYPE_ENUM_ENTRY value
+             * @property {number} TARGET_TYPE_SERVICE=8 TARGET_TYPE_SERVICE value
+             * @property {number} TARGET_TYPE_METHOD=9 TARGET_TYPE_METHOD value
+             */
+            FieldOptions.OptionTargetType = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "TARGET_TYPE_UNKNOWN"] = 0;
+                values[valuesById[1] = "TARGET_TYPE_FILE"] = 1;
+                values[valuesById[2] = "TARGET_TYPE_EXTENSION_RANGE"] = 2;
+                values[valuesById[3] = "TARGET_TYPE_MESSAGE"] = 3;
+                values[valuesById[4] = "TARGET_TYPE_FIELD"] = 4;
+                values[valuesById[5] = "TARGET_TYPE_ONEOF"] = 5;
+                values[valuesById[6] = "TARGET_TYPE_ENUM"] = 6;
+                values[valuesById[7] = "TARGET_TYPE_ENUM_ENTRY"] = 7;
+                values[valuesById[8] = "TARGET_TYPE_SERVICE"] = 8;
+                values[valuesById[9] = "TARGET_TYPE_METHOD"] = 9;
+                return values;
+            })();
+
+            FieldOptions.EditionDefault = (function() {
+
+                /**
+                 * Properties of an EditionDefault.
+                 * @typedef {Object} google.protobuf.FieldOptions.EditionDefault.$Properties
+                 * @property {google.protobuf.Edition|null} [edition] EditionDefault edition
+                 * @property {string|null} [value] EditionDefault value
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+
+                /**
+                 * Properties of an EditionDefault.
+                 * @memberof google.protobuf.FieldOptions
+                 * @interface IEditionDefault
+                 * @augments google.protobuf.FieldOptions.EditionDefault.$Properties
+                 * @deprecated Use google.protobuf.FieldOptions.EditionDefault.$Properties instead.
+                 */
+
+                /**
+                 * Shape of an EditionDefault.
+                 * @typedef {google.protobuf.FieldOptions.EditionDefault.$Properties} google.protobuf.FieldOptions.EditionDefault.$Shape
+                 */
+
+                /**
+                 * Constructs a new EditionDefault.
+                 * @memberof google.protobuf.FieldOptions
+                 * @classdesc Represents an EditionDefault.
+                 * @constructor
+                 * @param {google.protobuf.FieldOptions.EditionDefault.$Properties=} [properties] Properties to set
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+                const EditionDefault = function (properties) {
+                    if (properties)
+                        for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                /**
+                 * EditionDefault edition.
+                 * @member {google.protobuf.Edition} edition
+                 * @memberof google.protobuf.FieldOptions.EditionDefault
+                 * @instance
+                 */
+                EditionDefault.prototype.edition = 0;
+
+                /**
+                 * EditionDefault value.
+                 * @member {string} value
+                 * @memberof google.protobuf.FieldOptions.EditionDefault
+                 * @instance
+                 */
+                EditionDefault.prototype.value = "";
+
+                /**
+                 * Encodes the specified EditionDefault message. Does not implicitly {@link google.protobuf.FieldOptions.EditionDefault.verify|verify} messages.
+                 * @function encode
+                 * @memberof google.protobuf.FieldOptions.EditionDefault
+                 * @static
+                 * @param {google.protobuf.FieldOptions.EditionDefault.$Properties} message EditionDefault message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                EditionDefault.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.value != null && $Object.hasOwnProperty.call(message, "value"))
+                        writer.uint32(/* id 2, wireType 2 =*/18).string(message.value);
+                    if (message.edition != null && $Object.hasOwnProperty.call(message, "edition"))
+                        writer.uint32(/* id 3, wireType 0 =*/24).int32(message.edition);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (let i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                /**
+                 * Decodes an EditionDefault message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof google.protobuf.FieldOptions.EditionDefault
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {google.protobuf.FieldOptions.EditionDefault & google.protobuf.FieldOptions.EditionDefault.$Shape} EditionDefault
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                EditionDefault.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    let end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.google.protobuf.FieldOptions.EditionDefault();
+                    while (reader.pos < end) {
+                        let start = reader.pos;
+                        let tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        let wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 3: {
+                                if (wireType !== 0)
+                                    break;
+                                value = reader.int32();
+                                if ($root.google.protobuf.Edition[value] !== $undefined)
+                                    message.edition = value;
+                                else if (!reader.discardUnknown) {
+                                    $util.makeProp(message, "$unknowns", false);
+                                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                                }
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 2)
+                                    break;
+                                message.value = reader.string();
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                return EditionDefault;
+            })();
+
+            FieldOptions.FeatureSupport = (function() {
+
+                /**
+                 * Properties of a FeatureSupport.
+                 * @typedef {Object} google.protobuf.FieldOptions.FeatureSupport.$Properties
+                 * @property {google.protobuf.Edition|null} [editionIntroduced] FeatureSupport editionIntroduced
+                 * @property {google.protobuf.Edition|null} [editionDeprecated] FeatureSupport editionDeprecated
+                 * @property {string|null} [deprecationWarning] FeatureSupport deprecationWarning
+                 * @property {google.protobuf.Edition|null} [editionRemoved] FeatureSupport editionRemoved
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+
+                /**
+                 * Properties of a FeatureSupport.
+                 * @memberof google.protobuf.FieldOptions
+                 * @interface IFeatureSupport
+                 * @augments google.protobuf.FieldOptions.FeatureSupport.$Properties
+                 * @deprecated Use google.protobuf.FieldOptions.FeatureSupport.$Properties instead.
+                 */
+
+                /**
+                 * Shape of a FeatureSupport.
+                 * @typedef {google.protobuf.FieldOptions.FeatureSupport.$Properties} google.protobuf.FieldOptions.FeatureSupport.$Shape
+                 */
+
+                /**
+                 * Constructs a new FeatureSupport.
+                 * @memberof google.protobuf.FieldOptions
+                 * @classdesc Represents a FeatureSupport.
+                 * @constructor
+                 * @param {google.protobuf.FieldOptions.FeatureSupport.$Properties=} [properties] Properties to set
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+                const FeatureSupport = function (properties) {
+                    if (properties)
+                        for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                /**
+                 * FeatureSupport editionIntroduced.
+                 * @member {google.protobuf.Edition} editionIntroduced
+                 * @memberof google.protobuf.FieldOptions.FeatureSupport
+                 * @instance
+                 */
+                FeatureSupport.prototype.editionIntroduced = 0;
+
+                /**
+                 * FeatureSupport editionDeprecated.
+                 * @member {google.protobuf.Edition} editionDeprecated
+                 * @memberof google.protobuf.FieldOptions.FeatureSupport
+                 * @instance
+                 */
+                FeatureSupport.prototype.editionDeprecated = 0;
+
+                /**
+                 * FeatureSupport deprecationWarning.
+                 * @member {string} deprecationWarning
+                 * @memberof google.protobuf.FieldOptions.FeatureSupport
+                 * @instance
+                 */
+                FeatureSupport.prototype.deprecationWarning = "";
+
+                /**
+                 * FeatureSupport editionRemoved.
+                 * @member {google.protobuf.Edition} editionRemoved
+                 * @memberof google.protobuf.FieldOptions.FeatureSupport
+                 * @instance
+                 */
+                FeatureSupport.prototype.editionRemoved = 0;
+
+                /**
+                 * Encodes the specified FeatureSupport message. Does not implicitly {@link google.protobuf.FieldOptions.FeatureSupport.verify|verify} messages.
+                 * @function encode
+                 * @memberof google.protobuf.FieldOptions.FeatureSupport
+                 * @static
+                 * @param {google.protobuf.FieldOptions.FeatureSupport.$Properties} message FeatureSupport message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                FeatureSupport.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.editionIntroduced != null && $Object.hasOwnProperty.call(message, "editionIntroduced"))
+                        writer.uint32(/* id 1, wireType 0 =*/8).int32(message.editionIntroduced);
+                    if (message.editionDeprecated != null && $Object.hasOwnProperty.call(message, "editionDeprecated"))
+                        writer.uint32(/* id 2, wireType 0 =*/16).int32(message.editionDeprecated);
+                    if (message.deprecationWarning != null && $Object.hasOwnProperty.call(message, "deprecationWarning"))
+                        writer.uint32(/* id 3, wireType 2 =*/26).string(message.deprecationWarning);
+                    if (message.editionRemoved != null && $Object.hasOwnProperty.call(message, "editionRemoved"))
+                        writer.uint32(/* id 4, wireType 0 =*/32).int32(message.editionRemoved);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (let i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                /**
+                 * Decodes a FeatureSupport message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof google.protobuf.FieldOptions.FeatureSupport
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {google.protobuf.FieldOptions.FeatureSupport & google.protobuf.FieldOptions.FeatureSupport.$Shape} FeatureSupport
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                FeatureSupport.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    let end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.google.protobuf.FieldOptions.FeatureSupport();
+                    while (reader.pos < end) {
+                        let start = reader.pos;
+                        let tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        let wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 0)
+                                    break;
+                                value = reader.int32();
+                                if ($root.google.protobuf.Edition[value] !== $undefined)
+                                    message.editionIntroduced = value;
+                                else if (!reader.discardUnknown) {
+                                    $util.makeProp(message, "$unknowns", false);
+                                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                                }
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 0)
+                                    break;
+                                value = reader.int32();
+                                if ($root.google.protobuf.Edition[value] !== $undefined)
+                                    message.editionDeprecated = value;
+                                else if (!reader.discardUnknown) {
+                                    $util.makeProp(message, "$unknowns", false);
+                                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                                }
+                                continue;
+                            }
+                        case 3: {
+                                if (wireType !== 2)
+                                    break;
+                                message.deprecationWarning = reader.string();
+                                continue;
+                            }
+                        case 4: {
+                                if (wireType !== 0)
+                                    break;
+                                value = reader.int32();
+                                if ($root.google.protobuf.Edition[value] !== $undefined)
+                                    message.editionRemoved = value;
+                                else if (!reader.discardUnknown) {
+                                    $util.makeProp(message, "$unknowns", false);
+                                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                                }
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                return FeatureSupport;
+            })();
+
+            return FieldOptions;
+        })();
+
+        protobuf.OneofOptions = (function() {
+
+            /**
+             * Properties of a OneofOptions.
+             * @typedef {Object} google.protobuf.OneofOptions.$Properties
+             * @property {google.protobuf.FeatureSet.$Properties|null} [features] OneofOptions features
+             * @property {Array.<google.protobuf.UninterpretedOption.$Properties>|null} [uninterpretedOption] OneofOptions uninterpretedOption
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a OneofOptions.
+             * @memberof google.protobuf
+             * @interface IOneofOptions
+             * @augments google.protobuf.OneofOptions.$Properties
+             * @deprecated Use google.protobuf.OneofOptions.$Properties instead.
+             */
+
+            /**
+             * Shape of a OneofOptions.
+             * @typedef {google.protobuf.OneofOptions.$Properties} google.protobuf.OneofOptions.$Shape
+             */
+
+            /**
+             * Constructs a new OneofOptions.
+             * @memberof google.protobuf
+             * @classdesc Represents a OneofOptions.
+             * @constructor
+             * @param {google.protobuf.OneofOptions.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const OneofOptions = function (properties) {
+                this.uninterpretedOption = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * OneofOptions features.
+             * @member {google.protobuf.FeatureSet.$Properties|null|undefined} features
+             * @memberof google.protobuf.OneofOptions
+             * @instance
+             */
+            OneofOptions.prototype.features = null;
+
+            /**
+             * OneofOptions uninterpretedOption.
+             * @member {Array.<google.protobuf.UninterpretedOption.$Properties>} uninterpretedOption
+             * @memberof google.protobuf.OneofOptions
+             * @instance
+             */
+            OneofOptions.prototype.uninterpretedOption = $util.emptyArray;
+
+            /**
+             * Encodes the specified OneofOptions message. Does not implicitly {@link google.protobuf.OneofOptions.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.OneofOptions
+             * @static
+             * @param {google.protobuf.OneofOptions.$Properties} message OneofOptions message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            OneofOptions.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.features != null && $Object.hasOwnProperty.call(message, "features"))
+                    $root.google.protobuf.FeatureSet.encode(message.features, writer.uint32(/* id 1, wireType 2 =*/10).fork(), _depth + 1).ldelim();
+                if (message.uninterpretedOption != null && message.uninterpretedOption.length)
+                    for (let i = 0; i < message.uninterpretedOption.length; ++i)
+                        $root.google.protobuf.UninterpretedOption.encode(message.uninterpretedOption[i], writer.uint32(/* id 999, wireType 2 =*/7994).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a OneofOptions message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.OneofOptions
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.OneofOptions & google.protobuf.OneofOptions.$Shape} OneofOptions
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            OneofOptions.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.OneofOptions();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            message.features = $root.google.protobuf.FeatureSet.decode(reader, reader.uint32(), $undefined, _depth + 1, message.features);
+                            continue;
+                        }
+                    case 999: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.uninterpretedOption && message.uninterpretedOption.length))
+                                message.uninterpretedOption = [];
+                            message.uninterpretedOption.push($root.google.protobuf.UninterpretedOption.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            return OneofOptions;
+        })();
+
+        protobuf.EnumOptions = (function() {
+
+            /**
+             * Properties of an EnumOptions.
+             * @typedef {Object} google.protobuf.EnumOptions.$Properties
+             * @property {boolean|null} [allowAlias] EnumOptions allowAlias
+             * @property {boolean|null} [deprecated] EnumOptions deprecated
+             * @property {boolean|null} [deprecatedLegacyJsonFieldConflicts] EnumOptions deprecatedLegacyJsonFieldConflicts
+             * @property {google.protobuf.FeatureSet.$Properties|null} [features] EnumOptions features
+             * @property {Array.<google.protobuf.UninterpretedOption.$Properties>|null} [uninterpretedOption] EnumOptions uninterpretedOption
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of an EnumOptions.
+             * @memberof google.protobuf
+             * @interface IEnumOptions
+             * @augments google.protobuf.EnumOptions.$Properties
+             * @deprecated Use google.protobuf.EnumOptions.$Properties instead.
+             */
+
+            /**
+             * Shape of an EnumOptions.
+             * @typedef {google.protobuf.EnumOptions.$Properties} google.protobuf.EnumOptions.$Shape
+             */
+
+            /**
+             * Constructs a new EnumOptions.
+             * @memberof google.protobuf
+             * @classdesc Represents an EnumOptions.
+             * @constructor
+             * @param {google.protobuf.EnumOptions.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const EnumOptions = function (properties) {
+                this.uninterpretedOption = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * EnumOptions allowAlias.
+             * @member {boolean} allowAlias
+             * @memberof google.protobuf.EnumOptions
+             * @instance
+             */
+            EnumOptions.prototype.allowAlias = false;
+
+            /**
+             * EnumOptions deprecated.
+             * @member {boolean} deprecated
+             * @memberof google.protobuf.EnumOptions
+             * @instance
+             */
+            EnumOptions.prototype.deprecated = false;
+
+            /**
+             * EnumOptions deprecatedLegacyJsonFieldConflicts.
+             * @member {boolean} deprecatedLegacyJsonFieldConflicts
+             * @memberof google.protobuf.EnumOptions
+             * @instance
+             */
+            EnumOptions.prototype.deprecatedLegacyJsonFieldConflicts = false;
+
+            /**
+             * EnumOptions features.
+             * @member {google.protobuf.FeatureSet.$Properties|null|undefined} features
+             * @memberof google.protobuf.EnumOptions
+             * @instance
+             */
+            EnumOptions.prototype.features = null;
+
+            /**
+             * EnumOptions uninterpretedOption.
+             * @member {Array.<google.protobuf.UninterpretedOption.$Properties>} uninterpretedOption
+             * @memberof google.protobuf.EnumOptions
+             * @instance
+             */
+            EnumOptions.prototype.uninterpretedOption = $util.emptyArray;
+
+            /**
+             * Encodes the specified EnumOptions message. Does not implicitly {@link google.protobuf.EnumOptions.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.EnumOptions
+             * @static
+             * @param {google.protobuf.EnumOptions.$Properties} message EnumOptions message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            EnumOptions.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.allowAlias != null && $Object.hasOwnProperty.call(message, "allowAlias"))
+                    writer.uint32(/* id 2, wireType 0 =*/16).bool(message.allowAlias);
+                if (message.deprecated != null && $Object.hasOwnProperty.call(message, "deprecated"))
+                    writer.uint32(/* id 3, wireType 0 =*/24).bool(message.deprecated);
+                if (message.deprecatedLegacyJsonFieldConflicts != null && $Object.hasOwnProperty.call(message, "deprecatedLegacyJsonFieldConflicts"))
+                    writer.uint32(/* id 6, wireType 0 =*/48).bool(message.deprecatedLegacyJsonFieldConflicts);
+                if (message.features != null && $Object.hasOwnProperty.call(message, "features"))
+                    $root.google.protobuf.FeatureSet.encode(message.features, writer.uint32(/* id 7, wireType 2 =*/58).fork(), _depth + 1).ldelim();
+                if (message.uninterpretedOption != null && message.uninterpretedOption.length)
+                    for (let i = 0; i < message.uninterpretedOption.length; ++i)
+                        $root.google.protobuf.UninterpretedOption.encode(message.uninterpretedOption[i], writer.uint32(/* id 999, wireType 2 =*/7994).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes an EnumOptions message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.EnumOptions
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.EnumOptions & google.protobuf.EnumOptions.$Shape} EnumOptions
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            EnumOptions.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.EnumOptions();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 2: {
+                            if (wireType !== 0)
+                                break;
+                            message.allowAlias = reader.bool();
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 0)
+                                break;
+                            message.deprecated = reader.bool();
+                            continue;
+                        }
+                    case 6: {
+                            if (wireType !== 0)
+                                break;
+                            message.deprecatedLegacyJsonFieldConflicts = reader.bool();
+                            continue;
+                        }
+                    case 7: {
+                            if (wireType !== 2)
+                                break;
+                            message.features = $root.google.protobuf.FeatureSet.decode(reader, reader.uint32(), $undefined, _depth + 1, message.features);
+                            continue;
+                        }
+                    case 999: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.uninterpretedOption && message.uninterpretedOption.length))
+                                message.uninterpretedOption = [];
+                            message.uninterpretedOption.push($root.google.protobuf.UninterpretedOption.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            return EnumOptions;
+        })();
+
+        protobuf.EnumValueOptions = (function() {
+
+            /**
+             * Properties of an EnumValueOptions.
+             * @typedef {Object} google.protobuf.EnumValueOptions.$Properties
+             * @property {boolean|null} [deprecated] EnumValueOptions deprecated
+             * @property {google.protobuf.FeatureSet.$Properties|null} [features] EnumValueOptions features
+             * @property {boolean|null} [debugRedact] EnumValueOptions debugRedact
+             * @property {google.protobuf.FieldOptions.FeatureSupport.$Properties|null} [featureSupport] EnumValueOptions featureSupport
+             * @property {Array.<google.protobuf.UninterpretedOption.$Properties>|null} [uninterpretedOption] EnumValueOptions uninterpretedOption
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of an EnumValueOptions.
+             * @memberof google.protobuf
+             * @interface IEnumValueOptions
+             * @augments google.protobuf.EnumValueOptions.$Properties
+             * @deprecated Use google.protobuf.EnumValueOptions.$Properties instead.
+             */
+
+            /**
+             * Shape of an EnumValueOptions.
+             * @typedef {google.protobuf.EnumValueOptions.$Properties} google.protobuf.EnumValueOptions.$Shape
+             */
+
+            /**
+             * Constructs a new EnumValueOptions.
+             * @memberof google.protobuf
+             * @classdesc Represents an EnumValueOptions.
+             * @constructor
+             * @param {google.protobuf.EnumValueOptions.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const EnumValueOptions = function (properties) {
+                this.uninterpretedOption = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * EnumValueOptions deprecated.
+             * @member {boolean} deprecated
+             * @memberof google.protobuf.EnumValueOptions
+             * @instance
+             */
+            EnumValueOptions.prototype.deprecated = false;
+
+            /**
+             * EnumValueOptions features.
+             * @member {google.protobuf.FeatureSet.$Properties|null|undefined} features
+             * @memberof google.protobuf.EnumValueOptions
+             * @instance
+             */
+            EnumValueOptions.prototype.features = null;
+
+            /**
+             * EnumValueOptions debugRedact.
+             * @member {boolean} debugRedact
+             * @memberof google.protobuf.EnumValueOptions
+             * @instance
+             */
+            EnumValueOptions.prototype.debugRedact = false;
+
+            /**
+             * EnumValueOptions featureSupport.
+             * @member {google.protobuf.FieldOptions.FeatureSupport.$Properties|null|undefined} featureSupport
+             * @memberof google.protobuf.EnumValueOptions
+             * @instance
+             */
+            EnumValueOptions.prototype.featureSupport = null;
+
+            /**
+             * EnumValueOptions uninterpretedOption.
+             * @member {Array.<google.protobuf.UninterpretedOption.$Properties>} uninterpretedOption
+             * @memberof google.protobuf.EnumValueOptions
+             * @instance
+             */
+            EnumValueOptions.prototype.uninterpretedOption = $util.emptyArray;
+
+            /**
+             * Encodes the specified EnumValueOptions message. Does not implicitly {@link google.protobuf.EnumValueOptions.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.EnumValueOptions
+             * @static
+             * @param {google.protobuf.EnumValueOptions.$Properties} message EnumValueOptions message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            EnumValueOptions.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.deprecated != null && $Object.hasOwnProperty.call(message, "deprecated"))
+                    writer.uint32(/* id 1, wireType 0 =*/8).bool(message.deprecated);
+                if (message.features != null && $Object.hasOwnProperty.call(message, "features"))
+                    $root.google.protobuf.FeatureSet.encode(message.features, writer.uint32(/* id 2, wireType 2 =*/18).fork(), _depth + 1).ldelim();
+                if (message.debugRedact != null && $Object.hasOwnProperty.call(message, "debugRedact"))
+                    writer.uint32(/* id 3, wireType 0 =*/24).bool(message.debugRedact);
+                if (message.featureSupport != null && $Object.hasOwnProperty.call(message, "featureSupport"))
+                    $root.google.protobuf.FieldOptions.FeatureSupport.encode(message.featureSupport, writer.uint32(/* id 4, wireType 2 =*/34).fork(), _depth + 1).ldelim();
+                if (message.uninterpretedOption != null && message.uninterpretedOption.length)
+                    for (let i = 0; i < message.uninterpretedOption.length; ++i)
+                        $root.google.protobuf.UninterpretedOption.encode(message.uninterpretedOption[i], writer.uint32(/* id 999, wireType 2 =*/7994).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes an EnumValueOptions message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.EnumValueOptions
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.EnumValueOptions & google.protobuf.EnumValueOptions.$Shape} EnumValueOptions
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            EnumValueOptions.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.EnumValueOptions();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 0)
+                                break;
+                            message.deprecated = reader.bool();
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 2)
+                                break;
+                            message.features = $root.google.protobuf.FeatureSet.decode(reader, reader.uint32(), $undefined, _depth + 1, message.features);
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 0)
+                                break;
+                            message.debugRedact = reader.bool();
+                            continue;
+                        }
+                    case 4: {
+                            if (wireType !== 2)
+                                break;
+                            message.featureSupport = $root.google.protobuf.FieldOptions.FeatureSupport.decode(reader, reader.uint32(), $undefined, _depth + 1, message.featureSupport);
+                            continue;
+                        }
+                    case 999: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.uninterpretedOption && message.uninterpretedOption.length))
+                                message.uninterpretedOption = [];
+                            message.uninterpretedOption.push($root.google.protobuf.UninterpretedOption.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            return EnumValueOptions;
+        })();
+
+        protobuf.ServiceOptions = (function() {
+
+            /**
+             * Properties of a ServiceOptions.
+             * @typedef {Object} google.protobuf.ServiceOptions.$Properties
+             * @property {google.protobuf.FeatureSet.$Properties|null} [features] ServiceOptions features
+             * @property {boolean|null} [deprecated] ServiceOptions deprecated
+             * @property {Array.<google.protobuf.UninterpretedOption.$Properties>|null} [uninterpretedOption] ServiceOptions uninterpretedOption
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a ServiceOptions.
+             * @memberof google.protobuf
+             * @interface IServiceOptions
+             * @augments google.protobuf.ServiceOptions.$Properties
+             * @deprecated Use google.protobuf.ServiceOptions.$Properties instead.
+             */
+
+            /**
+             * Shape of a ServiceOptions.
+             * @typedef {google.protobuf.ServiceOptions.$Properties} google.protobuf.ServiceOptions.$Shape
+             */
+
+            /**
+             * Constructs a new ServiceOptions.
+             * @memberof google.protobuf
+             * @classdesc Represents a ServiceOptions.
+             * @constructor
+             * @param {google.protobuf.ServiceOptions.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const ServiceOptions = function (properties) {
+                this.uninterpretedOption = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * ServiceOptions features.
+             * @member {google.protobuf.FeatureSet.$Properties|null|undefined} features
+             * @memberof google.protobuf.ServiceOptions
+             * @instance
+             */
+            ServiceOptions.prototype.features = null;
+
+            /**
+             * ServiceOptions deprecated.
+             * @member {boolean} deprecated
+             * @memberof google.protobuf.ServiceOptions
+             * @instance
+             */
+            ServiceOptions.prototype.deprecated = false;
+
+            /**
+             * ServiceOptions uninterpretedOption.
+             * @member {Array.<google.protobuf.UninterpretedOption.$Properties>} uninterpretedOption
+             * @memberof google.protobuf.ServiceOptions
+             * @instance
+             */
+            ServiceOptions.prototype.uninterpretedOption = $util.emptyArray;
+
+            /**
+             * Encodes the specified ServiceOptions message. Does not implicitly {@link google.protobuf.ServiceOptions.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.ServiceOptions
+             * @static
+             * @param {google.protobuf.ServiceOptions.$Properties} message ServiceOptions message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            ServiceOptions.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.deprecated != null && $Object.hasOwnProperty.call(message, "deprecated"))
+                    writer.uint32(/* id 33, wireType 0 =*/264).bool(message.deprecated);
+                if (message.features != null && $Object.hasOwnProperty.call(message, "features"))
+                    $root.google.protobuf.FeatureSet.encode(message.features, writer.uint32(/* id 34, wireType 2 =*/274).fork(), _depth + 1).ldelim();
+                if (message.uninterpretedOption != null && message.uninterpretedOption.length)
+                    for (let i = 0; i < message.uninterpretedOption.length; ++i)
+                        $root.google.protobuf.UninterpretedOption.encode(message.uninterpretedOption[i], writer.uint32(/* id 999, wireType 2 =*/7994).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a ServiceOptions message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.ServiceOptions
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.ServiceOptions & google.protobuf.ServiceOptions.$Shape} ServiceOptions
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            ServiceOptions.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.ServiceOptions();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 34: {
+                            if (wireType !== 2)
+                                break;
+                            message.features = $root.google.protobuf.FeatureSet.decode(reader, reader.uint32(), $undefined, _depth + 1, message.features);
+                            continue;
+                        }
+                    case 33: {
+                            if (wireType !== 0)
+                                break;
+                            message.deprecated = reader.bool();
+                            continue;
+                        }
+                    case 999: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.uninterpretedOption && message.uninterpretedOption.length))
+                                message.uninterpretedOption = [];
+                            message.uninterpretedOption.push($root.google.protobuf.UninterpretedOption.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            return ServiceOptions;
+        })();
+
+        protobuf.MethodOptions = (function() {
+
+            /**
+             * Properties of a MethodOptions.
+             * @typedef {Object} google.protobuf.MethodOptions.$Properties
+             * @property {boolean|null} [deprecated] MethodOptions deprecated
+             * @property {google.protobuf.MethodOptions.IdempotencyLevel|null} [idempotencyLevel] MethodOptions idempotencyLevel
+             * @property {google.protobuf.FeatureSet.$Properties|null} [features] MethodOptions features
+             * @property {Array.<google.protobuf.UninterpretedOption.$Properties>|null} [uninterpretedOption] MethodOptions uninterpretedOption
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a MethodOptions.
+             * @memberof google.protobuf
+             * @interface IMethodOptions
+             * @augments google.protobuf.MethodOptions.$Properties
+             * @deprecated Use google.protobuf.MethodOptions.$Properties instead.
+             */
+
+            /**
+             * Shape of a MethodOptions.
+             * @typedef {google.protobuf.MethodOptions.$Properties} google.protobuf.MethodOptions.$Shape
+             */
+
+            /**
+             * Constructs a new MethodOptions.
+             * @memberof google.protobuf
+             * @classdesc Represents a MethodOptions.
+             * @constructor
+             * @param {google.protobuf.MethodOptions.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const MethodOptions = function (properties) {
+                this.uninterpretedOption = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * MethodOptions deprecated.
+             * @member {boolean} deprecated
+             * @memberof google.protobuf.MethodOptions
+             * @instance
+             */
+            MethodOptions.prototype.deprecated = false;
+
+            /**
+             * MethodOptions idempotencyLevel.
+             * @member {google.protobuf.MethodOptions.IdempotencyLevel} idempotencyLevel
+             * @memberof google.protobuf.MethodOptions
+             * @instance
+             */
+            MethodOptions.prototype.idempotencyLevel = 0;
+
+            /**
+             * MethodOptions features.
+             * @member {google.protobuf.FeatureSet.$Properties|null|undefined} features
+             * @memberof google.protobuf.MethodOptions
+             * @instance
+             */
+            MethodOptions.prototype.features = null;
+
+            /**
+             * MethodOptions uninterpretedOption.
+             * @member {Array.<google.protobuf.UninterpretedOption.$Properties>} uninterpretedOption
+             * @memberof google.protobuf.MethodOptions
+             * @instance
+             */
+            MethodOptions.prototype.uninterpretedOption = $util.emptyArray;
+
+            /**
+             * Encodes the specified MethodOptions message. Does not implicitly {@link google.protobuf.MethodOptions.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.MethodOptions
+             * @static
+             * @param {google.protobuf.MethodOptions.$Properties} message MethodOptions message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            MethodOptions.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.deprecated != null && $Object.hasOwnProperty.call(message, "deprecated"))
+                    writer.uint32(/* id 33, wireType 0 =*/264).bool(message.deprecated);
+                if (message.idempotencyLevel != null && $Object.hasOwnProperty.call(message, "idempotencyLevel"))
+                    writer.uint32(/* id 34, wireType 0 =*/272).int32(message.idempotencyLevel);
+                if (message.features != null && $Object.hasOwnProperty.call(message, "features"))
+                    $root.google.protobuf.FeatureSet.encode(message.features, writer.uint32(/* id 35, wireType 2 =*/282).fork(), _depth + 1).ldelim();
+                if (message.uninterpretedOption != null && message.uninterpretedOption.length)
+                    for (let i = 0; i < message.uninterpretedOption.length; ++i)
+                        $root.google.protobuf.UninterpretedOption.encode(message.uninterpretedOption[i], writer.uint32(/* id 999, wireType 2 =*/7994).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a MethodOptions message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.MethodOptions
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.MethodOptions & google.protobuf.MethodOptions.$Shape} MethodOptions
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            MethodOptions.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.MethodOptions();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 33: {
+                            if (wireType !== 0)
+                                break;
+                            message.deprecated = reader.bool();
+                            continue;
+                        }
+                    case 34: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.MethodOptions.IdempotencyLevel[value] !== $undefined)
+                                message.idempotencyLevel = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 35: {
+                            if (wireType !== 2)
+                                break;
+                            message.features = $root.google.protobuf.FeatureSet.decode(reader, reader.uint32(), $undefined, _depth + 1, message.features);
+                            continue;
+                        }
+                    case 999: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.uninterpretedOption && message.uninterpretedOption.length))
+                                message.uninterpretedOption = [];
+                            message.uninterpretedOption.push($root.google.protobuf.UninterpretedOption.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            /**
+             * IdempotencyLevel enum.
+             * @name google.protobuf.MethodOptions.IdempotencyLevel
+             * @enum {number}
+             * @property {number} IDEMPOTENCY_UNKNOWN=0 IDEMPOTENCY_UNKNOWN value
+             * @property {number} NO_SIDE_EFFECTS=1 NO_SIDE_EFFECTS value
+             * @property {number} IDEMPOTENT=2 IDEMPOTENT value
+             */
+            MethodOptions.IdempotencyLevel = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "IDEMPOTENCY_UNKNOWN"] = 0;
+                values[valuesById[1] = "NO_SIDE_EFFECTS"] = 1;
+                values[valuesById[2] = "IDEMPOTENT"] = 2;
+                return values;
+            })();
+
+            return MethodOptions;
+        })();
+
+        protobuf.UninterpretedOption = (function() {
+
+            /**
+             * Properties of an UninterpretedOption.
+             * @typedef {Object} google.protobuf.UninterpretedOption.$Properties
+             * @property {Array.<google.protobuf.UninterpretedOption.NamePart.$Properties>|null} [name] UninterpretedOption name
+             * @property {string|null} [identifierValue] UninterpretedOption identifierValue
+             * @property {Long|null} [positiveIntValue] UninterpretedOption positiveIntValue
+             * @property {Long|null} [negativeIntValue] UninterpretedOption negativeIntValue
+             * @property {number|null} [doubleValue] UninterpretedOption doubleValue
+             * @property {Uint8Array|null} [stringValue] UninterpretedOption stringValue
+             * @property {string|null} [aggregateValue] UninterpretedOption aggregateValue
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of an UninterpretedOption.
+             * @memberof google.protobuf
+             * @interface IUninterpretedOption
+             * @augments google.protobuf.UninterpretedOption.$Properties
+             * @deprecated Use google.protobuf.UninterpretedOption.$Properties instead.
+             */
+
+            /**
+             * Shape of an UninterpretedOption.
+             * @typedef {google.protobuf.UninterpretedOption.$Properties} google.protobuf.UninterpretedOption.$Shape
+             */
+
+            /**
+             * Constructs a new UninterpretedOption.
+             * @memberof google.protobuf
+             * @classdesc Represents an UninterpretedOption.
+             * @constructor
+             * @param {google.protobuf.UninterpretedOption.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const UninterpretedOption = function (properties) {
+                this.name = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * UninterpretedOption name.
+             * @member {Array.<google.protobuf.UninterpretedOption.NamePart.$Properties>} name
+             * @memberof google.protobuf.UninterpretedOption
+             * @instance
+             */
+            UninterpretedOption.prototype.name = $util.emptyArray;
+
+            /**
+             * UninterpretedOption identifierValue.
+             * @member {string} identifierValue
+             * @memberof google.protobuf.UninterpretedOption
+             * @instance
+             */
+            UninterpretedOption.prototype.identifierValue = "";
+
+            /**
+             * UninterpretedOption positiveIntValue.
+             * @member {Long} positiveIntValue
+             * @memberof google.protobuf.UninterpretedOption
+             * @instance
+             */
+            UninterpretedOption.prototype.positiveIntValue = $util.Long ? $util.Long.fromBits(0,0,true) : 0;
+
+            /**
+             * UninterpretedOption negativeIntValue.
+             * @member {Long} negativeIntValue
+             * @memberof google.protobuf.UninterpretedOption
+             * @instance
+             */
+            UninterpretedOption.prototype.negativeIntValue = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+            /**
+             * UninterpretedOption doubleValue.
+             * @member {number} doubleValue
+             * @memberof google.protobuf.UninterpretedOption
+             * @instance
+             */
+            UninterpretedOption.prototype.doubleValue = 0;
+
+            /**
+             * UninterpretedOption stringValue.
+             * @member {Uint8Array} stringValue
+             * @memberof google.protobuf.UninterpretedOption
+             * @instance
+             */
+            UninterpretedOption.prototype.stringValue = $util.newBuffer([]);
+
+            /**
+             * UninterpretedOption aggregateValue.
+             * @member {string} aggregateValue
+             * @memberof google.protobuf.UninterpretedOption
+             * @instance
+             */
+            UninterpretedOption.prototype.aggregateValue = "";
+
+            /**
+             * Encodes the specified UninterpretedOption message. Does not implicitly {@link google.protobuf.UninterpretedOption.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.UninterpretedOption
+             * @static
+             * @param {google.protobuf.UninterpretedOption.$Properties} message UninterpretedOption message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            UninterpretedOption.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.name != null && message.name.length)
+                    for (let i = 0; i < message.name.length; ++i)
+                        $root.google.protobuf.UninterpretedOption.NamePart.encode(message.name[i], writer.uint32(/* id 2, wireType 2 =*/18).fork(), _depth + 1).ldelim();
+                if (message.identifierValue != null && $Object.hasOwnProperty.call(message, "identifierValue"))
+                    writer.uint32(/* id 3, wireType 2 =*/26).string(message.identifierValue);
+                if (message.positiveIntValue != null && $Object.hasOwnProperty.call(message, "positiveIntValue"))
+                    writer.uint32(/* id 4, wireType 0 =*/32).uint64(message.positiveIntValue);
+                if (message.negativeIntValue != null && $Object.hasOwnProperty.call(message, "negativeIntValue"))
+                    writer.uint32(/* id 5, wireType 0 =*/40).int64(message.negativeIntValue);
+                if (message.doubleValue != null && $Object.hasOwnProperty.call(message, "doubleValue"))
+                    writer.uint32(/* id 6, wireType 1 =*/49).double(message.doubleValue);
+                if (message.stringValue != null && $Object.hasOwnProperty.call(message, "stringValue"))
+                    writer.uint32(/* id 7, wireType 2 =*/58).bytes(message.stringValue);
+                if (message.aggregateValue != null && $Object.hasOwnProperty.call(message, "aggregateValue"))
+                    writer.uint32(/* id 8, wireType 2 =*/66).string(message.aggregateValue);
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes an UninterpretedOption message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.UninterpretedOption
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.UninterpretedOption & google.protobuf.UninterpretedOption.$Shape} UninterpretedOption
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            UninterpretedOption.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.UninterpretedOption();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 2: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.name && message.name.length))
+                                message.name = [];
+                            message.name.push($root.google.protobuf.UninterpretedOption.NamePart.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 2)
+                                break;
+                            message.identifierValue = reader.string();
+                            continue;
+                        }
+                    case 4: {
+                            if (wireType !== 0)
+                                break;
+                            message.positiveIntValue = reader.uint64();
+                            continue;
+                        }
+                    case 5: {
+                            if (wireType !== 0)
+                                break;
+                            message.negativeIntValue = reader.int64();
+                            continue;
+                        }
+                    case 6: {
+                            if (wireType !== 1)
+                                break;
+                            message.doubleValue = reader.double();
+                            continue;
+                        }
+                    case 7: {
+                            if (wireType !== 2)
+                                break;
+                            message.stringValue = reader.bytes();
+                            continue;
+                        }
+                    case 8: {
+                            if (wireType !== 2)
+                                break;
+                            message.aggregateValue = reader.string();
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            UninterpretedOption.NamePart = (function() {
+
+                /**
+                 * Properties of a NamePart.
+                 * @typedef {Object} google.protobuf.UninterpretedOption.NamePart.$Properties
+                 * @property {string} namePart NamePart namePart
+                 * @property {boolean} isExtension NamePart isExtension
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+
+                /**
+                 * Properties of a NamePart.
+                 * @memberof google.protobuf.UninterpretedOption
+                 * @interface INamePart
+                 * @augments google.protobuf.UninterpretedOption.NamePart.$Properties
+                 * @deprecated Use google.protobuf.UninterpretedOption.NamePart.$Properties instead.
+                 */
+
+                /**
+                 * Shape of a NamePart.
+                 * @typedef {google.protobuf.UninterpretedOption.NamePart.$Properties} google.protobuf.UninterpretedOption.NamePart.$Shape
+                 */
+
+                /**
+                 * Constructs a new NamePart.
+                 * @memberof google.protobuf.UninterpretedOption
+                 * @classdesc Represents a NamePart.
+                 * @constructor
+                 * @param {google.protobuf.UninterpretedOption.NamePart.$Properties=} [properties] Properties to set
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+                const NamePart = function (properties) {
+                    if (properties)
+                        for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                /**
+                 * NamePart namePart.
+                 * @member {string} namePart
+                 * @memberof google.protobuf.UninterpretedOption.NamePart
+                 * @instance
+                 */
+                NamePart.prototype.namePart = "";
+
+                /**
+                 * NamePart isExtension.
+                 * @member {boolean} isExtension
+                 * @memberof google.protobuf.UninterpretedOption.NamePart
+                 * @instance
+                 */
+                NamePart.prototype.isExtension = false;
+
+                /**
+                 * Encodes the specified NamePart message. Does not implicitly {@link google.protobuf.UninterpretedOption.NamePart.verify|verify} messages.
+                 * @function encode
+                 * @memberof google.protobuf.UninterpretedOption.NamePart
+                 * @static
+                 * @param {google.protobuf.UninterpretedOption.NamePart.$Properties} message NamePart message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                NamePart.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    writer.uint32(/* id 1, wireType 2 =*/10).string(message.namePart);
+                    writer.uint32(/* id 2, wireType 0 =*/16).bool(message.isExtension);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (let i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                /**
+                 * Decodes a NamePart message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof google.protobuf.UninterpretedOption.NamePart
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {google.protobuf.UninterpretedOption.NamePart & google.protobuf.UninterpretedOption.NamePart.$Shape} NamePart
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                NamePart.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    let end, message;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.google.protobuf.UninterpretedOption.NamePart();
+                    while (reader.pos < end) {
+                        let start = reader.pos;
+                        let tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        let wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType !== 2)
+                                    break;
+                                message.namePart = reader.string();
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 0)
+                                    break;
+                                message.isExtension = reader.bool();
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    if (!$Object.hasOwnProperty.call(message, "namePart"))
+                        throw $util.ProtocolError("missing required 'namePart'", { instance: message });
+                    if (!$Object.hasOwnProperty.call(message, "isExtension"))
+                        throw $util.ProtocolError("missing required 'isExtension'", { instance: message });
+                    return message;
+                };
+
+                return NamePart;
+            })();
+
+            return UninterpretedOption;
+        })();
+
+        protobuf.FeatureSet = (function() {
+
+            /**
+             * Properties of a FeatureSet.
+             * @typedef {Object} google.protobuf.FeatureSet.$Properties
+             * @property {google.protobuf.FeatureSet.FieldPresence|null} [fieldPresence] FeatureSet fieldPresence
+             * @property {google.protobuf.FeatureSet.EnumType|null} [enumType] FeatureSet enumType
+             * @property {google.protobuf.FeatureSet.RepeatedFieldEncoding|null} [repeatedFieldEncoding] FeatureSet repeatedFieldEncoding
+             * @property {google.protobuf.FeatureSet.Utf8Validation|null} [utf8Validation] FeatureSet utf8Validation
+             * @property {google.protobuf.FeatureSet.MessageEncoding|null} [messageEncoding] FeatureSet messageEncoding
+             * @property {google.protobuf.FeatureSet.JsonFormat|null} [jsonFormat] FeatureSet jsonFormat
+             * @property {google.protobuf.FeatureSet.EnforceNamingStyle|null} [enforceNamingStyle] FeatureSet enforceNamingStyle
+             * @property {google.protobuf.FeatureSet.VisibilityFeature.DefaultSymbolVisibility|null} [defaultSymbolVisibility] FeatureSet defaultSymbolVisibility
+             * @property {google.protobuf.FeatureSet.ProtoLimitsFeature.EnforceProtoLimits|null} [enforceProtoLimits] FeatureSet enforceProtoLimits
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a FeatureSet.
+             * @memberof google.protobuf
+             * @interface IFeatureSet
+             * @augments google.protobuf.FeatureSet.$Properties
+             * @deprecated Use google.protobuf.FeatureSet.$Properties instead.
+             */
+
+            /**
+             * Shape of a FeatureSet.
+             * @typedef {google.protobuf.FeatureSet.$Properties} google.protobuf.FeatureSet.$Shape
+             */
+
+            /**
+             * Constructs a new FeatureSet.
+             * @memberof google.protobuf
+             * @classdesc Represents a FeatureSet.
+             * @constructor
+             * @param {google.protobuf.FeatureSet.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const FeatureSet = function (properties) {
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * FeatureSet fieldPresence.
+             * @member {google.protobuf.FeatureSet.FieldPresence} fieldPresence
+             * @memberof google.protobuf.FeatureSet
+             * @instance
+             */
+            FeatureSet.prototype.fieldPresence = 0;
+
+            /**
+             * FeatureSet enumType.
+             * @member {google.protobuf.FeatureSet.EnumType} enumType
+             * @memberof google.protobuf.FeatureSet
+             * @instance
+             */
+            FeatureSet.prototype.enumType = 0;
+
+            /**
+             * FeatureSet repeatedFieldEncoding.
+             * @member {google.protobuf.FeatureSet.RepeatedFieldEncoding} repeatedFieldEncoding
+             * @memberof google.protobuf.FeatureSet
+             * @instance
+             */
+            FeatureSet.prototype.repeatedFieldEncoding = 0;
+
+            /**
+             * FeatureSet utf8Validation.
+             * @member {google.protobuf.FeatureSet.Utf8Validation} utf8Validation
+             * @memberof google.protobuf.FeatureSet
+             * @instance
+             */
+            FeatureSet.prototype.utf8Validation = 0;
+
+            /**
+             * FeatureSet messageEncoding.
+             * @member {google.protobuf.FeatureSet.MessageEncoding} messageEncoding
+             * @memberof google.protobuf.FeatureSet
+             * @instance
+             */
+            FeatureSet.prototype.messageEncoding = 0;
+
+            /**
+             * FeatureSet jsonFormat.
+             * @member {google.protobuf.FeatureSet.JsonFormat} jsonFormat
+             * @memberof google.protobuf.FeatureSet
+             * @instance
+             */
+            FeatureSet.prototype.jsonFormat = 0;
+
+            /**
+             * FeatureSet enforceNamingStyle.
+             * @member {google.protobuf.FeatureSet.EnforceNamingStyle} enforceNamingStyle
+             * @memberof google.protobuf.FeatureSet
+             * @instance
+             */
+            FeatureSet.prototype.enforceNamingStyle = 0;
+
+            /**
+             * FeatureSet defaultSymbolVisibility.
+             * @member {google.protobuf.FeatureSet.VisibilityFeature.DefaultSymbolVisibility} defaultSymbolVisibility
+             * @memberof google.protobuf.FeatureSet
+             * @instance
+             */
+            FeatureSet.prototype.defaultSymbolVisibility = 0;
+
+            /**
+             * FeatureSet enforceProtoLimits.
+             * @member {google.protobuf.FeatureSet.ProtoLimitsFeature.EnforceProtoLimits} enforceProtoLimits
+             * @memberof google.protobuf.FeatureSet
+             * @instance
+             */
+            FeatureSet.prototype.enforceProtoLimits = 0;
+
+            /**
+             * Encodes the specified FeatureSet message. Does not implicitly {@link google.protobuf.FeatureSet.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.FeatureSet
+             * @static
+             * @param {google.protobuf.FeatureSet.$Properties} message FeatureSet message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            FeatureSet.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.fieldPresence != null && $Object.hasOwnProperty.call(message, "fieldPresence"))
+                    writer.uint32(/* id 1, wireType 0 =*/8).int32(message.fieldPresence);
+                if (message.enumType != null && $Object.hasOwnProperty.call(message, "enumType"))
+                    writer.uint32(/* id 2, wireType 0 =*/16).int32(message.enumType);
+                if (message.repeatedFieldEncoding != null && $Object.hasOwnProperty.call(message, "repeatedFieldEncoding"))
+                    writer.uint32(/* id 3, wireType 0 =*/24).int32(message.repeatedFieldEncoding);
+                if (message.utf8Validation != null && $Object.hasOwnProperty.call(message, "utf8Validation"))
+                    writer.uint32(/* id 4, wireType 0 =*/32).int32(message.utf8Validation);
+                if (message.messageEncoding != null && $Object.hasOwnProperty.call(message, "messageEncoding"))
+                    writer.uint32(/* id 5, wireType 0 =*/40).int32(message.messageEncoding);
+                if (message.jsonFormat != null && $Object.hasOwnProperty.call(message, "jsonFormat"))
+                    writer.uint32(/* id 6, wireType 0 =*/48).int32(message.jsonFormat);
+                if (message.enforceNamingStyle != null && $Object.hasOwnProperty.call(message, "enforceNamingStyle"))
+                    writer.uint32(/* id 7, wireType 0 =*/56).int32(message.enforceNamingStyle);
+                if (message.defaultSymbolVisibility != null && $Object.hasOwnProperty.call(message, "defaultSymbolVisibility"))
+                    writer.uint32(/* id 8, wireType 0 =*/64).int32(message.defaultSymbolVisibility);
+                if (message.enforceProtoLimits != null && $Object.hasOwnProperty.call(message, "enforceProtoLimits"))
+                    writer.uint32(/* id 9, wireType 0 =*/72).int32(message.enforceProtoLimits);
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a FeatureSet message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.FeatureSet
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.FeatureSet & google.protobuf.FeatureSet.$Shape} FeatureSet
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            FeatureSet.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.FeatureSet();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FeatureSet.FieldPresence[value] !== $undefined)
+                                message.fieldPresence = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 2: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FeatureSet.EnumType[value] !== $undefined)
+                                message.enumType = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 3: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FeatureSet.RepeatedFieldEncoding[value] !== $undefined)
+                                message.repeatedFieldEncoding = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 4: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FeatureSet.Utf8Validation[value] !== $undefined)
+                                message.utf8Validation = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 5: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FeatureSet.MessageEncoding[value] !== $undefined)
+                                message.messageEncoding = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 6: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FeatureSet.JsonFormat[value] !== $undefined)
+                                message.jsonFormat = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 7: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FeatureSet.EnforceNamingStyle[value] !== $undefined)
+                                message.enforceNamingStyle = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 8: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FeatureSet.VisibilityFeature.DefaultSymbolVisibility[value] !== $undefined)
+                                message.defaultSymbolVisibility = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 9: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.FeatureSet.ProtoLimitsFeature.EnforceProtoLimits[value] !== $undefined)
+                                message.enforceProtoLimits = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            /**
+             * FieldPresence enum.
+             * @name google.protobuf.FeatureSet.FieldPresence
+             * @enum {number}
+             * @property {number} FIELD_PRESENCE_UNKNOWN=0 FIELD_PRESENCE_UNKNOWN value
+             * @property {number} EXPLICIT=1 EXPLICIT value
+             * @property {number} IMPLICIT=2 IMPLICIT value
+             * @property {number} LEGACY_REQUIRED=3 LEGACY_REQUIRED value
+             */
+            FeatureSet.FieldPresence = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "FIELD_PRESENCE_UNKNOWN"] = 0;
+                values[valuesById[1] = "EXPLICIT"] = 1;
+                values[valuesById[2] = "IMPLICIT"] = 2;
+                values[valuesById[3] = "LEGACY_REQUIRED"] = 3;
+                return values;
+            })();
+
+            /**
+             * EnumType enum.
+             * @name google.protobuf.FeatureSet.EnumType
+             * @enum {number}
+             * @property {number} ENUM_TYPE_UNKNOWN=0 ENUM_TYPE_UNKNOWN value
+             * @property {number} OPEN=1 OPEN value
+             * @property {number} CLOSED=2 CLOSED value
+             */
+            FeatureSet.EnumType = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "ENUM_TYPE_UNKNOWN"] = 0;
+                values[valuesById[1] = "OPEN"] = 1;
+                values[valuesById[2] = "CLOSED"] = 2;
+                return values;
+            })();
+
+            /**
+             * RepeatedFieldEncoding enum.
+             * @name google.protobuf.FeatureSet.RepeatedFieldEncoding
+             * @enum {number}
+             * @property {number} REPEATED_FIELD_ENCODING_UNKNOWN=0 REPEATED_FIELD_ENCODING_UNKNOWN value
+             * @property {number} PACKED=1 PACKED value
+             * @property {number} EXPANDED=2 EXPANDED value
+             */
+            FeatureSet.RepeatedFieldEncoding = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "REPEATED_FIELD_ENCODING_UNKNOWN"] = 0;
+                values[valuesById[1] = "PACKED"] = 1;
+                values[valuesById[2] = "EXPANDED"] = 2;
+                return values;
+            })();
+
+            /**
+             * Utf8Validation enum.
+             * @name google.protobuf.FeatureSet.Utf8Validation
+             * @enum {number}
+             * @property {number} UTF8_VALIDATION_UNKNOWN=0 UTF8_VALIDATION_UNKNOWN value
+             * @property {number} VERIFY=2 VERIFY value
+             * @property {number} NONE=3 NONE value
+             */
+            FeatureSet.Utf8Validation = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "UTF8_VALIDATION_UNKNOWN"] = 0;
+                values[valuesById[2] = "VERIFY"] = 2;
+                values[valuesById[3] = "NONE"] = 3;
+                return values;
+            })();
+
+            /**
+             * MessageEncoding enum.
+             * @name google.protobuf.FeatureSet.MessageEncoding
+             * @enum {number}
+             * @property {number} MESSAGE_ENCODING_UNKNOWN=0 MESSAGE_ENCODING_UNKNOWN value
+             * @property {number} LENGTH_PREFIXED=1 LENGTH_PREFIXED value
+             * @property {number} DELIMITED=2 DELIMITED value
+             */
+            FeatureSet.MessageEncoding = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "MESSAGE_ENCODING_UNKNOWN"] = 0;
+                values[valuesById[1] = "LENGTH_PREFIXED"] = 1;
+                values[valuesById[2] = "DELIMITED"] = 2;
+                return values;
+            })();
+
+            /**
+             * JsonFormat enum.
+             * @name google.protobuf.FeatureSet.JsonFormat
+             * @enum {number}
+             * @property {number} JSON_FORMAT_UNKNOWN=0 JSON_FORMAT_UNKNOWN value
+             * @property {number} ALLOW=1 ALLOW value
+             * @property {number} LEGACY_BEST_EFFORT=2 LEGACY_BEST_EFFORT value
+             */
+            FeatureSet.JsonFormat = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "JSON_FORMAT_UNKNOWN"] = 0;
+                values[valuesById[1] = "ALLOW"] = 1;
+                values[valuesById[2] = "LEGACY_BEST_EFFORT"] = 2;
+                return values;
+            })();
+
+            /**
+             * EnforceNamingStyle enum.
+             * @name google.protobuf.FeatureSet.EnforceNamingStyle
+             * @enum {number}
+             * @property {number} ENFORCE_NAMING_STYLE_UNKNOWN=0 ENFORCE_NAMING_STYLE_UNKNOWN value
+             * @property {number} STYLE2024=1 STYLE2024 value
+             * @property {number} STYLE_LEGACY=2 STYLE_LEGACY value
+             * @property {number} STYLE2026=3 STYLE2026 value
+             */
+            FeatureSet.EnforceNamingStyle = (function() {
+                const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                values[valuesById[0] = "ENFORCE_NAMING_STYLE_UNKNOWN"] = 0;
+                values[valuesById[1] = "STYLE2024"] = 1;
+                values[valuesById[2] = "STYLE_LEGACY"] = 2;
+                values[valuesById[3] = "STYLE2026"] = 3;
+                return values;
+            })();
+
+            FeatureSet.VisibilityFeature = (function() {
+
+                /**
+                 * Properties of a VisibilityFeature.
+                 * @typedef {Object} google.protobuf.FeatureSet.VisibilityFeature.$Properties
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+
+                /**
+                 * Properties of a VisibilityFeature.
+                 * @memberof google.protobuf.FeatureSet
+                 * @interface IVisibilityFeature
+                 * @augments google.protobuf.FeatureSet.VisibilityFeature.$Properties
+                 * @deprecated Use google.protobuf.FeatureSet.VisibilityFeature.$Properties instead.
+                 */
+
+                /**
+                 * Shape of a VisibilityFeature.
+                 * @typedef {google.protobuf.FeatureSet.VisibilityFeature.$Properties} google.protobuf.FeatureSet.VisibilityFeature.$Shape
+                 */
+
+                /**
+                 * Constructs a new VisibilityFeature.
+                 * @memberof google.protobuf.FeatureSet
+                 * @classdesc Represents a VisibilityFeature.
+                 * @constructor
+                 * @param {google.protobuf.FeatureSet.VisibilityFeature.$Properties=} [properties] Properties to set
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+                const VisibilityFeature = function (properties) {
+                    if (properties)
+                        for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                /**
+                 * Encodes the specified VisibilityFeature message. Does not implicitly {@link google.protobuf.FeatureSet.VisibilityFeature.verify|verify} messages.
+                 * @function encode
+                 * @memberof google.protobuf.FeatureSet.VisibilityFeature
+                 * @static
+                 * @param {google.protobuf.FeatureSet.VisibilityFeature.$Properties} message VisibilityFeature message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                VisibilityFeature.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (let i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                /**
+                 * Decodes a VisibilityFeature message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof google.protobuf.FeatureSet.VisibilityFeature
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {google.protobuf.FeatureSet.VisibilityFeature & google.protobuf.FeatureSet.VisibilityFeature.$Shape} VisibilityFeature
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                VisibilityFeature.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    let end, message;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.google.protobuf.FeatureSet.VisibilityFeature();
+                    while (reader.pos < end) {
+                        let start = reader.pos;
+                        let tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        reader.skipType(tag & 7, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                /**
+                 * DefaultSymbolVisibility enum.
+                 * @name google.protobuf.FeatureSet.VisibilityFeature.DefaultSymbolVisibility
+                 * @enum {number}
+                 * @property {number} DEFAULT_SYMBOL_VISIBILITY_UNKNOWN=0 DEFAULT_SYMBOL_VISIBILITY_UNKNOWN value
+                 * @property {number} EXPORT_ALL=1 EXPORT_ALL value
+                 * @property {number} EXPORT_TOP_LEVEL=2 EXPORT_TOP_LEVEL value
+                 * @property {number} LOCAL_ALL=3 LOCAL_ALL value
+                 * @property {number} STRICT=4 STRICT value
+                 */
+                VisibilityFeature.DefaultSymbolVisibility = (function() {
+                    const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                    values[valuesById[0] = "DEFAULT_SYMBOL_VISIBILITY_UNKNOWN"] = 0;
+                    values[valuesById[1] = "EXPORT_ALL"] = 1;
+                    values[valuesById[2] = "EXPORT_TOP_LEVEL"] = 2;
+                    values[valuesById[3] = "LOCAL_ALL"] = 3;
+                    values[valuesById[4] = "STRICT"] = 4;
+                    return values;
+                })();
+
+                return VisibilityFeature;
+            })();
+
+            FeatureSet.ProtoLimitsFeature = (function() {
+
+                /**
+                 * Properties of a ProtoLimitsFeature.
+                 * @typedef {Object} google.protobuf.FeatureSet.ProtoLimitsFeature.$Properties
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+
+                /**
+                 * Properties of a ProtoLimitsFeature.
+                 * @memberof google.protobuf.FeatureSet
+                 * @interface IProtoLimitsFeature
+                 * @augments google.protobuf.FeatureSet.ProtoLimitsFeature.$Properties
+                 * @deprecated Use google.protobuf.FeatureSet.ProtoLimitsFeature.$Properties instead.
+                 */
+
+                /**
+                 * Shape of a ProtoLimitsFeature.
+                 * @typedef {google.protobuf.FeatureSet.ProtoLimitsFeature.$Properties} google.protobuf.FeatureSet.ProtoLimitsFeature.$Shape
+                 */
+
+                /**
+                 * Constructs a new ProtoLimitsFeature.
+                 * @memberof google.protobuf.FeatureSet
+                 * @classdesc Represents a ProtoLimitsFeature.
+                 * @constructor
+                 * @param {google.protobuf.FeatureSet.ProtoLimitsFeature.$Properties=} [properties] Properties to set
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+                const ProtoLimitsFeature = function (properties) {
+                    if (properties)
+                        for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                /**
+                 * Encodes the specified ProtoLimitsFeature message. Does not implicitly {@link google.protobuf.FeatureSet.ProtoLimitsFeature.verify|verify} messages.
+                 * @function encode
+                 * @memberof google.protobuf.FeatureSet.ProtoLimitsFeature
+                 * @static
+                 * @param {google.protobuf.FeatureSet.ProtoLimitsFeature.$Properties} message ProtoLimitsFeature message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                ProtoLimitsFeature.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (let i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                /**
+                 * Decodes a ProtoLimitsFeature message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof google.protobuf.FeatureSet.ProtoLimitsFeature
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {google.protobuf.FeatureSet.ProtoLimitsFeature & google.protobuf.FeatureSet.ProtoLimitsFeature.$Shape} ProtoLimitsFeature
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                ProtoLimitsFeature.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    let end, message;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.google.protobuf.FeatureSet.ProtoLimitsFeature();
+                    while (reader.pos < end) {
+                        let start = reader.pos;
+                        let tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        reader.skipType(tag & 7, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                /**
+                 * EnforceProtoLimits enum.
+                 * @name google.protobuf.FeatureSet.ProtoLimitsFeature.EnforceProtoLimits
+                 * @enum {number}
+                 * @property {number} PROTO_LIMITS_UNKNOWN=0 PROTO_LIMITS_UNKNOWN value
+                 * @property {number} LEGACY_NO_EXPLICIT_LIMITS=1 LEGACY_NO_EXPLICIT_LIMITS value
+                 * @property {number} PROTO_LIMITS2026=2 PROTO_LIMITS2026 value
+                 */
+                ProtoLimitsFeature.EnforceProtoLimits = (function() {
+                    const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                    values[valuesById[0] = "PROTO_LIMITS_UNKNOWN"] = 0;
+                    values[valuesById[1] = "LEGACY_NO_EXPLICIT_LIMITS"] = 1;
+                    values[valuesById[2] = "PROTO_LIMITS2026"] = 2;
+                    return values;
+                })();
+
+                return ProtoLimitsFeature;
+            })();
+
+            return FeatureSet;
+        })();
+
+        protobuf.FeatureSetDefaults = (function() {
+
+            /**
+             * Properties of a FeatureSetDefaults.
+             * @typedef {Object} google.protobuf.FeatureSetDefaults.$Properties
+             * @property {Array.<google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.$Properties>|null} [defaults] FeatureSetDefaults defaults
+             * @property {google.protobuf.Edition|null} [minimumEdition] FeatureSetDefaults minimumEdition
+             * @property {google.protobuf.Edition|null} [maximumEdition] FeatureSetDefaults maximumEdition
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a FeatureSetDefaults.
+             * @memberof google.protobuf
+             * @interface IFeatureSetDefaults
+             * @augments google.protobuf.FeatureSetDefaults.$Properties
+             * @deprecated Use google.protobuf.FeatureSetDefaults.$Properties instead.
+             */
+
+            /**
+             * Shape of a FeatureSetDefaults.
+             * @typedef {google.protobuf.FeatureSetDefaults.$Properties} google.protobuf.FeatureSetDefaults.$Shape
+             */
+
+            /**
+             * Constructs a new FeatureSetDefaults.
+             * @memberof google.protobuf
+             * @classdesc Represents a FeatureSetDefaults.
+             * @constructor
+             * @param {google.protobuf.FeatureSetDefaults.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const FeatureSetDefaults = function (properties) {
+                this.defaults = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * FeatureSetDefaults defaults.
+             * @member {Array.<google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.$Properties>} defaults
+             * @memberof google.protobuf.FeatureSetDefaults
+             * @instance
+             */
+            FeatureSetDefaults.prototype.defaults = $util.emptyArray;
+
+            /**
+             * FeatureSetDefaults minimumEdition.
+             * @member {google.protobuf.Edition} minimumEdition
+             * @memberof google.protobuf.FeatureSetDefaults
+             * @instance
+             */
+            FeatureSetDefaults.prototype.minimumEdition = 0;
+
+            /**
+             * FeatureSetDefaults maximumEdition.
+             * @member {google.protobuf.Edition} maximumEdition
+             * @memberof google.protobuf.FeatureSetDefaults
+             * @instance
+             */
+            FeatureSetDefaults.prototype.maximumEdition = 0;
+
+            /**
+             * Encodes the specified FeatureSetDefaults message. Does not implicitly {@link google.protobuf.FeatureSetDefaults.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.FeatureSetDefaults
+             * @static
+             * @param {google.protobuf.FeatureSetDefaults.$Properties} message FeatureSetDefaults message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            FeatureSetDefaults.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.defaults != null && message.defaults.length)
+                    for (let i = 0; i < message.defaults.length; ++i)
+                        $root.google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.encode(message.defaults[i], writer.uint32(/* id 1, wireType 2 =*/10).fork(), _depth + 1).ldelim();
+                if (message.minimumEdition != null && $Object.hasOwnProperty.call(message, "minimumEdition"))
+                    writer.uint32(/* id 4, wireType 0 =*/32).int32(message.minimumEdition);
+                if (message.maximumEdition != null && $Object.hasOwnProperty.call(message, "maximumEdition"))
+                    writer.uint32(/* id 5, wireType 0 =*/40).int32(message.maximumEdition);
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a FeatureSetDefaults message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.FeatureSetDefaults
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.FeatureSetDefaults & google.protobuf.FeatureSetDefaults.$Shape} FeatureSetDefaults
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            FeatureSetDefaults.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message, value;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.FeatureSetDefaults();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.defaults && message.defaults.length))
+                                message.defaults = [];
+                            message.defaults.push($root.google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    case 4: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.Edition[value] !== $undefined)
+                                message.minimumEdition = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    case 5: {
+                            if (wireType !== 0)
+                                break;
+                            value = reader.int32();
+                            if ($root.google.protobuf.Edition[value] !== $undefined)
+                                message.maximumEdition = value;
+                            else if (!reader.discardUnknown) {
+                                $util.makeProp(message, "$unknowns", false);
+                                (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                            }
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            FeatureSetDefaults.FeatureSetEditionDefault = (function() {
+
+                /**
+                 * Properties of a FeatureSetEditionDefault.
+                 * @typedef {Object} google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.$Properties
+                 * @property {google.protobuf.Edition|null} [edition] FeatureSetEditionDefault edition
+                 * @property {google.protobuf.FeatureSet.$Properties|null} [overridableFeatures] FeatureSetEditionDefault overridableFeatures
+                 * @property {google.protobuf.FeatureSet.$Properties|null} [fixedFeatures] FeatureSetEditionDefault fixedFeatures
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+
+                /**
+                 * Properties of a FeatureSetEditionDefault.
+                 * @memberof google.protobuf.FeatureSetDefaults
+                 * @interface IFeatureSetEditionDefault
+                 * @augments google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.$Properties
+                 * @deprecated Use google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.$Properties instead.
+                 */
+
+                /**
+                 * Shape of a FeatureSetEditionDefault.
+                 * @typedef {google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.$Properties} google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.$Shape
+                 */
+
+                /**
+                 * Constructs a new FeatureSetEditionDefault.
+                 * @memberof google.protobuf.FeatureSetDefaults
+                 * @classdesc Represents a FeatureSetEditionDefault.
+                 * @constructor
+                 * @param {google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.$Properties=} [properties] Properties to set
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+                const FeatureSetEditionDefault = function (properties) {
+                    if (properties)
+                        for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                /**
+                 * FeatureSetEditionDefault edition.
+                 * @member {google.protobuf.Edition} edition
+                 * @memberof google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault
+                 * @instance
+                 */
+                FeatureSetEditionDefault.prototype.edition = 0;
+
+                /**
+                 * FeatureSetEditionDefault overridableFeatures.
+                 * @member {google.protobuf.FeatureSet.$Properties|null|undefined} overridableFeatures
+                 * @memberof google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault
+                 * @instance
+                 */
+                FeatureSetEditionDefault.prototype.overridableFeatures = null;
+
+                /**
+                 * FeatureSetEditionDefault fixedFeatures.
+                 * @member {google.protobuf.FeatureSet.$Properties|null|undefined} fixedFeatures
+                 * @memberof google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault
+                 * @instance
+                 */
+                FeatureSetEditionDefault.prototype.fixedFeatures = null;
+
+                /**
+                 * Encodes the specified FeatureSetEditionDefault message. Does not implicitly {@link google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.verify|verify} messages.
+                 * @function encode
+                 * @memberof google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault
+                 * @static
+                 * @param {google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.$Properties} message FeatureSetEditionDefault message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                FeatureSetEditionDefault.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.edition != null && $Object.hasOwnProperty.call(message, "edition"))
+                        writer.uint32(/* id 3, wireType 0 =*/24).int32(message.edition);
+                    if (message.overridableFeatures != null && $Object.hasOwnProperty.call(message, "overridableFeatures"))
+                        $root.google.protobuf.FeatureSet.encode(message.overridableFeatures, writer.uint32(/* id 4, wireType 2 =*/34).fork(), _depth + 1).ldelim();
+                    if (message.fixedFeatures != null && $Object.hasOwnProperty.call(message, "fixedFeatures"))
+                        $root.google.protobuf.FeatureSet.encode(message.fixedFeatures, writer.uint32(/* id 5, wireType 2 =*/42).fork(), _depth + 1).ldelim();
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (let i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                /**
+                 * Decodes a FeatureSetEditionDefault message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault & google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault.$Shape} FeatureSetEditionDefault
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                FeatureSetEditionDefault.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    let end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.google.protobuf.FeatureSetDefaults.FeatureSetEditionDefault();
+                    while (reader.pos < end) {
+                        let start = reader.pos;
+                        let tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        let wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 3: {
+                                if (wireType !== 0)
+                                    break;
+                                value = reader.int32();
+                                if ($root.google.protobuf.Edition[value] !== $undefined)
+                                    message.edition = value;
+                                else if (!reader.discardUnknown) {
+                                    $util.makeProp(message, "$unknowns", false);
+                                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                                }
+                                continue;
+                            }
+                        case 4: {
+                                if (wireType !== 2)
+                                    break;
+                                message.overridableFeatures = $root.google.protobuf.FeatureSet.decode(reader, reader.uint32(), $undefined, _depth + 1, message.overridableFeatures);
+                                continue;
+                            }
+                        case 5: {
+                                if (wireType !== 2)
+                                    break;
+                                message.fixedFeatures = $root.google.protobuf.FeatureSet.decode(reader, reader.uint32(), $undefined, _depth + 1, message.fixedFeatures);
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                return FeatureSetEditionDefault;
+            })();
+
+            return FeatureSetDefaults;
+        })();
+
+        protobuf.SourceCodeInfo = (function() {
+
+            /**
+             * Properties of a SourceCodeInfo.
+             * @typedef {Object} google.protobuf.SourceCodeInfo.$Properties
+             * @property {Array.<google.protobuf.SourceCodeInfo.Location.$Properties>|null} [location] SourceCodeInfo location
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a SourceCodeInfo.
+             * @memberof google.protobuf
+             * @interface ISourceCodeInfo
+             * @augments google.protobuf.SourceCodeInfo.$Properties
+             * @deprecated Use google.protobuf.SourceCodeInfo.$Properties instead.
+             */
+
+            /**
+             * Shape of a SourceCodeInfo.
+             * @typedef {google.protobuf.SourceCodeInfo.$Properties} google.protobuf.SourceCodeInfo.$Shape
+             */
+
+            /**
+             * Constructs a new SourceCodeInfo.
+             * @memberof google.protobuf
+             * @classdesc Represents a SourceCodeInfo.
+             * @constructor
+             * @param {google.protobuf.SourceCodeInfo.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const SourceCodeInfo = function (properties) {
+                this.location = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * SourceCodeInfo location.
+             * @member {Array.<google.protobuf.SourceCodeInfo.Location.$Properties>} location
+             * @memberof google.protobuf.SourceCodeInfo
+             * @instance
+             */
+            SourceCodeInfo.prototype.location = $util.emptyArray;
+
+            /**
+             * Encodes the specified SourceCodeInfo message. Does not implicitly {@link google.protobuf.SourceCodeInfo.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.SourceCodeInfo
+             * @static
+             * @param {google.protobuf.SourceCodeInfo.$Properties} message SourceCodeInfo message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            SourceCodeInfo.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.location != null && message.location.length)
+                    for (let i = 0; i < message.location.length; ++i)
+                        $root.google.protobuf.SourceCodeInfo.Location.encode(message.location[i], writer.uint32(/* id 1, wireType 2 =*/10).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a SourceCodeInfo message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.SourceCodeInfo
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.SourceCodeInfo & google.protobuf.SourceCodeInfo.$Shape} SourceCodeInfo
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            SourceCodeInfo.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.SourceCodeInfo();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.location && message.location.length))
+                                message.location = [];
+                            message.location.push($root.google.protobuf.SourceCodeInfo.Location.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            SourceCodeInfo.Location = (function() {
+
+                /**
+                 * Properties of a Location.
+                 * @typedef {Object} google.protobuf.SourceCodeInfo.Location.$Properties
+                 * @property {Array.<number>|null} [path] Location path
+                 * @property {Array.<number>|null} [span] Location span
+                 * @property {string|null} [leadingComments] Location leadingComments
+                 * @property {string|null} [trailingComments] Location trailingComments
+                 * @property {Array.<string>|null} [leadingDetachedComments] Location leadingDetachedComments
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+
+                /**
+                 * Properties of a Location.
+                 * @memberof google.protobuf.SourceCodeInfo
+                 * @interface ILocation
+                 * @augments google.protobuf.SourceCodeInfo.Location.$Properties
+                 * @deprecated Use google.protobuf.SourceCodeInfo.Location.$Properties instead.
+                 */
+
+                /**
+                 * Shape of a Location.
+                 * @typedef {google.protobuf.SourceCodeInfo.Location.$Properties} google.protobuf.SourceCodeInfo.Location.$Shape
+                 */
+
+                /**
+                 * Constructs a new Location.
+                 * @memberof google.protobuf.SourceCodeInfo
+                 * @classdesc Represents a Location.
+                 * @constructor
+                 * @param {google.protobuf.SourceCodeInfo.Location.$Properties=} [properties] Properties to set
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+                const Location = function (properties) {
+                    this.path = [];
+                    this.span = [];
+                    this.leadingDetachedComments = [];
+                    if (properties)
+                        for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                /**
+                 * Location path.
+                 * @member {Array.<number>} path
+                 * @memberof google.protobuf.SourceCodeInfo.Location
+                 * @instance
+                 */
+                Location.prototype.path = $util.emptyArray;
+
+                /**
+                 * Location span.
+                 * @member {Array.<number>} span
+                 * @memberof google.protobuf.SourceCodeInfo.Location
+                 * @instance
+                 */
+                Location.prototype.span = $util.emptyArray;
+
+                /**
+                 * Location leadingComments.
+                 * @member {string} leadingComments
+                 * @memberof google.protobuf.SourceCodeInfo.Location
+                 * @instance
+                 */
+                Location.prototype.leadingComments = "";
+
+                /**
+                 * Location trailingComments.
+                 * @member {string} trailingComments
+                 * @memberof google.protobuf.SourceCodeInfo.Location
+                 * @instance
+                 */
+                Location.prototype.trailingComments = "";
+
+                /**
+                 * Location leadingDetachedComments.
+                 * @member {Array.<string>} leadingDetachedComments
+                 * @memberof google.protobuf.SourceCodeInfo.Location
+                 * @instance
+                 */
+                Location.prototype.leadingDetachedComments = $util.emptyArray;
+
+                /**
+                 * Encodes the specified Location message. Does not implicitly {@link google.protobuf.SourceCodeInfo.Location.verify|verify} messages.
+                 * @function encode
+                 * @memberof google.protobuf.SourceCodeInfo.Location
+                 * @static
+                 * @param {google.protobuf.SourceCodeInfo.Location.$Properties} message Location message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Location.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.path != null && message.path.length)
+                        writer.uint32(/* id 1, wireType 2 =*/10).int32s(message.path);
+                    if (message.span != null && message.span.length)
+                        writer.uint32(/* id 2, wireType 2 =*/18).int32s(message.span);
+                    if (message.leadingComments != null && $Object.hasOwnProperty.call(message, "leadingComments"))
+                        writer.uint32(/* id 3, wireType 2 =*/26).string(message.leadingComments);
+                    if (message.trailingComments != null && $Object.hasOwnProperty.call(message, "trailingComments"))
+                        writer.uint32(/* id 4, wireType 2 =*/34).string(message.trailingComments);
+                    if (message.leadingDetachedComments != null && message.leadingDetachedComments.length)
+                        for (let i = 0; i < message.leadingDetachedComments.length; ++i)
+                            writer.uint32(/* id 6, wireType 2 =*/50).string(message.leadingDetachedComments[i]);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (let i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                /**
+                 * Decodes a Location message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof google.protobuf.SourceCodeInfo.Location
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {google.protobuf.SourceCodeInfo.Location & google.protobuf.SourceCodeInfo.Location.$Shape} Location
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Location.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    let end, message;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.google.protobuf.SourceCodeInfo.Location();
+                    while (reader.pos < end) {
+                        let start = reader.pos;
+                        let tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        let wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType === 2) {
+                                    if (!(message.path && message.path.length))
+                                        message.path = [];
+                                    reader.int32s(message.path);
+                                    continue;
+                                }
+                                if (wireType !== 0)
+                                    break;
+                                if (!(message.path && message.path.length))
+                                    message.path = [];
+                                message.path.push(reader.int32());
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType === 2) {
+                                    if (!(message.span && message.span.length))
+                                        message.span = [];
+                                    reader.int32s(message.span);
+                                    continue;
+                                }
+                                if (wireType !== 0)
+                                    break;
+                                if (!(message.span && message.span.length))
+                                    message.span = [];
+                                message.span.push(reader.int32());
+                                continue;
+                            }
+                        case 3: {
+                                if (wireType !== 2)
+                                    break;
+                                message.leadingComments = reader.string();
+                                continue;
+                            }
+                        case 4: {
+                                if (wireType !== 2)
+                                    break;
+                                message.trailingComments = reader.string();
+                                continue;
+                            }
+                        case 6: {
+                                if (wireType !== 2)
+                                    break;
+                                if (!(message.leadingDetachedComments && message.leadingDetachedComments.length))
+                                    message.leadingDetachedComments = [];
+                                message.leadingDetachedComments.push(reader.string());
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                return Location;
+            })();
+
+            return SourceCodeInfo;
+        })();
+
+        protobuf.GeneratedCodeInfo = (function() {
+
+            /**
+             * Properties of a GeneratedCodeInfo.
+             * @typedef {Object} google.protobuf.GeneratedCodeInfo.$Properties
+             * @property {Array.<google.protobuf.GeneratedCodeInfo.Annotation.$Properties>|null} [annotation] GeneratedCodeInfo annotation
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+
+            /**
+             * Properties of a GeneratedCodeInfo.
+             * @memberof google.protobuf
+             * @interface IGeneratedCodeInfo
+             * @augments google.protobuf.GeneratedCodeInfo.$Properties
+             * @deprecated Use google.protobuf.GeneratedCodeInfo.$Properties instead.
+             */
+
+            /**
+             * Shape of a GeneratedCodeInfo.
+             * @typedef {google.protobuf.GeneratedCodeInfo.$Properties} google.protobuf.GeneratedCodeInfo.$Shape
+             */
+
+            /**
+             * Constructs a new GeneratedCodeInfo.
+             * @memberof google.protobuf
+             * @classdesc Represents a GeneratedCodeInfo.
+             * @constructor
+             * @param {google.protobuf.GeneratedCodeInfo.$Properties=} [properties] Properties to set
+             * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+             */
+            const GeneratedCodeInfo = function (properties) {
+                this.annotation = [];
+                if (properties)
+                    for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                        if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                            this[keys[i]] = properties[keys[i]];
+            };
+
+            /**
+             * GeneratedCodeInfo annotation.
+             * @member {Array.<google.protobuf.GeneratedCodeInfo.Annotation.$Properties>} annotation
+             * @memberof google.protobuf.GeneratedCodeInfo
+             * @instance
+             */
+            GeneratedCodeInfo.prototype.annotation = $util.emptyArray;
+
+            /**
+             * Encodes the specified GeneratedCodeInfo message. Does not implicitly {@link google.protobuf.GeneratedCodeInfo.verify|verify} messages.
+             * @function encode
+             * @memberof google.protobuf.GeneratedCodeInfo
+             * @static
+             * @param {google.protobuf.GeneratedCodeInfo.$Properties} message GeneratedCodeInfo message or plain object to encode
+             * @param {$protobuf.Writer} [writer] Writer to encode to
+             * @returns {$protobuf.Writer} Writer
+             */
+            GeneratedCodeInfo.encode = function (message, writer, _depth) {
+                if (!writer)
+                    writer = $Writer.create();
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $util.recursionLimit)
+                    throw $Error("max depth exceeded");
+                if (message.annotation != null && message.annotation.length)
+                    for (let i = 0; i < message.annotation.length; ++i)
+                        $root.google.protobuf.GeneratedCodeInfo.Annotation.encode(message.annotation[i], writer.uint32(/* id 1, wireType 2 =*/10).fork(), _depth + 1).ldelim();
+                if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                    for (let i = 0; i < message.$unknowns.length; ++i)
+                        writer.raw(message.$unknowns[i]);
+                return writer;
+            };
+
+            /**
+             * Decodes a GeneratedCodeInfo message from the specified reader or buffer.
+             * @function decode
+             * @memberof google.protobuf.GeneratedCodeInfo
+             * @static
+             * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+             * @param {number} [length] Message length if known beforehand
+             * @returns {google.protobuf.GeneratedCodeInfo & google.protobuf.GeneratedCodeInfo.$Shape} GeneratedCodeInfo
+             * @throws {Error} If the payload is not a reader or valid buffer
+             * @throws {$protobuf.util.ProtocolError} If required fields are missing
+             */
+            GeneratedCodeInfo.decode = function (reader, length, _end, _depth, _target) {
+                if (!(reader instanceof $Reader))
+                    reader = $Reader.create(reader);
+                if (_depth === $undefined)
+                    _depth = 0;
+                if (_depth > $Reader.recursionLimit)
+                    throw $Error("max depth exceeded");
+                let end, message;
+                if (length === $undefined)
+                    end = reader.len;
+                else {
+                    end = reader.pos + length;
+                    if (end > reader.len)
+                        throw $RangeError("index out of range");
+                    length = reader.len;
+                    reader.len = end;
+                }
+                message = _target || new $root.google.protobuf.GeneratedCodeInfo();
+                while (reader.pos < end) {
+                    let start = reader.pos;
+                    let tag = reader.tag();
+                    if (tag === _end) {
+                        _end = $undefined;
+                        break;
+                    }
+                    let wireType = tag & 7;
+                    switch (tag >>>= 3) {
+                    case 1: {
+                            if (wireType !== 2)
+                                break;
+                            if (!(message.annotation && message.annotation.length))
+                                message.annotation = [];
+                            message.annotation.push($root.google.protobuf.GeneratedCodeInfo.Annotation.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                            continue;
+                        }
+                    }
+                    reader.skipType(wireType, _depth, tag);
+                    if (!reader.discardUnknown) {
+                        $util.makeProp(message, "$unknowns", false);
+                        (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                    }
+                }
+                if (length !== $undefined) {
+                    if (reader.pos !== end)
+                        throw $RangeError("index out of range");
+                    reader.len = length;
+                }
+                if (_end !== $undefined)
+                    throw $Error("missing end group");
+                return message;
+            };
+
+            GeneratedCodeInfo.Annotation = (function() {
+
+                /**
+                 * Properties of an Annotation.
+                 * @typedef {Object} google.protobuf.GeneratedCodeInfo.Annotation.$Properties
+                 * @property {Array.<number>|null} [path] Annotation path
+                 * @property {string|null} [sourceFile] Annotation sourceFile
+                 * @property {number|null} [begin] Annotation begin
+                 * @property {number|null} [end] Annotation end
+                 * @property {google.protobuf.GeneratedCodeInfo.Annotation.Semantic|null} [semantic] Annotation semantic
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+
+                /**
+                 * Properties of an Annotation.
+                 * @memberof google.protobuf.GeneratedCodeInfo
+                 * @interface IAnnotation
+                 * @augments google.protobuf.GeneratedCodeInfo.Annotation.$Properties
+                 * @deprecated Use google.protobuf.GeneratedCodeInfo.Annotation.$Properties instead.
+                 */
+
+                /**
+                 * Shape of an Annotation.
+                 * @typedef {google.protobuf.GeneratedCodeInfo.Annotation.$Properties} google.protobuf.GeneratedCodeInfo.Annotation.$Shape
+                 */
+
+                /**
+                 * Constructs a new Annotation.
+                 * @memberof google.protobuf.GeneratedCodeInfo
+                 * @classdesc Represents an Annotation.
+                 * @constructor
+                 * @param {google.protobuf.GeneratedCodeInfo.Annotation.$Properties=} [properties] Properties to set
+                 * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+                 */
+                const Annotation = function (properties) {
+                    this.path = [];
+                    if (properties)
+                        for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                            if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                                this[keys[i]] = properties[keys[i]];
+                };
+
+                /**
+                 * Annotation path.
+                 * @member {Array.<number>} path
+                 * @memberof google.protobuf.GeneratedCodeInfo.Annotation
+                 * @instance
+                 */
+                Annotation.prototype.path = $util.emptyArray;
+
+                /**
+                 * Annotation sourceFile.
+                 * @member {string} sourceFile
+                 * @memberof google.protobuf.GeneratedCodeInfo.Annotation
+                 * @instance
+                 */
+                Annotation.prototype.sourceFile = "";
+
+                /**
+                 * Annotation begin.
+                 * @member {number} begin
+                 * @memberof google.protobuf.GeneratedCodeInfo.Annotation
+                 * @instance
+                 */
+                Annotation.prototype.begin = 0;
+
+                /**
+                 * Annotation end.
+                 * @member {number} end
+                 * @memberof google.protobuf.GeneratedCodeInfo.Annotation
+                 * @instance
+                 */
+                Annotation.prototype.end = 0;
+
+                /**
+                 * Annotation semantic.
+                 * @member {google.protobuf.GeneratedCodeInfo.Annotation.Semantic} semantic
+                 * @memberof google.protobuf.GeneratedCodeInfo.Annotation
+                 * @instance
+                 */
+                Annotation.prototype.semantic = 0;
+
+                /**
+                 * Encodes the specified Annotation message. Does not implicitly {@link google.protobuf.GeneratedCodeInfo.Annotation.verify|verify} messages.
+                 * @function encode
+                 * @memberof google.protobuf.GeneratedCodeInfo.Annotation
+                 * @static
+                 * @param {google.protobuf.GeneratedCodeInfo.Annotation.$Properties} message Annotation message or plain object to encode
+                 * @param {$protobuf.Writer} [writer] Writer to encode to
+                 * @returns {$protobuf.Writer} Writer
+                 */
+                Annotation.encode = function (message, writer, _depth) {
+                    if (!writer)
+                        writer = $Writer.create();
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $util.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    if (message.path != null && message.path.length)
+                        writer.uint32(/* id 1, wireType 2 =*/10).int32s(message.path);
+                    if (message.sourceFile != null && $Object.hasOwnProperty.call(message, "sourceFile"))
+                        writer.uint32(/* id 2, wireType 2 =*/18).string(message.sourceFile);
+                    if (message.begin != null && $Object.hasOwnProperty.call(message, "begin"))
+                        writer.uint32(/* id 3, wireType 0 =*/24).int32(message.begin);
+                    if (message.end != null && $Object.hasOwnProperty.call(message, "end"))
+                        writer.uint32(/* id 4, wireType 0 =*/32).int32(message.end);
+                    if (message.semantic != null && $Object.hasOwnProperty.call(message, "semantic"))
+                        writer.uint32(/* id 5, wireType 0 =*/40).int32(message.semantic);
+                    if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                        for (let i = 0; i < message.$unknowns.length; ++i)
+                            writer.raw(message.$unknowns[i]);
+                    return writer;
+                };
+
+                /**
+                 * Decodes an Annotation message from the specified reader or buffer.
+                 * @function decode
+                 * @memberof google.protobuf.GeneratedCodeInfo.Annotation
+                 * @static
+                 * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+                 * @param {number} [length] Message length if known beforehand
+                 * @returns {google.protobuf.GeneratedCodeInfo.Annotation & google.protobuf.GeneratedCodeInfo.Annotation.$Shape} Annotation
+                 * @throws {Error} If the payload is not a reader or valid buffer
+                 * @throws {$protobuf.util.ProtocolError} If required fields are missing
+                 */
+                Annotation.decode = function (reader, length, _end, _depth, _target) {
+                    if (!(reader instanceof $Reader))
+                        reader = $Reader.create(reader);
+                    if (_depth === $undefined)
+                        _depth = 0;
+                    if (_depth > $Reader.recursionLimit)
+                        throw $Error("max depth exceeded");
+                    let end, message, value;
+                    if (length === $undefined)
+                        end = reader.len;
+                    else {
+                        end = reader.pos + length;
+                        if (end > reader.len)
+                            throw $RangeError("index out of range");
+                        length = reader.len;
+                        reader.len = end;
+                    }
+                    message = _target || new $root.google.protobuf.GeneratedCodeInfo.Annotation();
+                    while (reader.pos < end) {
+                        let start = reader.pos;
+                        let tag = reader.tag();
+                        if (tag === _end) {
+                            _end = $undefined;
+                            break;
+                        }
+                        let wireType = tag & 7;
+                        switch (tag >>>= 3) {
+                        case 1: {
+                                if (wireType === 2) {
+                                    if (!(message.path && message.path.length))
+                                        message.path = [];
+                                    reader.int32s(message.path);
+                                    continue;
+                                }
+                                if (wireType !== 0)
+                                    break;
+                                if (!(message.path && message.path.length))
+                                    message.path = [];
+                                message.path.push(reader.int32());
+                                continue;
+                            }
+                        case 2: {
+                                if (wireType !== 2)
+                                    break;
+                                message.sourceFile = reader.string();
+                                continue;
+                            }
+                        case 3: {
+                                if (wireType !== 0)
+                                    break;
+                                message.begin = reader.int32();
+                                continue;
+                            }
+                        case 4: {
+                                if (wireType !== 0)
+                                    break;
+                                message.end = reader.int32();
+                                continue;
+                            }
+                        case 5: {
+                                if (wireType !== 0)
+                                    break;
+                                value = reader.int32();
+                                if ($root.google.protobuf.GeneratedCodeInfo.Annotation.Semantic[value] !== $undefined)
+                                    message.semantic = value;
+                                else if (!reader.discardUnknown) {
+                                    $util.makeProp(message, "$unknowns", false);
+                                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                                }
+                                continue;
+                            }
+                        }
+                        reader.skipType(wireType, _depth, tag);
+                        if (!reader.discardUnknown) {
+                            $util.makeProp(message, "$unknowns", false);
+                            (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                        }
+                    }
+                    if (length !== $undefined) {
+                        if (reader.pos !== end)
+                            throw $RangeError("index out of range");
+                        reader.len = length;
+                    }
+                    if (_end !== $undefined)
+                        throw $Error("missing end group");
+                    return message;
+                };
+
+                /**
+                 * Semantic enum.
+                 * @name google.protobuf.GeneratedCodeInfo.Annotation.Semantic
+                 * @enum {number}
+                 * @property {number} NONE=0 NONE value
+                 * @property {number} SET=1 SET value
+                 * @property {number} ALIAS=2 ALIAS value
+                 */
+                Annotation.Semantic = (function() {
+                    const valuesById = $Object.create(null), values = $Object.create(valuesById);
+                    values[valuesById[0] = "NONE"] = 0;
+                    values[valuesById[1] = "SET"] = 1;
+                    values[valuesById[2] = "ALIAS"] = 2;
+                    return values;
+                })();
+
+                return Annotation;
+            })();
+
+            return GeneratedCodeInfo;
+        })();
+
+        /**
+         * SymbolVisibility enum.
+         * @name google.protobuf.SymbolVisibility
+         * @enum {number}
+         * @property {number} VISIBILITY_UNSET=0 VISIBILITY_UNSET value
+         * @property {number} VISIBILITY_LOCAL=1 VISIBILITY_LOCAL value
+         * @property {number} VISIBILITY_EXPORT=2 VISIBILITY_EXPORT value
+         */
+        protobuf.SymbolVisibility = (function() {
+            const valuesById = $Object.create(null), values = $Object.create(valuesById);
+            values[valuesById[0] = "VISIBILITY_UNSET"] = 0;
+            values[valuesById[1] = "VISIBILITY_LOCAL"] = 1;
+            values[valuesById[2] = "VISIBILITY_EXPORT"] = 2;
+            return values;
         })();
 
         return protobuf;
@@ -8684,78 +17898,41 @@ export const common = $root.common = (() => {
      */
     const common = {};
 
-    common.FlagsInConfig = (function() {
+    common.ParallelConnectionStatus = (function() {
 
         /**
-         * Properties of a FlagsInConfig.
-         * @typedef {Object} common.FlagsInConfig.$Properties
-         * @property {string|null} [defaultProtocol] FlagsInConfig defaultProtocol
-         * @property {string|null} [devName] FlagsInConfig devName
-         * @property {boolean|null} [enableEncryption] FlagsInConfig enableEncryption
-         * @property {boolean|null} [enableIpv6] FlagsInConfig enableIpv6
-         * @property {number|null} [mtu] FlagsInConfig mtu
-         * @property {boolean|null} [latencyFirst] FlagsInConfig latencyFirst
-         * @property {boolean|null} [enableExitNode] FlagsInConfig enableExitNode
-         * @property {boolean|null} [noTun] FlagsInConfig noTun
-         * @property {boolean|null} [useSmoltcp] FlagsInConfig useSmoltcp
-         * @property {string|null} [relayNetworkWhitelist] FlagsInConfig relayNetworkWhitelist
-         * @property {boolean|null} [disableP2p] FlagsInConfig disableP2p
-         * @property {boolean|null} [relayAllPeerRpc] FlagsInConfig relayAllPeerRpc
-         * @property {boolean|null} [disableUdpHolePunching] FlagsInConfig disableUdpHolePunching
-         * @property {boolean|null} [multiThread] FlagsInConfig multiThread
-         * @property {common.CompressionAlgoPb|null} [dataCompressAlgo] FlagsInConfig dataCompressAlgo
-         * @property {boolean|null} [bindDevice] FlagsInConfig bindDevice
-         * @property {boolean|null} [enableKcpProxy] FlagsInConfig enableKcpProxy
-         * @property {boolean|null} [disableKcpInput] FlagsInConfig disableKcpInput
-         * @property {boolean|null} [disableRelayKcp] FlagsInConfig disableRelayKcp
-         * @property {boolean|null} [proxyForwardBySystem] FlagsInConfig proxyForwardBySystem
-         * @property {boolean|null} [acceptDns] FlagsInConfig acceptDns
-         * @property {boolean|null} [privateMode] FlagsInConfig privateMode
-         * @property {boolean|null} [enableQuicProxy] FlagsInConfig enableQuicProxy
-         * @property {boolean|null} [disableQuicInput] FlagsInConfig disableQuicInput
-         * @property {boolean|null} [disableRelayQuic] FlagsInConfig disableRelayQuic
-         * @property {number|null} [quicListenPort] FlagsInConfig quicListenPort
-         * @property {Long|null} [foreignRelayBpsLimit] FlagsInConfig foreignRelayBpsLimit
-         * @property {number|null} [multiThreadCount] FlagsInConfig multiThreadCount
-         * @property {boolean|null} [enableRelayForeignNetworkKcp] FlagsInConfig enableRelayForeignNetworkKcp
-         * @property {boolean|null} [enableRelayForeignNetworkQuic] FlagsInConfig enableRelayForeignNetworkQuic
-         * @property {string|null} [encryptionAlgorithm] FlagsInConfig encryptionAlgorithm
-         * @property {boolean|null} [disableSymHolePunching] FlagsInConfig disableSymHolePunching
-         * @property {string|null} [tldDnsZone] FlagsInConfig tldDnsZone
-         * @property {boolean|null} [p2pOnly] FlagsInConfig p2pOnly
-         * @property {boolean|null} [disableTcpHolePunching] FlagsInConfig disableTcpHolePunching
-         * @property {boolean|null} [lazyP2p] FlagsInConfig lazyP2p
-         * @property {boolean|null} [needP2p] FlagsInConfig needP2p
-         * @property {Long|null} [instanceRecvBpsLimit] FlagsInConfig instanceRecvBpsLimit
-         * @property {boolean|null} [disableUpnp] FlagsInConfig disableUpnp
-         * @property {boolean|null} [disableRelayData] FlagsInConfig disableRelayData
-         * @property {boolean|null} [enableUdpBroadcastRelay] FlagsInConfig enableUdpBroadcastRelay
-         * @property {number|null} [socketMark] FlagsInConfig socketMark
+         * Properties of a ParallelConnectionStatus.
+         * @typedef {Object} common.ParallelConnectionStatus.$Properties
+         * @property {number|null} [target] ParallelConnectionStatus target
+         * @property {Array.<string>|null} [activeConnIds] ParallelConnectionStatus activeConnIds
+         * @property {string|null} [protocol] ParallelConnectionStatus protocol
+         * @property {string|null} [fallbackReason] ParallelConnectionStatus fallbackReason
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
         /**
-         * Properties of a FlagsInConfig.
+         * Properties of a ParallelConnectionStatus.
          * @memberof common
-         * @interface IFlagsInConfig
-         * @augments common.FlagsInConfig.$Properties
-         * @deprecated Use common.FlagsInConfig.$Properties instead.
+         * @interface IParallelConnectionStatus
+         * @augments common.ParallelConnectionStatus.$Properties
+         * @deprecated Use common.ParallelConnectionStatus.$Properties instead.
          */
 
         /**
-         * Shape of a FlagsInConfig.
-         * @typedef {common.FlagsInConfig.$Properties} common.FlagsInConfig.$Shape
+         * Shape of a ParallelConnectionStatus.
+         * @typedef {common.ParallelConnectionStatus.$Properties} common.ParallelConnectionStatus.$Shape
          */
 
         /**
-         * Constructs a new FlagsInConfig.
+         * Constructs a new ParallelConnectionStatus.
          * @memberof common
-         * @classdesc Represents a FlagsInConfig.
+         * @classdesc Represents a ParallelConnectionStatus.
          * @constructor
-         * @param {common.FlagsInConfig.$Properties=} [properties] Properties to set
+         * @param {common.ParallelConnectionStatus.$Properties=} [properties] Properties to set
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
-        const FlagsInConfig = function (properties) {
+        const ParallelConnectionStatus = function (properties) {
+            this.activeConnIds = [];
             if (properties)
                 for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                     if (properties[keys[i]] != null && keys[i] !== "__proto__")
@@ -8763,360 +17940,675 @@ export const common = $root.common = (() => {
         };
 
         /**
-         * FlagsInConfig defaultProtocol.
+         * ParallelConnectionStatus target.
+         * @member {number} target
+         * @memberof common.ParallelConnectionStatus
+         * @instance
+         */
+        ParallelConnectionStatus.prototype.target = 0;
+
+        /**
+         * ParallelConnectionStatus activeConnIds.
+         * @member {Array.<string>} activeConnIds
+         * @memberof common.ParallelConnectionStatus
+         * @instance
+         */
+        ParallelConnectionStatus.prototype.activeConnIds = $util.emptyArray;
+
+        /**
+         * ParallelConnectionStatus protocol.
+         * @member {string} protocol
+         * @memberof common.ParallelConnectionStatus
+         * @instance
+         */
+        ParallelConnectionStatus.prototype.protocol = "";
+
+        /**
+         * ParallelConnectionStatus fallbackReason.
+         * @member {string} fallbackReason
+         * @memberof common.ParallelConnectionStatus
+         * @instance
+         */
+        ParallelConnectionStatus.prototype.fallbackReason = "";
+
+        /**
+         * Encodes the specified ParallelConnectionStatus message. Does not implicitly {@link common.ParallelConnectionStatus.verify|verify} messages.
+         * @function encode
+         * @memberof common.ParallelConnectionStatus
+         * @static
+         * @param {common.ParallelConnectionStatus.$Properties} message ParallelConnectionStatus message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ParallelConnectionStatus.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message.target != null && $Object.hasOwnProperty.call(message, "target") && message.target !== 0)
+                writer.uint32(/* id 50001, wireType 0 =*/400008).uint32(message.target);
+            if (message.activeConnIds != null && message.activeConnIds.length)
+                for (let i = 0; i < message.activeConnIds.length; ++i)
+                    writer.uint32(/* id 50002, wireType 2 =*/400018).string(message.activeConnIds[i]);
+            if (message.protocol != null && $Object.hasOwnProperty.call(message, "protocol") && message.protocol !== "")
+                writer.uint32(/* id 50003, wireType 2 =*/400026).string(message.protocol);
+            if (message.fallbackReason != null && $Object.hasOwnProperty.call(message, "fallbackReason") && message.fallbackReason !== "")
+                writer.uint32(/* id 50004, wireType 2 =*/400034).string(message.fallbackReason);
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Decodes a ParallelConnectionStatus message from the specified reader or buffer.
+         * @function decode
+         * @memberof common.ParallelConnectionStatus
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {common.ParallelConnectionStatus & common.ParallelConnectionStatus.$Shape} ParallelConnectionStatus
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ParallelConnectionStatus.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.ParallelConnectionStatus();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 50001: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.uint32())
+                            message.target = value;
+                        else
+                            delete message.target;
+                        continue;
+                    }
+                case 50002: {
+                        if (wireType !== 2)
+                            break;
+                        if (!(message.activeConnIds && message.activeConnIds.length))
+                            message.activeConnIds = [];
+                        message.activeConnIds.push(reader.stringVerify());
+                        continue;
+                    }
+                case 50003: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.protocol = value;
+                        else
+                            delete message.protocol;
+                        continue;
+                    }
+                case 50004: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.fallbackReason = value;
+                        else
+                            delete message.fallbackReason;
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        return ParallelConnectionStatus;
+    })();
+
+    common.Flags = (function() {
+
+        /**
+         * Properties of a Flags.
+         * @typedef {Object} common.Flags.$Properties
+         * @property {string|null} [defaultProtocol] Flags defaultProtocol
+         * @property {string|null} [devName] Flags devName
+         * @property {boolean|null} [enableEncryption] Flags enableEncryption
+         * @property {boolean|null} [enableIpv6] Flags enableIpv6
+         * @property {number|null} [mtu] Flags mtu
+         * @property {boolean|null} [latencyFirst] Flags latencyFirst
+         * @property {boolean|null} [enableExitNode] Flags enableExitNode
+         * @property {boolean|null} [noTun] Flags noTun
+         * @property {boolean|null} [useSmoltcp] Flags useSmoltcp
+         * @property {string|null} [relayNetworkWhitelist] Flags relayNetworkWhitelist
+         * @property {boolean|null} [disableP2p] Flags disableP2p
+         * @property {boolean|null} [relayAllPeerRpc] Flags relayAllPeerRpc
+         * @property {boolean|null} [disableUdpHolePunching] Flags disableUdpHolePunching
+         * @property {boolean|null} [multiThread] Flags multiThread
+         * @property {common.CompressionAlgoPb|null} [dataCompressAlgo] Flags dataCompressAlgo
+         * @property {boolean|null} [bindDevice] Flags bindDevice
+         * @property {boolean|null} [enableKcpProxy] Flags enableKcpProxy
+         * @property {boolean|null} [disableKcpInput] Flags disableKcpInput
+         * @property {boolean|null} [disableRelayKcp] Flags disableRelayKcp
+         * @property {boolean|null} [proxyForwardBySystem] Flags proxyForwardBySystem
+         * @property {boolean|null} [acceptDns] Flags acceptDns
+         * @property {boolean|null} [privateMode] Flags privateMode
+         * @property {boolean|null} [enableQuicProxy] Flags enableQuicProxy
+         * @property {boolean|null} [disableQuicInput] Flags disableQuicInput
+         * @property {boolean|null} [disableRelayQuic] Flags disableRelayQuic
+         * @property {number|null} [quicListenPort] Flags quicListenPort
+         * @property {Long|null} [foreignRelayBpsLimit] Flags foreignRelayBpsLimit
+         * @property {number|null} [multiThreadCount] Flags multiThreadCount
+         * @property {boolean|null} [enableRelayForeignNetworkKcp] Flags enableRelayForeignNetworkKcp
+         * @property {boolean|null} [enableRelayForeignNetworkQuic] Flags enableRelayForeignNetworkQuic
+         * @property {string|null} [encryptionAlgorithm] Flags encryptionAlgorithm
+         * @property {boolean|null} [disableSymHolePunching] Flags disableSymHolePunching
+         * @property {string|null} [tldDnsZone] Flags tldDnsZone
+         * @property {boolean|null} [p2pOnly] Flags p2pOnly
+         * @property {boolean|null} [disableTcpHolePunching] Flags disableTcpHolePunching
+         * @property {boolean|null} [lazyP2p] Flags lazyP2p
+         * @property {boolean|null} [needP2p] Flags needP2p
+         * @property {Long|null} [instanceRecvBpsLimit] Flags instanceRecvBpsLimit
+         * @property {boolean|null} [disableUpnp] Flags disableUpnp
+         * @property {boolean|null} [disableRelayData] Flags disableRelayData
+         * @property {boolean|null} [enableUdpBroadcastRelay] Flags enableUdpBroadcastRelay
+         * @property {number|null} [socketMark] Flags socketMark
+         * @property {boolean|null} [preferPeerRelay] Flags preferPeerRelay
+         * @property {boolean|null} [enableUdpFec] Flags enableUdpFec
+         * @property {boolean|null} [enableUdpFecKcp] Flags enableUdpFecKcp
+         * @property {boolean|null} [enableUdpFecQuic] Flags enableUdpFecQuic
+         * @property {boolean|null} [closeRedundantConnsWhenDisguised] Flags closeRedundantConnsWhenDisguised
+         * @property {string|null} [p2pDisguiseMode] Flags p2pDisguiseMode
+         * @property {number|null} [http3FecRatio] Flags http3FecRatio
+         * @property {number|null} [http3Streams] Flags http3Streams
+         * @property {boolean|null} [enableHttp3Fec] Flags enableHttp3Fec
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of a Flags.
+         * @memberof common
+         * @interface IFlags
+         * @augments common.Flags.$Properties
+         * @deprecated Use common.Flags.$Properties instead.
+         */
+
+        /**
+         * Shape of a Flags.
+         * @typedef {common.Flags.$Properties} common.Flags.$Shape
+         */
+
+        /**
+         * Constructs a new Flags.
+         * @memberof common
+         * @classdesc Represents a Flags.
+         * @constructor
+         * @param {common.Flags.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const Flags = function (properties) {
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * Flags defaultProtocol.
          * @member {string} defaultProtocol
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.defaultProtocol = "";
+        Flags.prototype.defaultProtocol = "";
 
         /**
-         * FlagsInConfig devName.
+         * Flags devName.
          * @member {string} devName
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.devName = "";
+        Flags.prototype.devName = "";
 
         /**
-         * FlagsInConfig enableEncryption.
+         * Flags enableEncryption.
          * @member {boolean} enableEncryption
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.enableEncryption = false;
+        Flags.prototype.enableEncryption = false;
 
         /**
-         * FlagsInConfig enableIpv6.
+         * Flags enableIpv6.
          * @member {boolean} enableIpv6
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.enableIpv6 = false;
+        Flags.prototype.enableIpv6 = false;
 
         /**
-         * FlagsInConfig mtu.
+         * Flags mtu.
          * @member {number} mtu
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.mtu = 0;
+        Flags.prototype.mtu = 0;
 
         /**
-         * FlagsInConfig latencyFirst.
+         * Flags latencyFirst.
          * @member {boolean} latencyFirst
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.latencyFirst = false;
+        Flags.prototype.latencyFirst = false;
 
         /**
-         * FlagsInConfig enableExitNode.
+         * Flags enableExitNode.
          * @member {boolean} enableExitNode
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.enableExitNode = false;
+        Flags.prototype.enableExitNode = false;
 
         /**
-         * FlagsInConfig noTun.
+         * Flags noTun.
          * @member {boolean} noTun
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.noTun = false;
+        Flags.prototype.noTun = false;
 
         /**
-         * FlagsInConfig useSmoltcp.
+         * Flags useSmoltcp.
          * @member {boolean} useSmoltcp
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.useSmoltcp = false;
+        Flags.prototype.useSmoltcp = false;
 
         /**
-         * FlagsInConfig relayNetworkWhitelist.
+         * Flags relayNetworkWhitelist.
          * @member {string} relayNetworkWhitelist
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.relayNetworkWhitelist = "";
+        Flags.prototype.relayNetworkWhitelist = "";
 
         /**
-         * FlagsInConfig disableP2p.
+         * Flags disableP2p.
          * @member {boolean} disableP2p
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.disableP2p = false;
+        Flags.prototype.disableP2p = false;
 
         /**
-         * FlagsInConfig relayAllPeerRpc.
+         * Flags relayAllPeerRpc.
          * @member {boolean} relayAllPeerRpc
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.relayAllPeerRpc = false;
+        Flags.prototype.relayAllPeerRpc = false;
 
         /**
-         * FlagsInConfig disableUdpHolePunching.
+         * Flags disableUdpHolePunching.
          * @member {boolean} disableUdpHolePunching
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.disableUdpHolePunching = false;
+        Flags.prototype.disableUdpHolePunching = false;
 
         /**
-         * FlagsInConfig multiThread.
+         * Flags multiThread.
          * @member {boolean} multiThread
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.multiThread = false;
+        Flags.prototype.multiThread = false;
 
         /**
-         * FlagsInConfig dataCompressAlgo.
+         * Flags dataCompressAlgo.
          * @member {common.CompressionAlgoPb} dataCompressAlgo
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.dataCompressAlgo = 0;
+        Flags.prototype.dataCompressAlgo = 0;
 
         /**
-         * FlagsInConfig bindDevice.
+         * Flags bindDevice.
          * @member {boolean} bindDevice
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.bindDevice = false;
+        Flags.prototype.bindDevice = false;
 
         /**
-         * FlagsInConfig enableKcpProxy.
+         * Flags enableKcpProxy.
          * @member {boolean} enableKcpProxy
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.enableKcpProxy = false;
+        Flags.prototype.enableKcpProxy = false;
 
         /**
-         * FlagsInConfig disableKcpInput.
+         * Flags disableKcpInput.
          * @member {boolean} disableKcpInput
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.disableKcpInput = false;
+        Flags.prototype.disableKcpInput = false;
 
         /**
-         * FlagsInConfig disableRelayKcp.
+         * Flags disableRelayKcp.
          * @member {boolean} disableRelayKcp
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.disableRelayKcp = false;
+        Flags.prototype.disableRelayKcp = false;
 
         /**
-         * FlagsInConfig proxyForwardBySystem.
+         * Flags proxyForwardBySystem.
          * @member {boolean} proxyForwardBySystem
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.proxyForwardBySystem = false;
+        Flags.prototype.proxyForwardBySystem = false;
 
         /**
-         * FlagsInConfig acceptDns.
+         * Flags acceptDns.
          * @member {boolean} acceptDns
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.acceptDns = false;
+        Flags.prototype.acceptDns = false;
 
         /**
-         * FlagsInConfig privateMode.
+         * Flags privateMode.
          * @member {boolean} privateMode
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.privateMode = false;
+        Flags.prototype.privateMode = false;
 
         /**
-         * FlagsInConfig enableQuicProxy.
+         * Flags enableQuicProxy.
          * @member {boolean} enableQuicProxy
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.enableQuicProxy = false;
+        Flags.prototype.enableQuicProxy = false;
 
         /**
-         * FlagsInConfig disableQuicInput.
+         * Flags disableQuicInput.
          * @member {boolean} disableQuicInput
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.disableQuicInput = false;
+        Flags.prototype.disableQuicInput = false;
 
         /**
-         * FlagsInConfig disableRelayQuic.
+         * Flags disableRelayQuic.
          * @member {boolean} disableRelayQuic
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.disableRelayQuic = false;
+        Flags.prototype.disableRelayQuic = false;
 
         /**
-         * FlagsInConfig quicListenPort.
+         * Flags quicListenPort.
          * @member {number} quicListenPort
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.quicListenPort = 0;
+        Flags.prototype.quicListenPort = 0;
 
         /**
-         * FlagsInConfig foreignRelayBpsLimit.
+         * Flags foreignRelayBpsLimit.
          * @member {Long} foreignRelayBpsLimit
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.foreignRelayBpsLimit = $util.Long ? $util.Long.fromBits(0,0,true) : 0;
+        Flags.prototype.foreignRelayBpsLimit = $util.Long ? $util.Long.fromBits(0,0,true) : 0;
 
         /**
-         * FlagsInConfig multiThreadCount.
+         * Flags multiThreadCount.
          * @member {number} multiThreadCount
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.multiThreadCount = 0;
+        Flags.prototype.multiThreadCount = 0;
 
         /**
-         * FlagsInConfig enableRelayForeignNetworkKcp.
+         * Flags enableRelayForeignNetworkKcp.
          * @member {boolean} enableRelayForeignNetworkKcp
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.enableRelayForeignNetworkKcp = false;
+        Flags.prototype.enableRelayForeignNetworkKcp = false;
 
         /**
-         * FlagsInConfig enableRelayForeignNetworkQuic.
+         * Flags enableRelayForeignNetworkQuic.
          * @member {boolean} enableRelayForeignNetworkQuic
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.enableRelayForeignNetworkQuic = false;
+        Flags.prototype.enableRelayForeignNetworkQuic = false;
 
         /**
-         * FlagsInConfig encryptionAlgorithm.
+         * Flags encryptionAlgorithm.
          * @member {string} encryptionAlgorithm
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.encryptionAlgorithm = "";
+        Flags.prototype.encryptionAlgorithm = "";
 
         /**
-         * FlagsInConfig disableSymHolePunching.
+         * Flags disableSymHolePunching.
          * @member {boolean} disableSymHolePunching
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.disableSymHolePunching = false;
+        Flags.prototype.disableSymHolePunching = false;
 
         /**
-         * FlagsInConfig tldDnsZone.
+         * Flags tldDnsZone.
          * @member {string} tldDnsZone
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.tldDnsZone = "";
+        Flags.prototype.tldDnsZone = "";
 
         /**
-         * FlagsInConfig p2pOnly.
+         * Flags p2pOnly.
          * @member {boolean} p2pOnly
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.p2pOnly = false;
+        Flags.prototype.p2pOnly = false;
 
         /**
-         * FlagsInConfig disableTcpHolePunching.
+         * Flags disableTcpHolePunching.
          * @member {boolean} disableTcpHolePunching
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.disableTcpHolePunching = false;
+        Flags.prototype.disableTcpHolePunching = false;
 
         /**
-         * FlagsInConfig lazyP2p.
+         * Flags lazyP2p.
          * @member {boolean} lazyP2p
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.lazyP2p = false;
+        Flags.prototype.lazyP2p = false;
 
         /**
-         * FlagsInConfig needP2p.
+         * Flags needP2p.
          * @member {boolean} needP2p
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.needP2p = false;
+        Flags.prototype.needP2p = false;
 
         /**
-         * FlagsInConfig instanceRecvBpsLimit.
+         * Flags instanceRecvBpsLimit.
          * @member {Long} instanceRecvBpsLimit
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.instanceRecvBpsLimit = $util.Long ? $util.Long.fromBits(0,0,true) : 0;
+        Flags.prototype.instanceRecvBpsLimit = $util.Long ? $util.Long.fromBits(0,0,true) : 0;
 
         /**
-         * FlagsInConfig disableUpnp.
+         * Flags disableUpnp.
          * @member {boolean} disableUpnp
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.disableUpnp = false;
+        Flags.prototype.disableUpnp = false;
 
         /**
-         * FlagsInConfig disableRelayData.
+         * Flags disableRelayData.
          * @member {boolean} disableRelayData
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.disableRelayData = false;
+        Flags.prototype.disableRelayData = false;
 
         /**
-         * FlagsInConfig enableUdpBroadcastRelay.
+         * Flags enableUdpBroadcastRelay.
          * @member {boolean} enableUdpBroadcastRelay
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.enableUdpBroadcastRelay = false;
+        Flags.prototype.enableUdpBroadcastRelay = false;
 
         /**
-         * FlagsInConfig socketMark.
+         * Flags socketMark.
          * @member {number|null|undefined} socketMark
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @instance
          */
-        FlagsInConfig.prototype.socketMark = null;
+        Flags.prototype.socketMark = null;
+
+        /**
+         * Flags preferPeerRelay.
+         * @member {boolean} preferPeerRelay
+         * @memberof common.Flags
+         * @instance
+         */
+        Flags.prototype.preferPeerRelay = false;
+
+        /**
+         * Flags enableUdpFec.
+         * @member {boolean} enableUdpFec
+         * @memberof common.Flags
+         * @instance
+         */
+        Flags.prototype.enableUdpFec = false;
+
+        /**
+         * Flags enableUdpFecKcp.
+         * @member {boolean} enableUdpFecKcp
+         * @memberof common.Flags
+         * @instance
+         */
+        Flags.prototype.enableUdpFecKcp = false;
+
+        /**
+         * Flags enableUdpFecQuic.
+         * @member {boolean} enableUdpFecQuic
+         * @memberof common.Flags
+         * @instance
+         */
+        Flags.prototype.enableUdpFecQuic = false;
+
+        /**
+         * Flags closeRedundantConnsWhenDisguised.
+         * @member {boolean} closeRedundantConnsWhenDisguised
+         * @memberof common.Flags
+         * @instance
+         */
+        Flags.prototype.closeRedundantConnsWhenDisguised = false;
+
+        /**
+         * Flags p2pDisguiseMode.
+         * @member {string} p2pDisguiseMode
+         * @memberof common.Flags
+         * @instance
+         */
+        Flags.prototype.p2pDisguiseMode = "";
+
+        /**
+         * Flags http3FecRatio.
+         * @member {number} http3FecRatio
+         * @memberof common.Flags
+         * @instance
+         */
+        Flags.prototype.http3FecRatio = 0;
+
+        /**
+         * Flags http3Streams.
+         * @member {number} http3Streams
+         * @memberof common.Flags
+         * @instance
+         */
+        Flags.prototype.http3Streams = 0;
+
+        /**
+         * Flags enableHttp3Fec.
+         * @member {boolean} enableHttp3Fec
+         * @memberof common.Flags
+         * @instance
+         */
+        Flags.prototype.enableHttp3Fec = false;
 
         // OneOf field names bound to virtual getters and setters
         let $oneOfFields;
 
         // Virtual OneOf for proto3 optional field
-        $Object.defineProperty(FlagsInConfig.prototype, "_socketMark", {
+        $Object.defineProperty(Flags.prototype, "_socketMark", {
             get: $util.oneOfGetter($oneOfFields = ["socketMark"]),
             set: $util.oneOfSetter($oneOfFields)
         });
 
         /**
-         * Encodes the specified FlagsInConfig message. Does not implicitly {@link common.FlagsInConfig.verify|verify} messages.
+         * Encodes the specified Flags message. Does not implicitly {@link common.Flags.verify|verify} messages.
          * @function encode
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @static
-         * @param {common.FlagsInConfig.$Properties} message FlagsInConfig message or plain object to encode
+         * @param {common.Flags.$Properties} message Flags message or plain object to encode
          * @param {$protobuf.Writer} [writer] Writer to encode to
          * @returns {$protobuf.Writer} Writer
          */
-        FlagsInConfig.encode = function (message, writer, _depth) {
+        Flags.encode = function (message, writer, _depth) {
             if (!writer)
                 writer = $Writer.create();
             if (_depth === $undefined)
@@ -9207,6 +18699,24 @@ export const common = $root.common = (() => {
                 writer.uint32(/* id 42, wireType 0 =*/336).bool(message.enableUdpBroadcastRelay);
             if (message.socketMark != null && $Object.hasOwnProperty.call(message, "socketMark"))
                 writer.uint32(/* id 43, wireType 0 =*/344).uint32(message.socketMark);
+            if (message.preferPeerRelay != null && $Object.hasOwnProperty.call(message, "preferPeerRelay") && message.preferPeerRelay !== false)
+                writer.uint32(/* id 44, wireType 0 =*/352).bool(message.preferPeerRelay);
+            if (message.enableUdpFec != null && $Object.hasOwnProperty.call(message, "enableUdpFec") && message.enableUdpFec !== false)
+                writer.uint32(/* id 45, wireType 0 =*/360).bool(message.enableUdpFec);
+            if (message.enableUdpFecKcp != null && $Object.hasOwnProperty.call(message, "enableUdpFecKcp") && message.enableUdpFecKcp !== false)
+                writer.uint32(/* id 46, wireType 0 =*/368).bool(message.enableUdpFecKcp);
+            if (message.enableUdpFecQuic != null && $Object.hasOwnProperty.call(message, "enableUdpFecQuic") && message.enableUdpFecQuic !== false)
+                writer.uint32(/* id 47, wireType 0 =*/376).bool(message.enableUdpFecQuic);
+            if (message.closeRedundantConnsWhenDisguised != null && $Object.hasOwnProperty.call(message, "closeRedundantConnsWhenDisguised") && message.closeRedundantConnsWhenDisguised !== false)
+                writer.uint32(/* id 50049, wireType 0 =*/400392).bool(message.closeRedundantConnsWhenDisguised);
+            if (message.p2pDisguiseMode != null && $Object.hasOwnProperty.call(message, "p2pDisguiseMode") && message.p2pDisguiseMode !== "")
+                writer.uint32(/* id 50050, wireType 2 =*/400402).string(message.p2pDisguiseMode);
+            if (message.http3FecRatio != null && $Object.hasOwnProperty.call(message, "http3FecRatio") && message.http3FecRatio !== 0)
+                writer.uint32(/* id 50051, wireType 0 =*/400408).uint32(message.http3FecRatio);
+            if (message.http3Streams != null && $Object.hasOwnProperty.call(message, "http3Streams") && message.http3Streams !== 0)
+                writer.uint32(/* id 50052, wireType 0 =*/400416).uint32(message.http3Streams);
+            if (message.enableHttp3Fec != null && $Object.hasOwnProperty.call(message, "enableHttp3Fec") && message.enableHttp3Fec !== false)
+                writer.uint32(/* id 50053, wireType 0 =*/400424).bool(message.enableHttp3Fec);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -9214,24 +18724,34 @@ export const common = $root.common = (() => {
         };
 
         /**
-         * Decodes a FlagsInConfig message from the specified reader or buffer.
+         * Decodes a Flags message from the specified reader or buffer.
          * @function decode
-         * @memberof common.FlagsInConfig
+         * @memberof common.Flags
          * @static
          * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
          * @param {number} [length] Message length if known beforehand
-         * @returns {common.FlagsInConfig & common.FlagsInConfig.$Shape} FlagsInConfig
+         * @returns {common.Flags & common.Flags.$Shape} Flags
          * @throws {Error} If the payload is not a reader or valid buffer
          * @throws {$protobuf.util.ProtocolError} If required fields are missing
          */
-        FlagsInConfig.decode = function (reader, length, _end, _depth, _target) {
+        Flags.decode = function (reader, length, _end, _depth, _target) {
             if (!(reader instanceof $Reader))
                 reader = $Reader.create(reader);
             if (_depth === $undefined)
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.FlagsInConfig(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.Flags();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -9617,6 +19137,87 @@ export const common = $root.common = (() => {
                         message._socketMark = "socketMark";
                         continue;
                     }
+                case 44: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.preferPeerRelay = value;
+                        else
+                            delete message.preferPeerRelay;
+                        continue;
+                    }
+                case 45: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.enableUdpFec = value;
+                        else
+                            delete message.enableUdpFec;
+                        continue;
+                    }
+                case 46: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.enableUdpFecKcp = value;
+                        else
+                            delete message.enableUdpFecKcp;
+                        continue;
+                    }
+                case 47: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.enableUdpFecQuic = value;
+                        else
+                            delete message.enableUdpFecQuic;
+                        continue;
+                    }
+                case 50049: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.closeRedundantConnsWhenDisguised = value;
+                        else
+                            delete message.closeRedundantConnsWhenDisguised;
+                        continue;
+                    }
+                case 50050: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.p2pDisguiseMode = value;
+                        else
+                            delete message.p2pDisguiseMode;
+                        continue;
+                    }
+                case 50051: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.uint32())
+                            message.http3FecRatio = value;
+                        else
+                            delete message.http3FecRatio;
+                        continue;
+                    }
+                case 50052: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.uint32())
+                            message.http3Streams = value;
+                        else
+                            delete message.http3Streams;
+                        continue;
+                    }
+                case 50053: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.enableHttp3Fec = value;
+                        else
+                            delete message.enableHttp3Fec;
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
@@ -9624,12 +19225,17 @@ export const common = $root.common = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
         };
 
-        return FlagsInConfig;
+        return Flags;
     })();
 
     common.RpcDescriptor = (function() {
@@ -9752,7 +19358,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.RpcDescriptor(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.RpcDescriptor();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -9804,6 +19420,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -9922,7 +19543,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.RpcRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.RpcRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -9962,6 +19593,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -10089,7 +19725,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.DirectRpcRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.DirectRpcRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -10130,6 +19776,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -10257,7 +19908,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.HostManagementRequest(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.HostManagementRequest();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -10292,6 +19953,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -10415,7 +20081,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.RpcResponse(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.RpcResponse();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -10456,6 +20132,11 @@ export const common = $root.common = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -10471,12 +20152,14 @@ export const common = $root.common = (() => {
      * @property {number} Invalid=0 Invalid value
      * @property {number} None=1 None value
      * @property {number} Zstd=2 Zstd value
+     * @property {number} Lzo=3 Lzo value
      */
     common.CompressionAlgoPb = (function() {
         const valuesById = $Object.create(null), values = $Object.create(valuesById);
         values[valuesById[0] = "Invalid"] = 0;
         values[valuesById[1] = "None"] = 1;
         values[valuesById[2] = "Zstd"] = 2;
+        values[valuesById[3] = "Lzo"] = 3;
         return values;
     })();
 
@@ -10578,7 +20261,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.RpcCompressionInfo(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.RpcCompressionInfo();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -10612,6 +20305,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -10807,7 +20505,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.RpcPacket(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.RpcPacket();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -10908,6 +20616,11 @@ export const common = $root.common = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -10992,7 +20705,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.Void();
+            let end, message;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.Void();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -11005,6 +20728,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -11134,7 +20862,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.UUID(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.UUID();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -11186,6 +20924,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -11312,7 +21055,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.Ipv4Addr(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.Ipv4Addr();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -11337,6 +21090,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -11466,7 +21224,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.Ipv6Addr(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.Ipv6Addr();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -11518,6 +21286,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -11646,7 +21419,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.IpAddr();
+            let end, message;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.IpAddr();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -11676,6 +21459,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -11783,7 +21571,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.Ipv4Inet(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.Ipv4Inet();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -11814,6 +21612,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -11921,7 +21724,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.Ipv6Inet(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.Ipv6Inet();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -11952,6 +21765,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -12080,7 +21898,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.IpInet();
+            let end, message;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.IpInet();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -12110,6 +21938,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -12206,7 +22039,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.Url(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.Url();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -12231,6 +22074,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -12371,7 +22219,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.SocketAddr(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.SocketAddr();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -12410,6 +22268,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -12539,7 +22402,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.TunnelInfo(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.TunnelInfo();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -12582,6 +22455,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -12735,7 +22613,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.StunInfo(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.StunInfo();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -12805,6 +22693,11 @@ export const common = $root.common = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -12829,6 +22722,9 @@ export const common = $root.common = (() => {
          * @property {boolean|null} [needP2p] PeerFeatureFlag needP2p
          * @property {boolean|null} [disableP2p] PeerFeatureFlag disableP2p
          * @property {boolean|null} [ipv6PublicAddrProvider] PeerFeatureFlag ipv6PublicAddrProvider
+         * @property {boolean|null} [preferWssHttp3ForP2p] PeerFeatureFlag preferWssHttp3ForP2p
+         * @property {boolean|null} [disableWssHttp3ForP2p] PeerFeatureFlag disableWssHttp3ForP2p
+         * @property {boolean|null} [onlyUseWssHttp3ForP2p] PeerFeatureFlag onlyUseWssHttp3ForP2p
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -12949,6 +22845,30 @@ export const common = $root.common = (() => {
         PeerFeatureFlag.prototype.ipv6PublicAddrProvider = false;
 
         /**
+         * PeerFeatureFlag preferWssHttp3ForP2p.
+         * @member {boolean} preferWssHttp3ForP2p
+         * @memberof common.PeerFeatureFlag
+         * @instance
+         */
+        PeerFeatureFlag.prototype.preferWssHttp3ForP2p = false;
+
+        /**
+         * PeerFeatureFlag disableWssHttp3ForP2p.
+         * @member {boolean} disableWssHttp3ForP2p
+         * @memberof common.PeerFeatureFlag
+         * @instance
+         */
+        PeerFeatureFlag.prototype.disableWssHttp3ForP2p = false;
+
+        /**
+         * PeerFeatureFlag onlyUseWssHttp3ForP2p.
+         * @member {boolean} onlyUseWssHttp3ForP2p
+         * @memberof common.PeerFeatureFlag
+         * @instance
+         */
+        PeerFeatureFlag.prototype.onlyUseWssHttp3ForP2p = false;
+
+        /**
          * Encodes the specified PeerFeatureFlag message. Does not implicitly {@link common.PeerFeatureFlag.verify|verify} messages.
          * @function encode
          * @memberof common.PeerFeatureFlag
@@ -12986,6 +22906,12 @@ export const common = $root.common = (() => {
                 writer.uint32(/* id 10, wireType 0 =*/80).bool(message.disableP2p);
             if (message.ipv6PublicAddrProvider != null && $Object.hasOwnProperty.call(message, "ipv6PublicAddrProvider") && message.ipv6PublicAddrProvider !== false)
                 writer.uint32(/* id 11, wireType 0 =*/88).bool(message.ipv6PublicAddrProvider);
+            if (message.preferWssHttp3ForP2p != null && $Object.hasOwnProperty.call(message, "preferWssHttp3ForP2p") && message.preferWssHttp3ForP2p !== false)
+                writer.uint32(/* id 50012, wireType 0 =*/400096).bool(message.preferWssHttp3ForP2p);
+            if (message.disableWssHttp3ForP2p != null && $Object.hasOwnProperty.call(message, "disableWssHttp3ForP2p") && message.disableWssHttp3ForP2p !== false)
+                writer.uint32(/* id 50013, wireType 0 =*/400104).bool(message.disableWssHttp3ForP2p);
+            if (message.onlyUseWssHttp3ForP2p != null && $Object.hasOwnProperty.call(message, "onlyUseWssHttp3ForP2p") && message.onlyUseWssHttp3ForP2p !== false)
+                writer.uint32(/* id 50014, wireType 0 =*/400112).bool(message.onlyUseWssHttp3ForP2p);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -13010,7 +22936,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.PeerFeatureFlag(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.PeerFeatureFlag();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -13119,12 +23055,44 @@ export const common = $root.common = (() => {
                             delete message.ipv6PublicAddrProvider;
                         continue;
                     }
+                case 50012: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.preferWssHttp3ForP2p = value;
+                        else
+                            delete message.preferWssHttp3ForP2p;
+                        continue;
+                    }
+                case 50013: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.disableWssHttp3ForP2p = value;
+                        else
+                            delete message.disableWssHttp3ForP2p;
+                        continue;
+                    }
+                case 50014: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.onlyUseWssHttp3ForP2p = value;
+                        else
+                            delete message.onlyUseWssHttp3ForP2p;
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -13262,7 +23230,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.PortForwardConfigPb(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.PortForwardConfigPb();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -13299,6 +23277,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -13398,7 +23381,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.ProxyDstInfo(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.ProxyDstInfo();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -13420,6 +23413,11 @@ export const common = $root.common = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -13553,7 +23551,17 @@ export const common = $root.common = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.common.SecureModeConfig(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.SecureModeConfig();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -13593,6 +23601,11 @@ export const common = $root.common = (() => {
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
             }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
             if (_end !== $undefined)
                 throw $Error("missing end group");
             return message;
@@ -13601,7 +23614,512 @@ export const common = $root.common = (() => {
         return SecureModeConfig;
     })();
 
+    common.RepeatedString = (function() {
+
+        /**
+         * Properties of a RepeatedString.
+         * @typedef {Object} common.RepeatedString.$Properties
+         * @property {Array.<string>|null} [items] RepeatedString items
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of a RepeatedString.
+         * @memberof common
+         * @interface IRepeatedString
+         * @augments common.RepeatedString.$Properties
+         * @deprecated Use common.RepeatedString.$Properties instead.
+         */
+
+        /**
+         * Shape of a RepeatedString.
+         * @typedef {common.RepeatedString.$Properties} common.RepeatedString.$Shape
+         */
+
+        /**
+         * Constructs a new RepeatedString.
+         * @memberof common
+         * @classdesc Represents a RepeatedString.
+         * @constructor
+         * @param {common.RepeatedString.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const RepeatedString = function (properties) {
+            this.items = [];
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * RepeatedString items.
+         * @member {Array.<string>} items
+         * @memberof common.RepeatedString
+         * @instance
+         */
+        RepeatedString.prototype.items = $util.emptyArray;
+
+        /**
+         * Encodes the specified RepeatedString message. Does not implicitly {@link common.RepeatedString.verify|verify} messages.
+         * @function encode
+         * @memberof common.RepeatedString
+         * @static
+         * @param {common.RepeatedString.$Properties} message RepeatedString message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        RepeatedString.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message.items != null && message.items.length)
+                for (let i = 0; i < message.items.length; ++i)
+                    writer.uint32(/* id 1, wireType 2 =*/10).string(message.items[i]);
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Decodes a RepeatedString message from the specified reader or buffer.
+         * @function decode
+         * @memberof common.RepeatedString
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {common.RepeatedString & common.RepeatedString.$Shape} RepeatedString
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        RepeatedString.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.common.RepeatedString();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 1: {
+                        if (wireType !== 2)
+                            break;
+                        if (!(message.items && message.items.length))
+                            message.items = [];
+                        message.items.push(reader.stringVerify());
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        return RepeatedString;
+    })();
+
     return common;
+})();
+
+export const easytier = $root.easytier = (() => {
+
+    /**
+     * Namespace easytier.
+     * @exports easytier
+     * @namespace
+     */
+    const easytier = {};
+
+    easytier.ApiSpelling = (function() {
+
+        /**
+         * Properties of an ApiSpelling.
+         * @typedef {Object} easytier.ApiSpelling.$Properties
+         * @property {string|null} [field] ApiSpelling field
+         * @property {boolean|null} [negate] ApiSpelling negate
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of an ApiSpelling.
+         * @memberof easytier
+         * @interface IApiSpelling
+         * @augments easytier.ApiSpelling.$Properties
+         * @deprecated Use easytier.ApiSpelling.$Properties instead.
+         */
+
+        /**
+         * Shape of an ApiSpelling.
+         * @typedef {easytier.ApiSpelling.$Properties} easytier.ApiSpelling.$Shape
+         */
+
+        /**
+         * Constructs a new ApiSpelling.
+         * @memberof easytier
+         * @classdesc Represents an ApiSpelling.
+         * @constructor
+         * @param {easytier.ApiSpelling.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const ApiSpelling = function (properties) {
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * ApiSpelling field.
+         * @member {string} field
+         * @memberof easytier.ApiSpelling
+         * @instance
+         */
+        ApiSpelling.prototype.field = "";
+
+        /**
+         * ApiSpelling negate.
+         * @member {boolean} negate
+         * @memberof easytier.ApiSpelling
+         * @instance
+         */
+        ApiSpelling.prototype.negate = false;
+
+        /**
+         * Encodes the specified ApiSpelling message. Does not implicitly {@link easytier.ApiSpelling.verify|verify} messages.
+         * @function encode
+         * @memberof easytier.ApiSpelling
+         * @static
+         * @param {easytier.ApiSpelling.$Properties} message ApiSpelling message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        ApiSpelling.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message.field != null && $Object.hasOwnProperty.call(message, "field") && message.field !== "")
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.field);
+            if (message.negate != null && $Object.hasOwnProperty.call(message, "negate") && message.negate !== false)
+                writer.uint32(/* id 2, wireType 0 =*/16).bool(message.negate);
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Decodes an ApiSpelling message from the specified reader or buffer.
+         * @function decode
+         * @memberof easytier.ApiSpelling
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {easytier.ApiSpelling & easytier.ApiSpelling.$Shape} ApiSpelling
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        ApiSpelling.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.easytier.ApiSpelling();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 1: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.field = value;
+                        else
+                            delete message.field;
+                        continue;
+                    }
+                case 2: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.negate = value;
+                        else
+                            delete message.negate;
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        return ApiSpelling;
+    })();
+
+    easytier.FlagMeta = (function() {
+
+        /**
+         * Properties of a FlagMeta.
+         * @typedef {Object} easytier.FlagMeta.$Properties
+         * @property {string|null} ["default"] FlagMeta default
+         * @property {easytier.ApiSpelling.$Properties|null} [api] FlagMeta api
+         * @property {boolean|null} [form] FlagMeta form
+         * @property {boolean|null} [deprecated] FlagMeta deprecated
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of a FlagMeta.
+         * @memberof easytier
+         * @interface IFlagMeta
+         * @augments easytier.FlagMeta.$Properties
+         * @deprecated Use easytier.FlagMeta.$Properties instead.
+         */
+
+        /**
+         * Shape of a FlagMeta.
+         * @typedef {easytier.FlagMeta.$Properties} easytier.FlagMeta.$Shape
+         */
+
+        /**
+         * Constructs a new FlagMeta.
+         * @memberof easytier
+         * @classdesc Represents a FlagMeta.
+         * @constructor
+         * @param {easytier.FlagMeta.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const FlagMeta = function (properties) {
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * FlagMeta default.
+         * @member {string|null|undefined} default
+         * @memberof easytier.FlagMeta
+         * @instance
+         */
+        FlagMeta.prototype["default"] = null;
+
+        /**
+         * FlagMeta api.
+         * @member {easytier.ApiSpelling.$Properties|null|undefined} api
+         * @memberof easytier.FlagMeta
+         * @instance
+         */
+        FlagMeta.prototype.api = null;
+
+        /**
+         * FlagMeta form.
+         * @member {boolean} form
+         * @memberof easytier.FlagMeta
+         * @instance
+         */
+        FlagMeta.prototype.form = false;
+
+        /**
+         * FlagMeta deprecated.
+         * @member {boolean} deprecated
+         * @memberof easytier.FlagMeta
+         * @instance
+         */
+        FlagMeta.prototype.deprecated = false;
+
+        // OneOf field names bound to virtual getters and setters
+        let $oneOfFields;
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(FlagMeta.prototype, "_default", {
+            get: $util.oneOfGetter($oneOfFields = ["default"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        /**
+         * Encodes the specified FlagMeta message. Does not implicitly {@link easytier.FlagMeta.verify|verify} messages.
+         * @function encode
+         * @memberof easytier.FlagMeta
+         * @static
+         * @param {easytier.FlagMeta.$Properties} message FlagMeta message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        FlagMeta.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message["default"] != null && $Object.hasOwnProperty.call(message, "default"))
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message["default"]);
+            if (message.api != null && $Object.hasOwnProperty.call(message, "api"))
+                $root.easytier.ApiSpelling.encode(message.api, writer.uint32(/* id 2, wireType 2 =*/18).fork(), _depth + 1).ldelim();
+            if (message.form != null && $Object.hasOwnProperty.call(message, "form") && message.form !== false)
+                writer.uint32(/* id 3, wireType 0 =*/24).bool(message.form);
+            if (message.deprecated != null && $Object.hasOwnProperty.call(message, "deprecated") && message.deprecated !== false)
+                writer.uint32(/* id 4, wireType 0 =*/32).bool(message.deprecated);
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Decodes a FlagMeta message from the specified reader or buffer.
+         * @function decode
+         * @memberof easytier.FlagMeta
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {easytier.FlagMeta & easytier.FlagMeta.$Shape} FlagMeta
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        FlagMeta.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.easytier.FlagMeta();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 1: {
+                        if (wireType !== 2)
+                            break;
+                        message["default"] = reader.stringVerify();
+                        message._default = "default";
+                        continue;
+                    }
+                case 2: {
+                        if (wireType !== 2)
+                            break;
+                        message.api = $root.easytier.ApiSpelling.decode(reader, reader.uint32(), $undefined, _depth + 1, message.api);
+                        continue;
+                    }
+                case 3: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.form = value;
+                        else
+                            delete message.form;
+                        continue;
+                    }
+                case 4: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.deprecated = value;
+                        else
+                            delete message.deprecated;
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        return FlagMeta;
+    })();
+
+    return easytier;
 })();
 
 export const error = $root.error = (() => {
@@ -13700,7 +24218,17 @@ export const error = $root.error = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.error.OtherError(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.error.OtherError();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -13725,6 +24253,11 @@ export const error = $root.error = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -13832,7 +24365,17 @@ export const error = $root.error = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.error.InvalidMethodIndex(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.error.InvalidMethodIndex();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -13866,6 +24409,11 @@ export const error = $root.error = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -13962,7 +24510,17 @@ export const error = $root.error = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.error.InvalidService(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.error.InvalidService();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -13987,6 +24545,11 @@ export const error = $root.error = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -14072,7 +24635,17 @@ export const error = $root.error = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.error.ProstDecodeError();
+            let end, message;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.error.ProstDecodeError();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -14085,6 +24658,11 @@ export const error = $root.error = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -14170,7 +24748,17 @@ export const error = $root.error = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.error.ProstEncodeError();
+            let end, message;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.error.ProstEncodeError();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -14183,6 +24771,11 @@ export const error = $root.error = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -14279,7 +24872,17 @@ export const error = $root.error = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.error.ExecuteError(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.error.ExecuteError();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -14304,6 +24907,11 @@ export const error = $root.error = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -14400,7 +25008,17 @@ export const error = $root.error = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.error.MalformatRpcPacket(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.error.MalformatRpcPacket();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -14425,6 +25043,11 @@ export const error = $root.error = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -14521,7 +25144,17 @@ export const error = $root.error = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.error.Timeout(), value;
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.error.Timeout();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -14546,6 +25179,11 @@ export const error = $root.error = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");
@@ -14746,7 +25384,17 @@ export const error = $root.error = (() => {
                 _depth = 0;
             if (_depth > $Reader.recursionLimit)
                 throw $Error("max depth exceeded");
-            let end = length === $undefined ? reader.len : reader.pos + length, message = _target || new $root.error.Error();
+            let end, message;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.error.Error();
             while (reader.pos < end) {
                 let start = reader.pos;
                 let tag = reader.tag();
@@ -14818,6 +25466,11 @@ export const error = $root.error = (() => {
                     $util.makeProp(message, "$unknowns", false);
                     (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
                 }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
             }
             if (_end !== $undefined)
                 throw $Error("missing end group");

@@ -1,46 +1,47 @@
 #!/usr/bin/env bash
-# 从官方 EasyTier 源码重新生成静态 Protobuf 模块（src/proto_gen.js）。
+# 从 EasyTier 魔改版（2.7.0-custom-0fefd3bb）proto 重新生成静态 Protobuf 模块
+# （src/proto_gen.js）。
 #
 # 背景：Cloudflare Workers 禁止 eval / new Function，protobufjs 反射模式
 # （Root.fromJSON + 运行期 codegen）不可用，必须使用 pbjs 静态代码生成。
 #
 # 用法：
-#   ./tools/regen_proto.sh [easytier 源码根目录]
-#   默认目录：../research/EasyTier-official（相对本工程）
+#   ./tools/regen_proto.sh [proto 目录]
+#   默认目录：wasm/protos（随仓库 vendored 的魔改版 peer_rpc/common/error +
+#   annotations 依赖，WASM 构建与 JS 静态生成共用同一份 schema）
 #
 # 说明：
 # - 仅生成 encode/decode（--no-create/--no-verify/--no-convert 等），
 #   覆盖 peer_rpc.proto + common.proto + error.proto 全部消息；
-# - protobufjs-cli 的 --filter 无法处理 google.protobuf.Timestamp 三段名
-#   （会静默失败并生成全量），因此不用 filter，靠 --no-* 选项控制体积；
 # - 生成产物依赖 protobufjs ^8（运行时）与 long（64 位精度）；
-# - B5（来源可复现）：启动即打印源仓库 commit，并把「源 commit + 生成日期 +
-#   输入摘要」写入产物头注释——"对齐哪个版本"以产物头为准，可复现。
+# - 来源声明写入产物头注释（源标识 + 输入文件 sha256 + 生成日期）。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SRC_DIR="${1:-$ROOT/../research/EasyTier-official/easytier-proto/proto}"
+SRC_DIR="${1:-$ROOT/wasm/protos}"
 
 if [ ! -f "$SRC_DIR/peer_rpc.proto" ]; then
   echo "error: $SRC_DIR/peer_rpc.proto not found" >&2
   echo "usage: $0 [easytier-proto/proto 目录]" >&2
   exit 1
 fi
+if [ ! -f "$SRC_DIR/annotations.proto" ]; then
+  echo "error: $SRC_DIR/annotations.proto not found (common.proto imports it)" >&2
+  exit 1
+fi
 
 cd "$ROOT"
 
-# B5：来源可复现——源仓库 commit / 提交日期 / 输入文件摘要（非 git 目录时标记 unknown）
-SRC_REPO_ROOT="$(cd "$SRC_DIR/../.." 2>/dev/null && pwd)"
-SRC_COMMIT="$(git -C "$SRC_REPO_ROOT" rev-parse HEAD 2>/dev/null || echo unknown)"
-SRC_COMMIT_DATE="$(git -C "$SRC_REPO_ROOT" log -1 --format=%cI 2>/dev/null || echo unknown)"
-DIGEST_PEER_RPC="$(sha256sum "$SRC_DIR/peer_rpc.proto" | cut -c1-12 2>/dev/null || echo unknown)"
-DIGEST_COMMON="$(sha256sum "$SRC_DIR/common.proto" | cut -c1-12 2>/dev/null || echo unknown)"
-DIGEST_ERROR="$(sha256sum "$SRC_DIR/error.proto" | cut -c1-12 2>/dev/null || echo unknown)"
-echo "proto source: $SRC_REPO_ROOT"
-echo "  commit: $SRC_COMMIT ($SRC_COMMIT_DATE)"
-echo "  inputs: peer_rpc=$DIGEST_PEER_RPC common=$DIGEST_COMMON error=$DIGEST_ERROR"
+SRC_LABEL="${PROTO_SOURCE_LABEL:-EasyTier-Custom 2.7.0-custom-0fefd3bb (easytier-proto/proto vendored at wasm/protos)}"
+DIGEST_PEER_RPC="$(sha256sum "$SRC_DIR/peer_rpc.proto" | cut -c1-12)"
+DIGEST_COMMON="$(sha256sum "$SRC_DIR/common.proto" | cut -c1-12)"
+DIGEST_ERROR="$(sha256sum "$SRC_DIR/error.proto" | cut -c1-12)"
+DIGEST_ANNOTATIONS="$(sha256sum "$SRC_DIR/annotations.proto" | cut -c1-12)"
+echo "proto source: $SRC_DIR"
+echo "  label: $SRC_LABEL"
+echo "  inputs: peer_rpc=$DIGEST_PEER_RPC common=$DIGEST_COMMON error=$DIGEST_ERROR annotations=$DIGEST_ANNOTATIONS"
 
-npx pbjs \
+./node_modules/.bin/pbjs \
   -t static-module \
   -w esm \
   --es6 \
@@ -56,21 +57,19 @@ npx pbjs \
   "$SRC_DIR/common.proto" \
   "$SRC_DIR/error.proto"
 
-# B5：把来源声明写入产物头注释（pbjs 每次全量覆写，因此生成后前置拼接）
 GEN_DATE="$(date +%Y-%m-%d)"
 TMP_HEADER="$(mktemp)"
-cat > "$TMP_HEADER" <<EOF
+cat > "$TMP_HEADER" <<HEADER
 /**
  * 静态 Protobuf 模块（pbjs 生成，勿手改）——由 tools/regen_proto.sh 重新生成。
  *
- * proto 来源：EasyTier-official main@${SRC_COMMIT}（${SRC_COMMIT_DATE} 快照）；
- * schema 与 easytier-core v2.7.0 等价，口径详见 docs/技术文档.md §4.2。
+ * proto 来源：${SRC_LABEL}；
  * 生成日期：${GEN_DATE}
- * 输入摘要：peer_rpc=${DIGEST_PEER_RPC} common=${DIGEST_COMMON} error=${DIGEST_ERROR}
+ * 输入摘要：peer_rpc=${DIGEST_PEER_RPC} common=${DIGEST_COMMON} error=${DIGEST_ERROR} annotations=${DIGEST_ANNOTATIONS}
  */
-EOF
+HEADER
 cat "$TMP_HEADER" src/proto_gen.js > src/proto_gen.js.tmp && mv src/proto_gen.js.tmp src/proto_gen.js
 rm -f "$TMP_HEADER"
 
-echo "generated: src/proto_gen.js ($(wc -l < src/proto_gen.js) lines, source commit $SRC_COMMIT)"
+echo "generated: src/proto_gen.js ($(wc -l < src/proto_gen.js) lines)"
 echo "validate on the dev side (syntax check + codec smoke tests)"
