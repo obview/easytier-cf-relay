@@ -1,4 +1,43 @@
-# EasyTier Cloudflare Relay V1.7.0
+# EasyTier Cloudflare Relay（Secure Mode 改版）
+
+> [!IMPORTANT]
+> 本仓库 fork 自 [WWSTA/easytier-cf-relay](https://github.com/WWSTA/easytier-cf-relay) v1.7.0，
+> 在原版基础上加入 **EasyTier Secure Mode（加密握手）支持**，让中继以共享节点身份接入开启了安全模式的网络。
+> 原版功能保留不变；原作者的说明从下方「原版说明」开始。
+
+## 和原版有什么不同
+
+| | 原版 v1.7.0 | 本改版 1.7.0-secure.1 |
+|---|---|---|
+| EasyTier 安全模式（`secure_mode`） | 不支持，收到加密握手直接断开 | 支持（Noise XX），以共享节点身份接入 |
+| 网络密钥放哪 | 需配置在 Worker（`NETWORK_SECRETS`） | **不进 Cloudflare**，Worker 只存网络名 + 密钥摘要白名单 |
+| 防冒充 | 无 | 客户端用 `peer_public_key` 锁定 Worker 公钥 |
+| 旧版明文握手 | 接受 | 默认拒绝（`REQUIRE_SECURE_MODE=1`） |
+| 休眠恢复 | — | 加密会话状态随 WebSocket 持久化，休眠唤醒不断线 |
+
+主要改动：
+
+- 新增 `wasm/`：Rust 编译的 Secure Mode 核心（改编自 [fordes123/easytier-edge](https://github.com/fordes123/easytier-edge)，LGPL-3.0，见 `THIRD_PARTY_NOTICES.md`）
+- `src/room.js`：握手白名单（网络名 + 摘要双校验）、控制包加解密、休眠恢复
+- `src/peer_manager.js`：修复休眠恢复后「老节点看不到新加入节点」，版本号改为只增不减
+- 新增单测与 CI（`npm test` / `npm run ci`）、摘要计算工具 `tools/digest.mjs`
+
+## 适用范围
+
+- 客户端：EasyTier 魔改版 `2.7.0-custom-0fefd3bb` 已实测；官方 2.6.4 / 2.7.x 与本改版的 Secure Mode 互通**未测**。
+- 部署与配置：见下文「[Secure Mode（共享节点）](#secure-mode共享节点)」一节。
+
+## 已知问题
+
+- 中继休眠恢复后新加入的节点，偶发会在约 2 分钟后看不到某个老节点（真实部署 3 次测试出现 1 次，根因未定）；能直连的节点不受影响。
+- 免费额度消耗只做过估算（空闲约 8.7k 请求/天，占 10 万的 8.7%），未做多日实测。
+
+---
+
+<details>
+<summary><b>原版说明（WWSTA/easytier-cf-relay v1.7.0）</b>，点击展开</summary>
+
+## 原版：EasyTier Cloudflare Relay V1.7.0
 
 在 Cloudflare Workers 免费额度内运行 EasyTier 自建 WebSocket 节点——无需 VPS，
 客户端 `-p wss://<你的域名>/` 即可组网。纯 P2P 优先（中继仅兜底），全 Hibernation API 空闲成本趋零。
@@ -105,11 +144,13 @@ easytier-core --network-name myteam --network-secret s3cret! \
 
 本地开发：`npm run dev`（修改配置见 `wrangler.toml`，敏感变量可用 `npx wrangler secret put`）启动 wrangler dev，用官方客户端连接 `ws://127.0.0.1:8787/` 验证。
 
+</details>
+
 ---
 
 ## Secure Mode（共享节点）
 
-本分支（`secure-mode`）在保留原中继能力的基础上，支持 EasyTier 魔改版（`2.7.0-custom-0fefd3bb`）
+本改版在保留原中继能力的基础上，支持 EasyTier 魔改版（`2.7.0-custom-0fefd3bb`）
 客户端以 **Secure Mode（Noise XX）** 接入，中继以 **共享节点（SharedNode）** 身份出现：
 **Worker 不持有网络密钥**，客户端通过 `peer_public_key` 锁定 Worker 的固定 X25519 公钥。
 
