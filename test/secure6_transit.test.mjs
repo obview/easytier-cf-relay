@@ -190,3 +190,37 @@ test('secure.6 transit: relayData=false drops Data but forwards control', async 
   assert.equal(wsC.sent.length, 1);
   assert.equal(wsA.readyState, 1);
 });
+
+test('secure.6 transit: reachable transit-only member target allowed; unreachable/placeholder target rejected', async () => {
+  const { room, state } = await makeRoom();
+  const wsA = register(room, state, A);
+  const wsB = register(room, state, B);
+  const wsC = register(room, state, C);
+  const T = 123456789;
+  const U = 987654321;
+  room.pm.updatePeerInfo(GK, { peerId: A, version: 1, hostname: 'nas' }, null, 'direct');
+  room.pm.updatePeerInfo(GK, { peerId: B, version: 1, hostname: 'phone' }, null, 'direct');
+  room.pm.updatePeerInfo(GK, { peerId: T, version: 1, hostname: 'transit' }, null, 'transit', B);
+  room.pm.updatePeerInfo(GK, { peerId: U, version: 1, hostname: 'unreachable' }, null, 'transit', B);
+  // B 的在线连接行声明 B 直连 T（relay 路由表第一跳 -> B）；U 无 conn 边不可达
+  room.pm.updateConnInfo(GK, [
+    { peerId: B, version: 1, connectedPeerIds: [T, SERVER_ID] },
+  ], B);
+  // A 的连接经 B 转发到 transit 成员 T：应经下一跳 B 转发给 wsB
+  wsB.sent.length = 0;
+  const p = transitPacket(A, T, 21, new Uint8Array([7, 8]));
+  await room._handleSecureMessage(wsA, parseHeader(p), p);
+  assert.equal(room.counters.forgeries, 0);
+  assert.equal(wsB.sent.length, 1, 'transit target reachable via online next hop must forward');
+  const h = parseHeader(wsB.sent[0]);
+  assert.equal(h.fromPeerId, A);
+  assert.equal(h.toPeerId, T);
+  // 不可达/仅占位的目标仍拒绝
+  room.pm.updatePeerInfo(GK, { peerId: U, version: 0, hostname: 'placeholder' }, null, 'transit', B);
+  const p2 = transitPacket(A, U, 21, new Uint8Array([9]));
+  const f0 = room.counters.forgeries;
+  wsC.sent.length = 0; wsB.sent.length = 0;
+  await room._handleSecureMessage(wsA, parseHeader(p2), p2);
+  assert.equal(room.counters.forgeries, f0 + 1);
+  assert.equal(wsB.sent.length + wsC.sent.length, 0);
+});

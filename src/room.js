@@ -1560,7 +1560,18 @@ export class RelayRoom {
       || (knownInfo && (Number(knownInfo.version) || 0) > 0)
       || (knownConn && (Number(knownConn.version) || 0) > 0)
     ));
-    const toOnline = !!(transitGroup && transitGroup.peers.has(toId));
+    // to 必须是同组在线成员：直连在线（g.peers），或 transit 在线成员
+    // （有 version>0 真实 RoutePeerInfo 且按 OSPF 路由表第一跳是某个在线直连成员，
+    // 例如只连手机 B 的 NAS/transit 节点；否则回程包/RelayHandshake 无法送达）。
+    let toOnline = !!(transitGroup && transitGroup.peers.has(toId));
+    if (!toOnline && transitGroup) {
+      const toInfo = transitGroup.infos.get(toId);
+      if (toInfo && (Number(toInfo.version) || 0) > 0) {
+        const policy = (header.flags & HeaderFlags.LATENCY_FIRST) ? 'least-cost' : 'least-hop';
+        const nh = this.pm.getGatewayPeerId(ws._groupKey, toId, policy);
+        if (nh && nh !== toId && transitGroup.peers.has(nh)) toOnline = true;
+      }
+    }
     if (!Number.isInteger(fromId) || fromId <= 0 || fromId === serverPeerId || !fromKnown
         || !Number.isInteger(toId) || toId <= 0 || toId === serverPeerId || !toOnline) {
       this.counters.forgeries += 1;
