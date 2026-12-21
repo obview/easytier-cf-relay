@@ -20,6 +20,7 @@ import {
   protoTypes, toU64Long, randomU64Long, longToString,
 } from './proto.js';
 import { buildPacket } from './packet.js';
+import { sessionWireIsInitiator } from './peer_manager.js';
 import {
   extractRawPeerInfos, buildSyncRouteInfoRequestBytes,
 } from './wire.js';
@@ -669,7 +670,9 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   // 响应 SyncRouteInfoResponse（F7：isInitiator=本端角色，sessionId=会话 id；
   // F6：携带 missing 列表）
   sendSyncResponse({
-    isInitiator: !!session.weAreInitiator,
+    // secure.6：与中继主动推送同一角色判定（对端未声明 initiator 时中继作
+    // initiator，否则官方客户端会拒绝非 initiator 推送并清理 responder 会话）
+    isInitiator: sessionWireIsInitiator(session),
     sessionId: session.mySessionId,
     ...(missingPeerIds.length ? { missingPeerIds } : {}),
     ...(missingConnPeerIds.length ? { missingConnPeerIds } : {}),

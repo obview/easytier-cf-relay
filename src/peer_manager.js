@@ -59,6 +59,28 @@ export const UPDATE_PEER_INFO_PERIOD_MS = 3600_000;
  * 每组每小时最多自然推进 1 次（异常/配置变化也远小于该余量）。
  */
 export const SERVER_INFO_RESTORE_MARGIN = 64;
+/**
+ * 持久化版本恢复模式：
+ * - LEGACY(1)：secure.5 及更早持久化快照（没有 versionRestoreMode 字段）。
+ *   这些版本的推送/落盘窗口内可能已有未落盘版本，首次恢复时加一次余量兜底；
+ *   同时 room._init 会立刻 flush 标记为 TIGHT，后续唤醒不再重复加余量。
+ * - TIGHT(2)：每个版本在发出前已确保落盘（room 推送路径发现未落盘基线即
+ *   先 _flushState 再发送），因此恢复时无需再加任何余量（仅当当前内存版本
+ *   意外大于持久基线时 +1 兜底，且立即落盘后不再重复）。
+ */
+export const VERSION_RESTORE_LEGACY = 1;
+export const VERSION_RESTORE_TIGHT = 2;
+
+/** 安全模式下中继对某路由同步会话应使用的 initiator 角色位：
+ * 对端已声明为 initiator（dstIsInitiator）时中继作 responder（false）；
+ * 否则中继必须作为 initiator（true）发起推送，否则官方客户端
+ * （peer_ospf_route.rs:4058-4071 do_sync_route_info / :2232-2253
+ * admit_inbound_locked）会以「non-initiator without session」返回 Stopped，
+ * 导致休眠重建/对等网存在其他直连节点时客户端收不到中继的 RoutePeerInfo。 */
+export function sessionWireIsInitiator(session) {
+  if (!session) return true;
+  return !!session.weAreInitiator || !session.dstIsInitiator;
+}
 /** 官方 VersionAndTouchTime::is_expired（peer_ospf_route.rs:1974-1976）= 60s */
 export const DST_SAVED_TOUCH_MS = 60_000;
 /** 官方 BaseController timeout_ms(3000)（peer_ospf_route.rs:3530-3532） */
@@ -144,6 +166,12 @@ export class PeerManager {
     this.connVersionHighWater = 0;
     /** 最近一次成功落盘的 highWater（未落盘窗口 = highWater - 此值） */
     this.connVersionPersistedHighWater = 0;
+    /** 最近一次落盘后各组 serverInfo 基线版本（用于判断推送前是否需要先落盘） */
+    this.serverInfoPersisted = new Map();
+    /** 当前实例加载的持久化状态是否来自 secure.5 及更早（无 versionRestoreMode） */
+    this.versionRestoreMode = VERSION_RESTORE_LEGACY;
+    /** 旧状态首次恢复时 serverInfo 仍需要补一次余量（两个 restore 依次调用） */
+    this.legacyServerInfoMarginPending = true;
     this._versionOverflowWarned = false;
     this._versionSaturationWarned = false;
     /** 可选告警回调（room 层挂接日志；纯逻辑层不依赖日志实现） */
@@ -361,6 +389,8 @@ export class PeerManager {
   restoreServerInfoHighWater() {
     const keys = new Set(this.groups.keys());
     for (const gk of this.serverInfoBaselines.keys()) keys.add(gk);
+    const legacy = this.legacyServerInfoMarginPending
+      || this.versionRestoreMode !== VERSION_RESTORE_TIGHT;
     const advanced = [];
     for (const gk of keys) {
       const g = this.groups.get(gk) || null;
@@ -369,7 +399,14 @@ export class PeerManager {
       const base = this.serverInfoBaselines.get(gk) || null;
       const persisted = base ? Math.max(0, Number(base.version) || 0) : 0;
       const maxKnown = Math.max(cur, persisted);
-      const next = Math.min(CONN_VERSION_MAX, maxKnown + SERVER_INFO_RESTORE_MARGIN);
+      let next = maxKnown;
+      if (legacy && maxKnown > 0) {
+        // secure.5 旧状态可能已发出未落盘版本：仅升级后首次恢复加一次余量
+        next = Math.min(CONN_VERSION_MAX, maxKnown + SERVER_INFO_RESTORE_MARGIN);
+      } else if (cur > persisted) {
+        // 理论上新代码在发送前已落盘；此处为异常路径兜底（严格大于当前已知）
+        next = Math.min(CONN_VERSION_MAX, cur + 1);
+      }
       // 分区身份也固定到基线，避免分组重建后换 route_id 造成客户端 DuplicatePeerId
       this._recordServerInfoBaseline(gk, g, next);
       if (g) {
@@ -387,7 +424,44 @@ export class PeerManager {
       }
       advanced.push({ groupKey: gk, version: next });
     }
+    this.legacyServerInfoMarginPending = false;
+    this.versionRestoreMode = VERSION_RESTORE_TIGHT;
     return advanced;
+  }
+
+  /** 记录本次落盘的 serverInfo 基线版本（_flushState 成功后由 room 调用） */
+  markServerInfoPersisted(saved) {
+    this.serverInfoPersisted.clear();
+    const baselines = saved && saved.serverInfoBaselines
+      && typeof saved.serverInfoBaselines === 'object'
+      ? saved.serverInfoBaselines : null;
+    if (baselines) {
+      for (const [gk, b] of Object.entries(baselines)) {
+        const v = Number(b && b.version);
+        if (Number.isInteger(v) && v >= 0 && v <= CONN_VERSION_MAX) {
+          this.serverInfoPersisted.set(gk, v);
+        }
+      }
+    } else {
+      for (const [gk, b] of this.serverInfoBaselines) {
+        const v = Number(b && b.version);
+        if (Number.isInteger(v) && v >= 0 && v <= CONN_VERSION_MAX) {
+          this.serverInfoPersisted.set(gk, v);
+        }
+      }
+    }
+  }
+
+  /** 某组当前 serverInfo 版本是否尚未落盘（推送前需先 _flushState） */
+  serverInfoNeedsFlush(groupKey) {
+    const g = this.groups.get(groupKey);
+    const b = this.serverInfoBaselines.get(groupKey);
+    const cur = Math.max(
+      g && g.serverInfo ? Number(g.serverInfo.version) || 0 : 0,
+      b ? Number(b.version) || 0 : 0
+    );
+    const persisted = Number(this.serverInfoPersisted.get(groupKey)) || 0;
+    return cur > persisted;
   }
 
   // ---------- 分组 ----------
@@ -750,19 +824,24 @@ export class PeerManager {
    */
   restoreConnVersionHighWater() {
     const floor = this._connVersionTimeFloor();
-    const base = Math.max(
-      Number.isInteger(this.connVersionHighWater) ? this.connVersionHighWater : 0,
-      floor
-    );
-    let bumped = base + CONN_VERSION_RESTORE_MARGIN;
-    if (bumped > CONN_VERSION_MAX) {
-      this._warnVersion(
-        `conn version restore margin saturated: base=${base} + ` +
-        `margin=${CONN_VERSION_RESTORE_MARGIN} > uint32 max`
-      );
-      bumped = CONN_VERSION_MAX;
+    const stored = Number.isInteger(this.connVersionHighWater) ? this.connVersionHighWater : 0;
+    const base = Math.max(stored, floor);
+    const legacy = this.versionRestoreMode !== VERSION_RESTORE_TIGHT;
+    let next = base;
+    if (legacy && base > 0) {
+      // 旧状态首次恢复：加一次余量，覆盖旧代码可能已发出但未落盘窗口内的版本
+      next = base + CONN_VERSION_RESTORE_MARGIN;
+      if (next > CONN_VERSION_MAX) {
+        this._warnVersion(
+          `conn version restore margin saturated: base=${base} + ` +
+          `margin=${CONN_VERSION_RESTORE_MARGIN} > uint32 max`
+        );
+        next = CONN_VERSION_MAX;
+      }
     }
-    this.connVersionHighWater = Math.max(this.connVersionHighWater || 0, bumped);
+    if (legacy) this.legacyServerInfoMarginPending = true;
+    this.versionRestoreMode = VERSION_RESTORE_TIGHT;
+    this.connVersionHighWater = Math.max(stored, next);
     this._noteVersionHighWater();
     for (const g of this.groups.values()) {
       g.connVersions.clear();
@@ -1106,7 +1185,7 @@ export class PeerManager {
     const g = this.ensureGroup(groupKey);
     let s = g.sessions.get(peerId);
     if (!s && create) {
-      s = this._newSession(peerId);
+      s = this._newSession(peerId, groupKey, g);
       g.sessions.set(peerId, s);
     }
     if (s) s.lastTouch = Date.now();
@@ -1115,13 +1194,29 @@ export class PeerManager {
 
   /** 新建 per-peer 路由同步会话状态（对齐官方 SyncRouteSession 字段，
    *  peer_ospf_route.rs:1989-2030；只保留内存态，会话角色随重连重建） */
-  _newSession(peerId) {
+  _newSession(peerId, groupKey = '', g = null) {
     const now = Date.now();
+    // 会话 id 归 per-peer 会话所有（官方 SyncRouteSession:2050 节点级 id），
+    // 不绑定到某条 ws 连接。DO 休眠唤醒会丢内存 session，但客户端仍持有
+    // dst_session_id：若每次重建都换随机 id，官方客户端 admit_inbound_locked
+    // (:2232-2253) 收到新 session_id 的非 initiator 推送会返回 Stopped，
+    // 导致 3660s 后客户端把中继从 synced_route_info 删除（线上 10:55 事故）。
+    // 因此用（分组 key + 组 peerRouteId + peerId）派生的稳定 64 位无符号 id。
+    const routeId = g
+      ? longToString(this.ensureGroupServerIdentity(g).peerRouteId)
+      : '0';
+    const txt = `${groupKey}|${routeId}|${peerId}`;
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < txt.length; i++) {
+      const c = txt.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0;
+    }
+    if (h1 === 0 && h2 === 0) h1 = 1;
     return {
       peerId,
-      // F3（审核）：会话 id 归 per-peer 会话所有（官方 SyncRouteSession:2050
-      // 节点级随机 id），不绑定到某条 ws 连接
-      mySessionId: randomU64Long(),
+      mySessionId: Long.fromBits(h1 >>> 0, h2 >>> 0, true),
       dstSessionId: null, // 对端会话 id（十进制字符串；null 等价官方 0）
       weAreInitiator: false,
       dstIsInitiator: false,
@@ -2362,8 +2457,11 @@ export class PeerManager {
     }
     return {
       v: 8,
+      // 版本恢复模式：secure.5 旧状态没有此字段（按 LEGACY 处理，仅首次恢复加余量）
+      versionRestoreMode: this.versionRestoreMode === VERSION_RESTORE_TIGHT
+        ? VERSION_RESTORE_TIGHT : VERSION_RESTORE_LEGACY,
       // 连接行/foreign 版本高水位（uint32）：每次生成版本推进，随房间状态落盘；
-      // 恢复时在其上加安全余量（见 restoreConnVersionHighWater）
+      // TIGHT 模式下恢复不再重复加余量（先落盘后发送由 room 推送路径保证）
       connVersionHighWater: this.connVersionHighWater || 0,
       // 中继自身 RoutePeerInfo 版本基线/组身份（顶层持久化，不随分组清扫丢失）
       serverInfoBaselines,
@@ -2380,6 +2478,10 @@ export class PeerManager {
   loadPersisted(saved) {
     if (!saved) return;
     const version = saved.v || 1;
+    this.versionRestoreMode = saved.versionRestoreMode === VERSION_RESTORE_TIGHT
+      ? VERSION_RESTORE_TIGHT : VERSION_RESTORE_LEGACY;
+    this.legacyServerInfoMarginPending = this.versionRestoreMode !== VERSION_RESTORE_TIGHT;
+    this.serverInfoPersisted.clear();
     // secure.5：在解析分组前先恢复顶层 serverInfo 基线（并兼容 v7 组内字段迁移）。
     // 放在 try 之外/之前，确保后续分组数据损坏进入 fail-safe 时版本基线仍在。
     try {
@@ -2450,6 +2552,18 @@ export class PeerManager {
         }
       }
     } catch { /* 基线预载失败不阻断原有迁移逻辑 */ }
+    // 记录持久化基线水位（用于推送前判断是否需要先落盘；旧状态没有基线时为 0，
+    // room._init 恢复后立即 flush 会写入新基线并刷新该水位）
+    this.serverInfoPersisted.clear();
+    if (version >= 8 && saved.serverInfoBaselines
+        && typeof saved.serverInfoBaselines === 'object') {
+      for (const [gk, b] of Object.entries(saved.serverInfoBaselines)) {
+        const v = Number(b && b.version);
+        if (Number.isInteger(v) && v >= 0 && v <= CONN_VERSION_MAX) {
+          this.serverInfoPersisted.set(gk, v);
+        }
+      }
+    }
     try {
       // v6：读取持久化 highWater；旧状态（v5 及更早）兼容迁移：
       // 若含 connVersionEpoch，旧方案已发出版本上界为 (epoch<<16)|0xffff，

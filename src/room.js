@@ -29,7 +29,7 @@ import {
 } from './constants.js';
 import { parseHeader, buildPacket, bumpForward, payloadOf } from './packet.js';
 import { encodeWindowReport, decodeWindowReport, EMPTY_TRAFFIC_REPORT } from './bandwidth.js';
-import { PeerManager, resolveGroupKey } from './peer_manager.js';
+import { PeerManager, resolveGroupKey, sessionWireIsInitiator } from './peer_manager.js';
 import { AuditStore, utcDayStamp } from './audit.js';
 import {
   protoTypes, buildRpcRequest, encodeRoutePush, handleRpcRequest, handleRpcResponse,
@@ -2238,10 +2238,10 @@ export class RelayRoom {
         if (this.pm.connVersionNeedsFlushBeforePush(recheck)) {
           return this._pushRoute(ws, forceFull, opts);
         }
-        this._pushRouteNow(ws, forceFull, opts);
+        return this._pushRouteNow(ws, forceFull, opts);
       });
     }
-    this._pushRouteNow(ws, forceFull, opts);
+    return this._pushRouteNow(ws, forceFull, opts);
   }
 
   /**
@@ -2264,33 +2264,77 @@ export class RelayRoom {
           return this._pushRouteToPeer(groupKey, peerId, forceFull, opts);
         }
         const direct = this.pm.getPeer(groupKey, peerId) || null;
-        this._pushRouteNowForPeer(groupKey, peerId, forceFull, opts, direct);
+        return this._pushRouteNowForPeer(groupKey, peerId, forceFull, opts, direct);
       });
     }
     const direct = this.pm.getPeer(groupKey, peerId) || null;
-    this._pushRouteNowForPeer(groupKey, peerId, forceFull, opts, direct);
+    return this._pushRouteNowForPeer(groupKey, peerId, forceFull, opts, direct);
   }
 
   _pushRouteNow(ws, forceFull, opts = null) {
     if (ws._peerId == null || ws._groupKey == null) return;
-    this._pushRouteNowForPeer(ws._groupKey, ws._peerId, forceFull, opts, ws);
+    return this._pushRouteNowForPeer(ws._groupKey, ws._peerId, forceFull, opts, ws);
   }
 
   _pushRouteNowForPeer(groupKey, peerId, forceFull, opts = null, directWs = null) {
     const now = Date.now();
     const existingSession = this.pm.getSession(groupKey, peerId, false);
-    // F8/E10：同一会话只允许一个在途推送事务；等响应或 alarm 重试/超时后再推
-    if (existingSession && existingSession.pendingTxn) return;
+    // secure.6：不再因已有 pendingTxn 直接 return 丢弃新推送。线上 10:39 的
+    // 3600s serverInfo bump 广播正好撞上一条未确认事务，被静默吞掉；DO 很快
+    // 休眠丢失 session 后该版本再也没推出去，客户端 3660s 后删除中继。
+    // 新推送直接覆盖在途事务（旧响应按 transactionId 不匹配被忽略），保证
+    // 最新拓扑/版本及时送达；仍保留单事务字段，不增加任何定时唤醒（R2）。
     const session = existingSession || this.pm.getSession(groupKey, peerId, true);
+    const wireInitiator = sessionWireIsInitiator(session);
     const built = this.pm.buildRoutePush(
       groupKey, peerId, forceFull,
-      !!session.weAreInitiator, session.mySessionId, now,
+      wireInitiator, session.mySessionId, now,
       opts
     );
     if (!built) {
       if (session.needSyncInitiatorInfo) session.needSyncInitiatorInfo = false;
       return;
     }
+    // secure.6：若已有在途事务，只有当本次推送包含**更新的版本**（例如
+    // serverInfo 3600s bump 或新拓扑）才覆盖重发；否则保留原事务等待响应，
+    // 避免重复发送同一快照/覆盖 txnId 导致客户端响应无法提交。
+    const inFlight = existingSession && existingSession.pendingTxn;
+    if (inFlight) {
+      const prevInfo = new Map((inFlight.sent && inFlight.sent.peerInfos || [])
+        .map((x) => [Number(x.peerId), Number(x.version) || 0]));
+      const prevConn = new Map((inFlight.sent && inFlight.sent.connRows || [])
+        .map((x) => [Number(x.peerId), Number(x.version) || 0]));
+      let hasNewer = false;
+      for (const it of built.sent && built.sent.peerInfos || []) {
+        if ((Number(it.version) || 0) > (prevInfo.get(Number(it.peerId)) || 0)) hasNewer = true;
+      }
+      for (const it of built.sent && built.sent.connRows || []) {
+        if ((Number(it.version) || 0) > (prevConn.get(Number(it.peerId)) || 0)) hasNewer = true;
+      }
+      if (!hasNewer) return;
+    }
+    // secure.6：发送前确保本次新版本（serverInfo / conn 行）已经落盘，TIGHT
+    // 恢复模式因此可以只为旧状态加一次余量、不再每次 DO 唤醒 +64/+32768。
+    const needsFlush = this.pm.serverInfoNeedsFlush(groupKey)
+      || this.pm.connVersionHighWater > this.pm.connVersionPersistedHighWater;
+    if (needsFlush) {
+      this._markDirty();
+      return this._flushState().then((ok) => {
+        if (!ok) {
+          this.log.warn(
+            `route push deferred: version baseline not persisted group=${groupKey} peer=${peerId}`
+          );
+          return;
+        }
+        this._sendBuiltRoutePush(groupKey, peerId, built, directWs, now);
+      }).catch((e) => {
+        this.log.warn(`route push flush failed: ${e && e.message ? e.message : e}`);
+      });
+    }
+    this._sendBuiltRoutePush(groupKey, peerId, built, directWs, now);
+  }
+
+  _sendBuiltRoutePush(groupKey, peerId, built, directWs, now) {
     // wire 层重组：有原始字节的 RoutePeerInfo 逐字节搬运（保留未知字段）
     const innerBytes = encodeRoutePush(built);
     const txnId = randomU64Long();
@@ -2314,6 +2358,7 @@ export class RelayRoom {
       domainName: domain || 'public_server',
     });
     if (!this._devPauseSecureSend) {
+      // 覆盖旧 pendingTxn（若存在）：旧事务响应会因 txnId 不匹配被忽略
       this.pm.recordPendingPush(
         groupKey, peerId, longToString(txnId), rpcBytes, built, now
       );
@@ -2926,6 +2971,7 @@ export class RelayRoom {
       // 仅在写盘成功后推进已持久化 highWater 并复位脏标记——
       // 三档全失败时保留脏标记，下个 alarm/推送前自动重试
       this.pm.markConnVersionPersisted(written && written.connVersionHighWater);
+      this.pm.markServerInfoPersisted(written);
       this._dirty = false;
       return true;
     } catch (e) {

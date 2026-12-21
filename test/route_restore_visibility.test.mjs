@@ -295,10 +295,13 @@ test('restore: new node B join pushes conn row with server<->B edge whose versio
   const wsA = new FakeWs(meta);
   state2.acceptWebSocket(wsA);
   const room2 = await makeRoom(state2);
-  assert.ok(room2.pm.connVersionHighWater > highWaterBefore,
-    'restore must advance connVersionHighWater');
+  // secure.6：TIGHT 模式下落盘高水位已覆盖所有已发出版本，恢复不再重复 +32768
+  // 余量（避免每次 DO 唤醒版本号膨胀）；下一次推送生成的新 conn 行版本仍严格
+  // 大于恢复前客户端已见版本（下方断言）。
+  assert.equal(room2.pm.connVersionHighWater, highWaterBefore,
+    'TIGHT restore must not add a per-wake margin to connVersionHighWater');
   assert.equal(room2.pm.connVersionHighWater, (await storage.get('room_state')).connVersionHighWater,
-    'new highWater must be persisted before serving');
+    'restored highWater must match persisted state before serving');
   assert.equal((await storage.get('room_state')).v, 8);
 
   // 恢复后 A 的下一次 OSPF 同步请求：中继应发送版本严格大于恢复前的新 conn 行
@@ -365,11 +368,11 @@ test('dev rehydrate: highWater advances and later new node C is visible to old n
 
   const res = await room._devForceRehydrate();
   assert.equal(res.ok, true);
-  assert.ok(room.pm.connVersionHighWater > highWaterBeforeRehydrate,
-    'dev rehydrate must advance connVersionHighWater');
+  assert.equal(room.pm.connVersionHighWater, highWaterBeforeRehydrate,
+    'TIGHT dev rehydrate must not add a per-wake margin to connVersionHighWater');
   assert.equal((await storage.get('room_state')).connVersionHighWater, room.pm.connVersionHighWater);
   // fake ws 无 _secure，_devForceRehydrate 不自动推送；手动触发全量推送模拟恢复后同步
-  room._pushRoute(wsA, true);
+  await room._pushRoute(wsA, true);
   drainPushes(wsA, client);
   assert.ok((client.connRows.get(SERVER_ID)?.version || 0) > oldServerRowVersion);
 

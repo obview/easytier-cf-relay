@@ -120,6 +120,12 @@ test('E5/REVIEW R2: relay default is responder-only (no election, no periodic in
   assert.equal(wsA._weAreInitiator, false);
   // 首次 alarm 可能因服务端自身 RoutePeerInfo 首次生成而推送，但角色必须是 responder
   const types = protoTypes();
+  // secure.6：默认仍不选举/不周期推送；但中继主动推送时若对端尚未声明
+  // initiator（无 session 或双方均 responder），官方客户端
+  // peer_ospf_route.rs:4058-4071 会把 is_initiator=false 的推送判为 Stopped，
+  // 因此推送 RPC 必须按 sessionWireIsInitiator 声明 initiator=true；
+  // 对端已声明 initiator（dstIsInitiator=true）时仍以 responder=false 推送。
+  let sawPush = false;
   for (const frame of wsA.sent) {
     const h = parseHeader(frame);
     if (!h || h.packetType !== PacketType.RpcReq) continue;
@@ -130,7 +136,28 @@ test('E5/REVIEW R2: relay default is responder-only (no election, no periodic in
       if (w.request && w.request.length) body = w.request;
     } catch { /* ignore */ }
     const req = types.SyncRouteInfoRequest.decode(body);
-    assert.equal(req.isInitiator, false, 'responder-only relay pushes as responder');
+    sawPush = true;
+    assert.equal(req.isInitiator, true, 'push to client without session must claim initiator');
+  }
+  assert.ok(sawPush, 'first alarm serverInfo push expected');
+  // 对端已声明 initiator 时，中继保持 responder 角色
+  const sA0 = room.pm.getSession(GK, A, true);
+  sA0.dstIsInitiator = true;
+  sA0.weAreInitiator = false;
+  sA0.pendingTxn = null;
+  wsA.sent.length = 0;
+  await room._pushRoute(wsA, true);
+  for (const frame of wsA.sent) {
+    const h = parseHeader(frame);
+    if (!h || h.packetType !== PacketType.RpcReq) continue;
+    const rpc = types.RpcPacket.decode(frame.subarray(16, 16 + h.len));
+    let body = rpc.body;
+    try {
+      const w = types.RpcRequest.decode(rpc.body);
+      if (w.request && w.request.length) body = w.request;
+    } catch { /* ignore */ }
+    const req = types.SyncRouteInfoRequest.decode(body);
+    assert.equal(req.isInitiator, false, 'client initiator => relay pushes as responder');
   }
   // 稳定后再次 alarm：不应有周期性 initiator 推送
   const sA = room.pm.getSession(GK, A, false);

@@ -52,6 +52,7 @@ function collectVersions(push) {
 test('70000 simulated DO restores: every version strictly increases over all previously issued', () => {
   let persisted = null;
   let maxIssued = 0;
+  let firstRoundIssued = 0;
   let round = 0;
   const RESTORES = 70000;
   for (; round < RESTORES; round++) {
@@ -77,10 +78,18 @@ test('70000 simulated DO restores: every version strictly increases over all pre
     }
     persisted = pm.toPersisted();
     pm.markConnVersionPersisted(persisted.connVersionHighWater);
+    if (round === 0) firstRoundIssued = maxIssued;
   }
   assert.equal(round, RESTORES);
-  assert.ok(maxIssued > RESTORES * CONN_VERSION_RESTORE_MARGIN,
-    '70k restores with margin must stay within uint32 without saturation');
+  assert.ok(maxIssued > RESTORES,
+    'every restore must still produce a strictly greater version than ever issued');
+  // secure.6：旧状态只在首次恢复加一次余量；TIGHT 状态每次恢复不再 +32768，
+  // 70k 次恢复的总增长应与恢复次数同阶（每秒时间基最多 +1），不会被余量推爆 uint32。
+  const growth = maxIssued - firstRoundIssued;
+  assert.ok(growth < RESTORES * 4 + CONN_VERSION_RESTORE_MARGIN,
+    `TIGHT restores must not re-add margin each wake (growth=${growth})`);
+  assert.ok(maxIssued < 0x80000000,
+    '70k tight restores must stay far below uint32 saturation');
 });
 
 test('same instance >65536 topology changes: server conn row and foreign versions never regress/wrap', () => {
