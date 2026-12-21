@@ -847,13 +847,33 @@ export class RelayRoom {
       ? toU64Long(meta.serverSessionId)
       : randomU64Long();
     ws._weAreInitiator = !!meta.weAreInitiator;
-    ws._lastSeen = meta.lastSeen ?? meta.connectedAt ?? now;
+    // secure.6（idle timeout 修复）：休眠前已持久化的 lastSeen 是最后一次入站消息时间；
+    // 旧版 secure.5 的 attachment 可能长期未同步（5s 节流在每次恢复后被 _lastAttachSync=now
+    // 重置，首条消息不会写盘），在线设备会被误判 >75s 空闲。对「仍存活于
+    // getWebSockets() 但 lastSeen 已超空闲阈值」的旧状态，恢复时给一次探活宽限
+    // （按 serverPingIdleMs 重置，下一次 alarm 立即探活而不是直接踢掉）。
+    const cfg = this.config;
+    const rawLastSeen = Number.isFinite(Number(meta.lastSeen))
+      ? Number(meta.lastSeen) : (Number(meta.connectedAt) || now);
+    ws._lastSeen = rawLastSeen;
+    let lastSeenClamped = false;
+    if (ws._peerId != null && cfg && now - ws._lastSeen > cfg.peerIdleTimeoutMs) {
+      const grace = cfg.serverPingIdleMs > 0
+        ? Math.min(cfg.serverPingIdleMs, Math.max(0, cfg.peerIdleTimeoutMs - 1000))
+        : 0;
+      // -1ms 让下一次 alarm 立即触发服务端探活（now-lastSeen > serverPingIdleMs），
+      // 而不是等满 15s 节拍或直接按 75s 空闲关闭。
+      ws._lastSeen = now - grace - 1;
+      lastSeenClamped = true;
+    }
     ws._handshakedAt = meta.handshakedAt ?? null;
-    ws._lastAttachSync = now;
+    // secure.6：置 0 使恢复后第一条入站消息必然立即持久化 lastSeen（修复节流重置 bug）
+    ws._lastAttachSync = 0;
     ws._serverPingSent = false;
-    ws._serverPingPending = false;
-    ws._serverPingFailCount = 0;
+    ws._serverPingPending = !!meta.serverPingPending;
+    ws._serverPingFailCount = Number(meta.serverPingFailCount) || 0;
     ws._serverPingSeq = Number(meta.serverPingSeq) || 0;
+    ws._restoreClosed = false;
     // 冷却戳随 attachment 恢复（休眠唤醒后防线不失效）
     ws._lastFullPeerMapAt = Number(meta.lastFullPeerMapAt) || 0;
     ws._lastSessionResetAt = Number(meta.lastSessionResetAt) || 0;
@@ -925,6 +945,8 @@ export class RelayRoom {
         s.weAreInitiator = true;
       }
     }
+    // 恢复期间修正了 lastSeen 时立即写回，避免下一次唤醒重复宽限
+    if (lastSeenClamped) this._saveAttachment(ws);
   }
 
   _saveAttachment(ws, lastSeenOverride) {
@@ -950,6 +972,13 @@ export class RelayRoom {
         secure: !!ws._secure || ws._securePhase != null,
         securePhase: ws._securePhase ?? null,
         secureState: ws._secureState ?? null,
+        // secure.6：半程握手身份与服务器 Ping 状态随 attachment 持久化，
+        // 使 DO 休眠重建后可准确关闭半程连接、且半开检测不被重建重置。
+        securePendingPeerId: ws._securePeerId ?? null,
+        securePendingNetwork: ws._secureNetworkName ?? null,
+        serverPingPending: !!ws._serverPingPending,
+        serverPingFailCount: Number(ws._serverPingFailCount) || 0,
+        serverPingSeq: Number(ws._serverPingSeq) || 0,
       });
       return true;
     } catch (e) {
@@ -1086,8 +1115,11 @@ export class RelayRoom {
     // 官方 PeerConnPinger：非 Pong 的入站消息证明连接活跃，清 Pong 等待/失败计数；
     // Pong 交给 _handlePong 校验 seq 后再清（F9 审核）。
     if (header.packetType !== PacketType.Pong) {
-      ws._serverPingPending = false;
-      ws._serverPingFailCount = 0;
+      if (ws._serverPingPending || ws._serverPingFailCount) {
+        ws._serverPingPending = false;
+        ws._serverPingFailCount = 0;
+        this._saveAttachment(ws);
+      }
     }
 
     // EasyTier Secure Mode（Noise XX，SharedNode 身份）：本连接一律走安全桥。
@@ -1919,8 +1951,10 @@ export class RelayRoom {
     const report = decodeWindowReport(payload, true) || decodeWindowReport(payload, false);
     if (!report) return;
     if (ws._serverPingSeq != null && report.seq === ws._serverPingSeq) {
+      const hadPending = ws._serverPingPending || ws._serverPingFailCount;
       ws._serverPingPending = false;
       ws._serverPingFailCount = 0;
+      if (hadPending) this._saveAttachment(ws);
     }
   }
 
@@ -2513,6 +2547,9 @@ export class RelayRoom {
         ws._serverPingSent = true;
         ws._serverPingPending = true;
         ws._serverPingSeq = ((ws._serverPingSeq || 0) + 1) >>> 0;
+        // 半开检测状态随 attachment 持久化：DO 在两次 alarm 之间休眠重建时
+        // pending/失败计数不丢，官方 5 次失败关闭语义得以跨重建生效。
+        this._saveAttachment(ws);
         this._send(ws, buildPacket(
           this.config.serverPeerId, ws._peerId, PacketType.Ping,
           encodeWindowReport(ws._serverPingSeq, EMPTY_TRAFFIC_REPORT, false)
