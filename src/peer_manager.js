@@ -1642,10 +1642,9 @@ export class PeerManager {
     for (const g of this.groups.values()) {
       for (const [pid, s] of g.sessions) {
         if (now - s.lastTouch <= SESSION_TTL_MS) continue;
-        // 保留仍有角色/在途事务/待补发/在线直连的会话（避免 alarm 广播前
-        // getSession 顺带清掉 transit-only 会话导致更新被吞/角色丢失）
-        if (g.peers.has(pid) || s.weAreInitiator || s.dstIsInitiator
-            || s.pendingTxn || s.needSyncInitiatorInfo) continue;
+        // 仅保留在线直连或有在途事务的会话；离线的 transit-only 会话允许
+        // 按 TTL 清理（自审 round2 #2：保活不再触碰 transit-only，避免永不过期）
+        if (g.peers.has(pid) || s.pendingTxn) continue;
         g.sessions.delete(pid);
       }
     }

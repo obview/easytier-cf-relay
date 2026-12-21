@@ -220,24 +220,102 @@ test('secure.6 self-review #2: relay-claimed initiator keepalive uses existing a
 });
 
 test('secure.6 self-review #3: route info change marks dirty and is persisted before rebuild (client need not resend)', async () => {
-  const state = new FakeState();
-  let room = await newRoom(state);
-  const wsB = new FakeWs();
-  register(room, state, wsB, B);
-  wsB.sent.length = 0;
-  await handleRpcRequest(room._rpcCtx(), wsB,
-    { fromPeerId: B, toPeerId: SERVER_ID },
-    syncBody(B, 200, [
-      { peerId: B, version: 1, hostname: 'b' },
-      { peerId: C, version: 1, hostname: 'c' },
-    ], true, [{ peerId: B, version: 1, connectedPeerIds: [C, SERVER_ID] }]));
-  assert.ok((room._dirtySeq || 0) > 0, 'route/conn change must mark state dirty immediately');
-  await room._flushState();
-  wsB.sent.length = 0;
-  room = await newRoom(state);
-  const g = room.pm.getGroup(GK);
-  assert.equal(g.infos.get(C)?.version, 1, 'C info persisted across rebuild without client resend');
-  assert.equal(g.connMap.get(B)?.version, 1, 'B conn row persisted across rebuild');
+  const realNow = Date.now;
+  const t0 = 1_800_000_000_000;
+  let now = t0;
+  Date.now = () => now;
+  try {
+    const state = new FakeState();
+    let room = await newRoom(state);
+    const wsB = new FakeWs();
+    register(room, state, wsB, B);
+    wsB.sent.length = 0;
+    await handleRpcRequest(room._rpcCtx(), wsB,
+      { fromPeerId: B, toPeerId: SERVER_ID },
+      syncBody(B, 200, [
+        { peerId: B, version: 1, hostname: 'b' },
+        { peerId: C, version: 1, hostname: 'c' },
+      ], true, [{ peerId: B, version: 1, connectedPeerIds: [C, SERVER_ID] }]));
+    assert.ok((room._dirtySeq || 0) > 0, 'route/conn change must mark state dirty immediately');
+    wsB.sent.length = 0;
+    room = await newRoom(state);
+    let g = room.pm.getGroup(GK);
+    assert.equal(g.infos.get(C)?.version, 1, 'C info persisted across rebuild without client resend');
+    assert.equal(g.connMap.get(B)?.version, 1, 'B conn row persisted across rebuild');
+
+    // round2 #1：30s 节流窗口内的路由变化也要在既有 alarm 落盘（_routeDirty 绕过节流）
+    await room._flushState(); // _storageFlushAt=now，30s 节流生效
+    const wsB2 = new FakeWs();
+    // 复用同一 B 连接/attachment（重建后 state 中已有 wsB）
+    const peerWs = state.getWebSockets()[0];
+    peerWs._lastSeen = now;
+    peerWs._serverPingPending = false;
+    room.pm.updatePeerInfo(GK, { peerId: C, version: 2, hostname: 'c2' }, null, 'direct', B);
+    room._rpcCtx().markRouteDirty();
+    state.storage.puts.length = 0;
+    await room.alarm(); // 距上次 flush <30s，但路由脏必须落盘
+    assert.ok(state.storage.puts.includes('room_state'), 'routeDirty alarm must bypass 30s flush throttle');
+    room = await newRoom(state);
+    g = room.pm.getGroup(GK);
+    assert.equal(g.infos.get(C)?.version, 2, 'C v2 persisted across rebuild via alarm routeDirty flush');
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('secure.6 self-review round2 #2: keepalive only direct online sessions; offline/transit-only not pushed and are TTL-cleaned', async () => {
+  const realNow = Date.now;
+  const t0 = 1_800_000_000_000;
+  let now = t0;
+  Date.now = () => now;
+  try {
+    const state = new FakeState();
+    const room = await newRoom(state);
+    const wsB = new FakeWs();
+    register(room, state, wsB, B);
+    room.pm.updatePeerInfo(GK, { peerId: B, version: 1, hostname: 'b' }, null, 'direct');
+    room.pm.updatePeerInfo(GK, { peerId: T, version: 1, hostname: 'transit' }, null, 'transit', B);
+    room.pm.updateConnInfo(GK, [
+      { peerId: B, version: 1, connectedPeerIds: [T, SERVER_ID] },
+    ], B);
+    // 预热 serverInfo（t0 时刻），避免 alarm 首次初始化 bump 干扰保活断言
+    room.pm.maintainServerInfo(GK, t0);
+    const wsB0 = room.pm.getSession(GK, B, false);
+    if (wsB0) wsB0.pendingTxn = null;
+    // transit-only 会话：不应收到保活
+    const sT = room.pm.getSession(GK, T, true);
+    sT.weAreInitiator = false;
+    sT.dstIsInitiator = false;
+    sT.lastInitiatorSyncAt = t0;
+    sT.lastTouch = t0;
+    // 离线直连会话：从中继 peers 移除，同样不应被保活
+    const wsD = new FakeWs();
+    register(room, state, wsD, D);
+    room.pm.updatePeerInfo(GK, { peerId: D, version: 1, hostname: 'd' }, null, 'direct');
+    room.pm.removePeer(GK, D);
+    const sD = room.pm.getSession(GK, D, true);
+    sD.weAreInitiator = false;
+    sD.dstIsInitiator = false;
+    sD.lastInitiatorSyncAt = t0;
+    sD.lastTouch = t0;
+    wsB.sent.length = 0;
+    for (let i = 1; i <= 3; i++) {
+      now = t0 + i * 30_000;
+      wsB._lastSeen = now;
+      wsB._serverPingPending = false;
+      await room.alarm();
+    }
+    assert.equal(decodePushes(wsB, T).length, 0, 'transit-only session must not receive keepalive');
+    assert.equal(decodePushes(wsD, D).length, 0, 'offline direct session must not receive keepalive');
+    // 超过 TTL 后离线/transit 会话被 _maybeCleanSessions 清理
+    now = t0 + 4 * 60_000;
+    room.pm._lastSessionClean = 0;
+    room.pm.getSession(GK, B, false); // 触发清理
+    assert.equal(room.pm.getSession(GK, T, false), undefined, 'transit-only idle session cleaned after TTL');
+    assert.equal(room.pm.getSession(GK, D, false), undefined, 'offline idle session cleaned after TTL');
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 test('secure.6 self-review #5: transit-only session receives hourly serverInfo bump even with in-flight pendingTxn', async () => {

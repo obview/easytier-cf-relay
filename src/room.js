@@ -368,6 +368,7 @@ export class RelayRoom {
     this.startedAt = Date.now();
     this._dirty = false;
     this._dirtySeq = 0;
+    this._routeDirty = false;
     this._flushInFlight = null;
     this._storageFlushAt = 0;
     // v1.7 B9：RPC 分片重组在途事务表（官方 PacketMerger；经 _rpcCtx 供 rpc 层读写）
@@ -2517,8 +2518,9 @@ export class RelayRoom {
         this._pushRouteToPeer(groupKey, peerId, forceFull),
       broadcast: (groupKey, excludePeerId) => this._broadcast(groupKey, excludePeerId),
       close: (ws, code, reason) => this._close(ws, code, reason),
-      // safe.6：路由信息/连接行变化尽快落盘（挂既有 2s alarm，不新增请求路径）
+      // secure.6：路由信息/连接行变化尽快落盘（挂既有 2s alarm，不新增请求路径）
       markDirty: () => this._markDirty(),
+      markRouteDirty: () => { this._routeDirty = true; this._markDirty(); },
       // 路由会话角色镜像到直连 attachment（跨 DO 重建保持）
       mirrorRouteSession: (groupKey, peerId, session) =>
         this._mirrorRouteSession(groupKey, peerId, session),
@@ -2778,6 +2780,10 @@ export class RelayRoom {
         const g = this.pm.getGroup(gk);
         if (!g) continue;
         for (const [pid, session] of Array.from(g.sessions)) {
+          // 保活仅针对在线直连会话（官方 OSPF 会话只存在于直连邻居之间：
+          // peer_ospf_route.rs:3895-3915），避免对 transit-only/离线会话无限推送
+          const target = g.peers.get(pid);
+          if (!target || target.readyState !== WS_OPEN) continue;
           if (!sessionWireIsInitiator(session)) continue;
           if (cfg.relayInitiatorEnabled && session.weAreInitiator) continue; // 上面 10s 循环已覆盖
           if (session.pendingTxn) continue;
@@ -2827,8 +2833,10 @@ export class RelayRoom {
     // H4：PeerCenter 180s 过期条目清理（60s 节流，挂在既有 alarm，无新增请求路径）
     this.pm._maybeCleanPeerCenter(now);
 
-    // 持久化（脏数据节流，至少间隔 30s；立即场景由 _markDirty+短 alarm 处理）
-    if (this._dirty && now - this._storageFlushAt >= 30_000) {
+    // 持久化（脏数据节流，至少间隔 30s）；路由/连接行变化标记 _routeDirty
+    // 时绕过节流（自审 round2 #1：否则 2s alarm 会被 30s 节流跳过，重建窗口
+    // 内未落盘的路由条目会丢失，而稳定 session id 使客户端不会自动补发）。
+    if (this._dirty && (this._routeDirty || now - this._storageFlushAt >= 30_000)) {
       await this._flushState();
     }
 
@@ -3096,7 +3104,10 @@ export class RelayRoom {
       this.pm.markConnVersionPersisted(written && written.connVersionHighWater);
       this.pm.markServerInfoPersisted(written);
       // 写盘期间若有新变更（dirtySeq 变化）保留 dirty，由单飞链再刷一轮
-      if ((this._dirtySeq || 0) === dirtySeqAtStart) this._dirty = false;
+      if ((this._dirtySeq || 0) === dirtySeqAtStart) {
+        this._dirty = false;
+        this._routeDirty = false;
+      }
       return true;
     } catch (e) {
       this.log.warn(`flush state failed: ${e.message}`);

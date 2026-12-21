@@ -691,7 +691,10 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   // secure.6（自审 #3）：路由信息/连接行变化立即标脏，挂既有 2s alarm 尽快落盘；
   // 否则 DO 在 30s 节流窗口内被驱逐会丢条目，而确定性 session id 又让客户端
   // 认为中继仍持有旧状态而不补发。
-  if ((hasNew || hasChanged || connChanged) && ctx.markDirty) ctx.markDirty();
+  if (hasNew || hasChanged || connChanged) {
+    if (ctx.markRouteDirty) ctx.markRouteDirty();
+    else if (ctx.markDirty) ctx.markDirty();
+  }
   // 拓扑有新增成员、既有成员信息版本更新（E14：官方 do_sync_route_info:4229-4231
   // 更新后 sync_now 传播）或真实连接行变化时广播其余成员
   if (hasNew || hasChanged || connChanged) {
