@@ -26,7 +26,7 @@
 
 `1.7.0-secure.5` 修复线上中继自身 `RoutePeerInfo` 版本号回退到 1 与在线设备路由信息被误判过期：版本基线与分组服务端身份改为顶层持久化（state v8，不随分组清扫/空组跳过落盘丢失），恢复时取 `max(持久值, 当前)+1`；在线（有已认证活连接）设备的 `RoutePeerInfo` 不再被中继本地时间/会话清理判过期，并支持 DO 休眠唤醒后重建 responder 会话接纳设备的周期 `SyncRouteInfo` 非 initiator 推送。
 
-`1.7.0-secure.6` 修 secure.5 线上问题：安全模式 transit 多跳转发按 R5 边界放行（from 同组已知成员、to 同组在线成员，不解密不改包，修复 `drop forged packet ... type=21` 误丢）；版本恢复余量改为旧状态一次性 + 新版本发送前先落盘（不再每次 DO 唤醒 +64/+32768）；`lastSeen` 首个恢复消息即落盘并按官方 Ping/Pong 活性语义跨休眠保留探活状态（在线设备不再被 idle timeout 误踢）；半程 Noise 握手在 DO 重建时主动关闭让客户端重连；路由同步 session id 稳定派生 + 按对端角色声明 initiator 推送 + 新版本覆盖在途事务（修复 hourly bump 被 pending 吞掉、客户端 3660s 后删除中继）。
+`1.7.0-secure.6` 修 secure.5 线上问题：安全模式 transit 多跳转发按 R5 边界放行（from 同组已知成员、to 同组在线成员，不解密不改包，修复 `drop forged packet ... type=21` 误丢）；版本恢复余量改为旧状态一次性 + 新版本发送前先落盘（不再每次 DO 唤醒 +64/+32768）；`lastSeen` 首个恢复消息即落盘并按官方 Ping/Pong 活性语义跨休眠保留探活状态（在线设备不再被 idle timeout 误踢）；半程 Noise 握手在 DO 重建时主动关闭让客户端重连；路由同步 session id 稳定派生 + 按对端角色声明 initiator 推送 + 新版本覆盖在途事务（修复 hourly bump 被 pending 吞掉、客户端 3660s 后删除中继）。 自审加固：存储落盘单飞（避免同伴广播 N 次 storage.put）、`RELAY_INITIATOR_KEEPALIVE_MS`（默认 25000，0 关闭）在既有 alarm 内为「中继声明 initiator」的会话做 ≤45s 保活、路由会话角色随 attachment 持久化、路由/连接行变化立即标脏落盘、transit 可达 transit-only 目标校验。
 
 ## 适用范围
 
