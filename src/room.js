@@ -823,6 +823,7 @@ export class RelayRoom {
     // 休眠恢复后内存已 import（epoch+1）但尚未用新 epoch 发过包：标记 pending，
     // 在第一次加密前才把新 epoch 写入 attachment（见 _syncSecureState/_send）。
     ws._secureEpochPending = false;
+    ws._restoreClosed = false;
     this._saveAttachment(ws, now);
     this.counters.connsTotal += 1;
     this._selfCountInc('conns'); // v1.7 A5：无凭证自计数（升级接受 = 1 个 DO 请求）
@@ -879,18 +880,29 @@ export class RelayRoom {
     ws._lastSessionResetAt = Number(meta.lastSessionResetAt) || 0;
     ws._secure = null;
     ws._securePhase = meta.secure ? 'closed' : null;
-    ws._secureNetworkName = meta.networkName ?? null;
-    ws._securePeerId = meta.peerId ?? null;
+    ws._secureNetworkName = meta.securePendingNetwork ?? meta.networkName ?? null;
+    ws._securePeerId = meta.securePendingPeerId ?? meta.peerId ?? null;
     ws._secureState = meta.secureState ?? null;
 
     if (meta.secure) {
       if (!meta.secureState) {
-        // 未完成认证（或异常丢失状态）的安全连接无法恢复 Noise 握手态：关闭
-        this.log.warn('secure socket missing attachment state on restore, closing');
-        this._close(ws, WS_CLOSE.UNSUPPORTED, 'secure state missing');
+        // secure.6（半程握手修复）：msg1 已处理但 msg3 尚未完成时 DO 被重建，
+        // Noise 握手中途态不可从 attachment 恢复（WASM 仅导出会话态）。这里的
+        // 连接仍是半程僵尸，必须主动关闭让官方客户端立刻重连，绝不能留着
+        // 「WS Connected 但不注册」；同时标记 _restoreClosed 防止本次唤醒里
+        // 缓存的 msg3 继续走旧明文路径。
+        const pendingPeer = meta.securePendingPeerId ?? meta.peerId ?? '?';
+        this.counters.secureAborted = (this.counters.secureAborted || 0) + 1;
+        this.log.warn(
+          `secure half-handshake socket closed on restore peer=${pendingPeer} ` +
+          `phase=${meta.securePhase ?? 'unknown'} (DO rebuilt between msg1 and msg3; client will reconnect)`
+        );
+        ws._restoreClosed = true;
+        ws._secure = null;
+        ws._securePhase = 'closed';
+        this._close(ws, WS_CLOSE.UNSUPPORTED, 'secure handshake interrupted');
         ws._peerId = null;
         ws._groupKey = null;
-        ws._securePhase = 'closed';
         return;
       }
       if (!this.config.localPrivateKey || !this.config.localPublicKey) {
@@ -926,6 +938,7 @@ export class RelayRoom {
       } catch (e) {
         this.counters.secureStateErrors += 1;
         this.log.error(`restore secure state failed: ${e && e.message ? e.message : e}`);
+        ws._restoreClosed = true;
         this._close(ws, WS_CLOSE.UNSUPPORTED, 'secure state invalid');
         ws._peerId = null;
         ws._groupKey = null;
@@ -1067,6 +1080,9 @@ export class RelayRoom {
       return;
     }
 
+    // 恢复时已判定不可恢复并主动关闭的 socket（半程握手/非法安全状态）：
+    // 丢弃唤醒瞬间可能已投递的缓冲帧，绝不走旧明文握手路径留下僵尸连接。
+    if (ws._restoreClosed === true) return;
     const now = Date.now();
     this._touch(ws, now);
     this.counters.msgsIn += 1;
@@ -1622,6 +1638,13 @@ export class RelayRoom {
       ws._securePeerId = info.peerId;
       ws._secureNetworkName = info.networkName;
       ws._securePhase = 'msg3';
+      // secure.6：把半程握手阶段/身份写入 attachment。若 msg3 前 DO 被重建，
+      // restore 能识别半程连接并主动关闭（而非留下不注册僵尸连接）。
+      if (!this._saveAttachment(ws)) {
+        ws._securePhase = 'closed';
+        this._close(ws, WS_CLOSE.MALFORMED, 'secure attachment not persisted');
+        return;
+      }
       this._sendRaw(ws, msg2);
       this.log.info(
         `secure msg1 ok peer=${info.peerId} network="${info.networkName}" agent=${info.clientEncryptionAlgorithm}`
@@ -2821,10 +2844,15 @@ export class RelayRoom {
     for (const ws of sockets) {
       const meta = this._loadAttachment(ws);
       if (meta.secure && !meta.secureState) {
-        this.log.warn('rehydrate skips secure socket without attachment state');
+        this.log.warn(
+          `rehydrate closes secure half-handshake socket peer=${meta.securePendingPeerId ?? meta.peerId ?? '?'} ` +
+          `phase=${meta.securePhase ?? 'unknown'}`
+        );
+        ws._restoreClosed = true;
+        ws._securePhase = 'closed';
         ws._peerId = null;
         ws._groupKey = null;
-        this._close(ws, WS_CLOSE.UNSUPPORTED, 'secure state missing');
+        this._close(ws, WS_CLOSE.UNSUPPORTED, 'secure handshake interrupted');
         continue;
       }
       this._restoreSocket(ws);
