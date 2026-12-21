@@ -301,6 +301,8 @@ export class RelayRoom {
       roomFull: 0,
       // Step 9（K1）：安全直达中继包 from 非法/非已知成员被丢弃次数
       secureForgedDirect: 0,
+      // secure.6：安全模式 transit（中继作为中间一跳）包 from/to 非法被丢弃次数
+      secureForgedTransit: 0,
       // Step 9：路由条目被拒绝次数（超限/畸形等）
       routeRejected: 0,
       // ---- 资源滥用防线计数（全部为内存计数，零写入开销）----
@@ -1479,18 +1481,56 @@ export class RelayRoom {
       return;
     }
 
-    // 发往其他节点：逐字节透传（不解密/不加密）
-    // F6（审核）：Ping/Pong 是物理连接级活性包，仅处理 to==server 的直达分支；
-    // to!=server 的 Ping/Pong 直接丢弃，避免被利用做载荷反射/放大。
+    // 发往其他节点：中继作中间一跳（transit）逐字节透传（不解密/不加密）。
+    // 官方语义（peer_manager.rs:3259-3405 handle_packet to!=my_peer_id 分支：
+    // 不校验 from≡入站连接身份，按 to 查下一跳并保留原 from/密文；peer_conn.rs:130-238
+    // PeerSessionTunnelFilter 仅对 from==连接对端且 to==本端加解密，其它包原样透传）。
+    // secure.5 的 _forward 把「from 直连本组」当伪造，误丢 NAS→手机→中继→ThinkBook
+    // 这类合法 transit 包（线上 34 条 RelayHandshakeAck type=21 被丢）。
+    // R5 安全边界：入站连接必须已完成认证；from 必须是本组已知成员（在线连接或
+    // version>0 真实条目，排除占位/中继自身/非法值）；to 必须是本组在线成员；
+    // 不解密、不改包内容（仅按官方 bump forward_counter / liveness 标记语义搬运）。
+    // F6（审核）：Ping/Pong 是物理连接级活性包，to!=server 直接丢弃，避免反射/放大。
     if (type === SECURE_PACKET_TYPE.Ping || type === SECURE_PACKET_TYPE.Pong) return;
+    if (ws._peerId == null || ws._groupKey == null) {
+      this.counters.forgeries += 1;
+      this.counters.secureForgedTransit = (this.counters.secureForgedTransit || 0) + 1;
+      this.log.warn(
+        `drop forged secure transit packet: conn_peer=${ws._peerId} ` +
+        `claims from=${header.fromPeerId} to=${header.toPeerId} type=${type}`
+      );
+      return;
+    }
+    const transitGroup = this.pm.getGroup(ws._groupKey);
+    const fromId = Number(header.fromPeerId);
+    const toId = Number(header.toPeerId);
+    const knownInfo = transitGroup ? transitGroup.infos.get(fromId) : null;
+    const knownConn = transitGroup && transitGroup.connMap
+      ? transitGroup.connMap.get(fromId) : null;
+    const fromKnown = !!(transitGroup && (
+      transitGroup.peers.has(fromId)
+      || (knownInfo && (Number(knownInfo.version) || 0) > 0)
+      || (knownConn && (Number(knownConn.version) || 0) > 0)
+    ));
+    const toOnline = !!(transitGroup && transitGroup.peers.has(toId));
+    if (!Number.isInteger(fromId) || fromId <= 0 || fromId === serverPeerId || !fromKnown
+        || !Number.isInteger(toId) || toId <= 0 || toId === serverPeerId || !toOnline) {
+      this.counters.forgeries += 1;
+      this.counters.secureForgedTransit = (this.counters.secureForgedTransit || 0) + 1;
+      this.log.warn(
+        `drop forged secure transit packet: conn_peer=${ws._peerId} ` +
+        `claims from=${header.fromPeerId} to=${header.toPeerId} type=${type}`
+      );
+      return;
+    }
     if (type === PacketType.Data || type === PacketType.KcpSrc || type === PacketType.KcpDst) {
       if (!this.config.relayData) return;
-      this._forward(ws, header, buf);
+      this._forward(ws, header, buf, { identityVerified: true });
       return;
     }
     // RpcReq/RpcResp（端到端）、Quic/Relay/Foreign 及魔改版新增类型 18/19/22/23/24：
-    // 原样转发（_forward 内做源身份校验与 forward_counter 递增）
-    this._forward(ws, header, buf);
+    // 原样转发（_forward 内递增 forward_counter 并附着 liveness echo）
+    this._forward(ws, header, buf, { identityVerified: true });
   }
 
   /** 认证前：只接受 NoiseHandshakeMsg1 / Msg3 与 Ping，其余一律断开 */
@@ -1894,15 +1934,19 @@ export class RelayRoom {
     return !!this.pm.getPeer(ws._groupKey, peerId);
   }
 
-  _forward(ws, header, fullMessage) {
+  _forward(ws, header, fullMessage, opts = null) {
     if (ws._groupKey == null) return; // 未握手连接不允许转发
     // 加固：转发前源身份校验。from ≡ 连接身份照常转发；
     // from ≠ 连接身份时——冒充中继自身（from=serverPeerId）或被声称身份在本组
     // 直连在线 → 确证伪造（丢弃 + forgeries， 防线不退）；否则按官方
     // 多跳转发语义放行（原始 from 保持，转发不产生额外身份改写——官方行为）。
+    // opts.identityVerified：安全模式 transit 分支已按 R5 校验过同组来源/在线目标，
+    // 此处跳过「from 直连在线即伪造」的旧判据（该判据会误丢合法 transit 包）。
+    const identityVerified = !!(opts && opts.identityVerified === true);
     if (header.fromPeerId !== ws._peerId) {
-      if (header.fromPeerId === this.config.serverPeerId || header.fromPeerId <= 0
-          || this._isDirectlyConnected(ws, header.fromPeerId)) {
+      if (!identityVerified
+          && (header.fromPeerId === this.config.serverPeerId || header.fromPeerId <= 0
+            || this._isDirectlyConnected(ws, header.fromPeerId))) {
         this.counters.forgeries += 1;
         this.log.warn(
           `drop forged packet: conn_peer=${ws._peerId} claims from=${header.fromPeerId} ` +
