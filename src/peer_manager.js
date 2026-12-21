@@ -1194,18 +1194,10 @@ export class PeerManager {
 
   /** 新建 per-peer 路由同步会话状态（对齐官方 SyncRouteSession 字段，
    *  peer_ospf_route.rs:1989-2030；只保留内存态，会话角色随重连重建） */
-  _newSession(peerId, groupKey = '', g = null) {
-    const now = Date.now();
-    // 会话 id 归 per-peer 会话所有（官方 SyncRouteSession:2050 节点级 id），
-    // 不绑定到某条 ws 连接。DO 休眠唤醒会丢内存 session，但客户端仍持有
-    // dst_session_id：若每次重建都换随机 id，官方客户端 admit_inbound_locked
-    // (:2232-2253) 收到新 session_id 的非 initiator 推送会返回 Stopped，
-    // 导致 3660s 后客户端把中继从 synced_route_info 删除（线上 10:55 事故）。
-    // 因此用（分组 key + 组 peerRouteId + peerId）派生的稳定 64 位无符号 id。
-    const routeId = g
-      ? longToString(this.ensureGroupServerIdentity(g).peerRouteId)
-      : '0';
-    const txt = `${groupKey}|${routeId}|${peerId}`;
+  /** 稳定的 64 位无符号路由同步会话 id（只依赖 groupKey/peerId/服务端固定 id，
+   * 不依赖 loadPersisted 前后的 identity，DO 沉睡重建保持一致）。 */
+  routeSessionIdFor(groupKey, peerId) {
+    const txt = `${groupKey || ''}|${this.config.serverPeerId}|${peerId}`;
     let h1 = 0x811c9dc5;
     let h2 = 0x9e3779b9;
     for (let i = 0; i < txt.length; i++) {
@@ -1214,9 +1206,19 @@ export class PeerManager {
       h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0;
     }
     if (h1 === 0 && h2 === 0) h1 = 1;
+    return Long.fromBits(h1 >>> 0, h2 >>> 0, true);
+  }
+
+  _newSession(peerId, groupKey = '', g = null) {
+    const now = Date.now();
+    // 会话 id 归 per-peer 会话所有（官方 SyncRouteSession:2050 节点级 id），
+    // 不绑定到某条 ws 连接。DO 休眠唤醒会丢内存 session，但客户端仍持有
+    // dst_session_id：若每次重建都换随机 id，官方客户端 admit_inbound_locked
+    // (:2232-2253) 收到新 session_id 的非 initiator 推送会返回 Stopped，
+    // 导致 3660s 后客户端把中继从 synced_route_info 删除（线上 10:55 事故）。
     return {
       peerId,
-      mySessionId: Long.fromBits(h1 >>> 0, h2 >>> 0, true),
+      mySessionId: this.routeSessionIdFor(groupKey, peerId),
       dstSessionId: null, // 对端会话 id（十进制字符串；null 等价官方 0）
       weAreInitiator: false,
       dstIsInitiator: false,
@@ -1639,7 +1641,12 @@ export class PeerManager {
     this._lastSessionClean = now;
     for (const g of this.groups.values()) {
       for (const [pid, s] of g.sessions) {
-        if (now - s.lastTouch > SESSION_TTL_MS) g.sessions.delete(pid);
+        if (now - s.lastTouch <= SESSION_TTL_MS) continue;
+        // 保留仍有角色/在途事务/待补发/在线直连的会话（避免 alarm 广播前
+        // getSession 顺带清掉 transit-only 会话导致更新被吞/角色丢失）
+        if (g.peers.has(pid) || s.weAreInitiator || s.dstIsInitiator
+            || s.pendingTxn || s.needSyncInitiatorInfo) continue;
+        g.sessions.delete(pid);
       }
     }
   }

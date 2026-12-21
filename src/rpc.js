@@ -409,6 +409,13 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   };
   const validSource = Number.isInteger(sourcePeerId) && sourcePeerId > 0
     && sourcePeerId <= 0xffffffff && sourcePeerId !== ctx.config.serverPeerId;
+  // secure.6（自审 #8）：错误响应与正常响应使用同一稳定路由会话 id，避免客户端
+  // 在错误/重试路径看到与后续推送不同的 session_id。
+  const stableSessionId = (pid) => (
+    Number.isInteger(pid) && pid > 0 && typeof pm.routeSessionIdFor === 'function'
+      ? pm.routeSessionIdFor(groupKey, pid)
+      : toU64Long(ws._serverSessionId)
+  );
   if (!validSource) {
     if (ctx.counters) ctx.counters.forgeries += 1;
     ctx.log.warn(
@@ -416,7 +423,7 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
     );
     sendSyncResponse({
       isInitiator: false,
-      sessionId: toU64Long(ws._serverSessionId),
+      sessionId: stableSessionId(sourcePeerId),
       error: 1, // Stopped
     });
     return;
@@ -472,7 +479,7 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
       ctx.log.warn(`SyncRouteInfo raw/decoded mismatch from=${sourcePeerId}, reject`);
       sendSyncResponse({
         isInitiator: false,
-        sessionId: toU64Long(ws._serverSessionId),
+        sessionId: stableSessionId(sourcePeerId),
         error: 1, // Stopped（状态不更新）
       });
       return;
@@ -495,7 +502,7 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
     ctx.log.warn(`SyncRouteInfo malformed conn bitmap/list from=${sourcePeerId}, reject`);
     sendSyncResponse({
       isInitiator: false,
-      sessionId: toU64Long(ws._serverSessionId),
+      sessionId: stableSessionId(sourcePeerId),
       error: 1,
     });
     return;
@@ -528,7 +535,7 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
         ctx.log.debug(`ignore stale route sync from non-initiator without session from=${sourcePeerId}`);
         sendSyncResponse({
           isInitiator: false,
-          sessionId: toU64Long(ws._serverSessionId),
+          sessionId: stableSessionId(sourcePeerId),
           error: 1, // Stopped
         });
         return;
@@ -577,11 +584,14 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
     });
     return;
   }
-  const stateChanged = recoveredResponder
+  const restoredAwaitingSync = !!session.restoreSyncPending;
+  if (restoredAwaitingSync) session.restoreSyncPending = false;
+  const stateChanged = recoveredResponder || restoredAwaitingSync
     || beforeSessionId !== session.dstSessionId
     || beforeDstInitiator !== session.dstIsInitiator;
   session.rpc_rx_count = (session.rpc_rx_count || 0) + 1;
   session.lastContact = nowMs;
+  if (ctx.mirrorRouteSession) ctx.mirrorRouteSession(groupKey, sourcePeerId, session);
 
   // 合并对端上报的 peer 信息。
   // 来源仅作审计（官方 update_peer_infos 不区分发送者，只按版本严格更大接受）。
@@ -678,6 +688,10 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
     ...(missingConnPeerIds.length ? { missingConnPeerIds } : {}),
   });
 
+  // secure.6（自审 #3）：路由信息/连接行变化立即标脏，挂既有 2s alarm 尽快落盘；
+  // 否则 DO 在 30s 节流窗口内被驱逐会丢条目，而确定性 session id 又让客户端
+  // 认为中继仍持有旧状态而不补发。
+  if ((hasNew || hasChanged || connChanged) && ctx.markDirty) ctx.markDirty();
   // 拓扑有新增成员、既有成员信息版本更新（E14：官方 do_sync_route_info:4229-4231
   // 更新后 sync_now 传播）或真实连接行变化时广播其余成员
   if (hasNew || hasChanged || connChanged) {
@@ -1013,6 +1027,7 @@ export async function handleRpcResponse(ctx, ws, header, payload) {
   const pendingBefore = pendingMatched;
   ctx.pm.updateRemoteState(session, longToString(resp.sessionId), !!resp.isInitiator);
   session.lastContact = now;
+  if (ctx.mirrorRouteSession) ctx.mirrorRouteSession(groupKey, responder, session);
   if (pendingBefore && !session.pendingTxn) session.pendingTxn = pendingBefore;
   const commit = ctx.pm.commitPendingPush(groupKey, responder, txnId, resp, now);
   if (commit.committed) {

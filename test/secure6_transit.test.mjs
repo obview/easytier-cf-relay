@@ -129,23 +129,34 @@ test('secure.6 transit R5: forged/unknown/offline boundary rejects and counts', 
   room.pm.updatePeerInfo(GK, { peerId: X, version: 0, hostname: 'placeholder' }, null, 'transit', B);
   room.pm.removePeer(GK, D);
 
-  const cases = [
-    { name: 'from=server', from: SERVER_ID, to: C, conn: wsB },
-    { name: 'from unknown', from: X, to: C, conn: wsB },
-    { name: 'from offline non-member', from: D, to: C, conn: wsB },
-    { name: 'to unknown', from: A, to: X, conn: wsB },
-    { name: 'to offline member', from: A, to: D, conn: wsB },
-    { name: 'to=server via transit branch impossible?', from: A, to: SERVER_ID, conn: wsB, direct: true },
+  const badFrom = [
+    { name: 'from=server', from: SERVER_ID, to: C },
+    { name: 'from unknown', from: X, to: C },
+    { name: 'from offline non-member', from: D, to: C },
   ];
-  for (const c of cases) {
-    if (c.direct) continue;
+  for (const c of badFrom) {
     const zc = transitPacket(c.from, c.to, 21, new Uint8Array([1]));
     const f0 = room.counters.forgeries;
     const t0 = room.counters.secureForgedTransit;
     wsC.sent.length = 0; wsD.sent.length = 0;
-    await room._handleSecureMessage(c.conn, parseHeader(zc), zc);
+    await room._handleSecureMessage(wsB, parseHeader(zc), zc);
     assert.equal(room.counters.forgeries, f0 + 1, `${c.name}: forgeries++`);
     assert.equal(room.counters.secureForgedTransit, t0 + 1, `${c.name}: secureForgedTransit++`);
+    assert.equal(wsC.sent.length + wsD.sent.length, 0, `${c.name}: nothing forwarded`);
+  }
+  // 目标离线/不可达属正常业务丢包：不污染伪造计数，不刷 warn（自审 #10）
+  const badTo = [
+    { name: 'to unknown', from: A, to: X },
+    { name: 'to offline member', from: A, to: D },
+  ];
+  for (const c of badTo) {
+    const zc = transitPacket(c.from, c.to, 21, new Uint8Array([1]));
+    const f0 = room.counters.forgeries;
+    const d0 = room.counters.secureTransitDropped;
+    wsC.sent.length = 0; wsD.sent.length = 0;
+    await room._handleSecureMessage(wsB, parseHeader(zc), zc);
+    assert.equal(room.counters.forgeries, f0, `${c.name}: not forgery`);
+    assert.equal(room.counters.secureTransitDropped, d0 + 1, `${c.name}: dropped target++`);
     assert.equal(wsC.sent.length + wsD.sent.length, 0, `${c.name}: nothing forwarded`);
   }
   // 未注册/未认证连接：ready 但 peerId/groupKey 为空，转发放弃
@@ -219,8 +230,10 @@ test('secure.6 transit: reachable transit-only member target allowed; unreachabl
   room.pm.updatePeerInfo(GK, { peerId: U, version: 0, hostname: 'placeholder' }, null, 'transit', B);
   const p2 = transitPacket(A, U, 21, new Uint8Array([9]));
   const f0 = room.counters.forgeries;
+  const d0 = room.counters.secureTransitDropped;
   wsC.sent.length = 0; wsB.sent.length = 0;
   await room._handleSecureMessage(wsA, parseHeader(p2), p2);
-  assert.equal(room.counters.forgeries, f0 + 1);
+  assert.equal(room.counters.forgeries, f0);
+  assert.equal(room.counters.secureTransitDropped, d0 + 1);
   assert.equal(wsB.sent.length + wsC.sent.length, 0);
 });

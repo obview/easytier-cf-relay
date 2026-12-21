@@ -174,6 +174,11 @@ export function buildConfig(env) {
     // Step 6 / REVIEW R2：中继默认只当响应方（responder），不主动作为 initiator
     // 每 10s 推送；需要时可显式开启（复用现有 alarm 节奏，不新增请求路径）。
     relayInitiatorEnabled: bool(env, 'RELAY_INITIATOR_ENABLED', false),
+    // secure.6：中继在无客户端 initiator 的会话上按官方角色声明 initiator 时，
+    // 官方客户端 45s（INITIATOR_SESSION_LIVENESS_TIMEOUT）无入站 sync 会清角色并
+    // stop_session；这里在既有 alarm 内定期发空 SyncRouteInfo 保活（不新增定时器），
+    // 默认 25s（随 15s alarm 约每 30s 一次，<45s），0 可关闭。R2 额度评估见 REPORT。
+    relayInitiatorKeepaliveMs: intOrZero(env, 'RELAY_INITIATOR_KEEPALIVE_MS', 25000),
     maxPeersPerRoom: int(env, 'MAX_PEERS_PER_ROOM', 64),
     // 单 IP 并发连接上限（v1.4.1）：防单 IP 用普通握手占满房间（0 = 关闭）。
     // 仅 DO 升级层权威检查（边缘层无状态无法计数）；同 NAT 多节点共享出口 IP，
@@ -303,6 +308,8 @@ export class RelayRoom {
       secureForgedDirect: 0,
       // secure.6：安全模式 transit（中继作为中间一跳）包 from/to 非法被丢弃次数
       secureForgedTransit: 0,
+      // secure.6：安全 transit 目标离线/不可达被丢弃次数（非伪造，普通业务丢包）
+      secureTransitDropped: 0,
       // Step 9：路由条目被拒绝次数（超限/畸形等）
       routeRejected: 0,
       // ---- 资源滥用防线计数（全部为内存计数，零写入开销）----
@@ -360,6 +367,8 @@ export class RelayRoom {
     this.audit.counters = this.counters;
     this.startedAt = Date.now();
     this._dirty = false;
+    this._dirtySeq = 0;
+    this._flushInFlight = null;
     this._storageFlushAt = 0;
     // v1.7 B9：RPC 分片重组在途事务表（官方 PacketMerger；经 _rpcCtx 供 rpc 层读写）
     this.rpcMerger = new Map();
@@ -874,6 +883,10 @@ export class RelayRoom {
     ws._serverPingPending = !!meta.serverPingPending;
     ws._serverPingFailCount = Number(meta.serverPingFailCount) || 0;
     ws._serverPingSeq = Number(meta.serverPingSeq) || 0;
+    ws._routeWeAreInitiator = !!(meta.routeWeAreInitiator ?? meta.weAreInitiator);
+    ws._routeDstIsInitiator = !!meta.routeDstIsInitiator;
+    ws._routeDstSessionId = meta.routeDstSessionId != null
+      ? String(meta.routeDstSessionId) : null;
     ws._restoreClosed = false;
     // 冷却戳随 attachment 恢复（休眠唤醒后防线不失效）
     ws._lastFullPeerMapAt = Number(meta.lastFullPeerMapAt) || 0;
@@ -951,11 +964,18 @@ export class RelayRoom {
     // 使用 restorePeer：不删除已持久化/已恢复的该节点路由条目（休眠后路由不丢）
     if (ws._peerId != null && ws._groupKey) {
       this.pm.restorePeer(ws._groupKey, ws._peerId, ws);
-      // G6：会话角色随 attachment 恢复，不让休眠恢复静默把角色改回 responder
-      if (ws._weAreInitiator) {
+      // G6：会话角色随 attachment 恢复，不让休眠恢复静默把角色改回 responder；
+      // secure.6：连同 dstIsInitiator/dstSessionId 一并恢复，避免 DO 重建后对
+      // 客户端已是 initiator 的会话误报 initiator=true（角色翻转/state_revision）。
+      const hasRouteMeta = !!meta.weAreInitiator || !!meta.routeWeAreInitiator
+        || !!meta.routeDstIsInitiator || meta.routeDstSessionId != null;
+      if (hasRouteMeta) {
         const s = this.pm.getSession(ws._groupKey, ws._peerId, true);
         s.peerId = ws._peerId;
-        s.weAreInitiator = true;
+        if (ws._weAreInitiator || ws._routeWeAreInitiator) s.weAreInitiator = true;
+        if (meta.routeDstIsInitiator != null) s.dstIsInitiator = !!meta.routeDstIsInitiator;
+        if (meta.routeDstSessionId != null) s.dstSessionId = String(meta.routeDstSessionId);
+        s.restoreSyncPending = true;
       }
     }
     // 恢复期间修正了 lastSeen 时立即写回，避免下一次唤醒重复宽限
@@ -992,6 +1012,11 @@ export class RelayRoom {
         serverPingPending: !!ws._serverPingPending,
         serverPingFailCount: Number(ws._serverPingFailCount) || 0,
         serverPingSeq: Number(ws._serverPingSeq) || 0,
+        // secure.6：路由同步会话角色随 attachment 持久化，DO 重建后不误翻转
+        // 客户端已声明/已有的 initiator 角色（官方 peer_ospf_route.rs:2203-2227）。
+        routeWeAreInitiator: !!ws._routeWeAreInitiator,
+        routeDstIsInitiator: !!ws._routeDstIsInitiator,
+        routeDstSessionId: ws._routeDstSessionId ?? null,
       });
       return true;
     } catch (e) {
@@ -1572,13 +1597,22 @@ export class RelayRoom {
         if (nh && nh !== toId && transitGroup.peers.has(nh)) toOnline = true;
       }
     }
-    if (!Number.isInteger(fromId) || fromId <= 0 || fromId === serverPeerId || !fromKnown
-        || !Number.isInteger(toId) || toId <= 0 || toId === serverPeerId || !toOnline) {
+    if (!Number.isInteger(fromId) || fromId <= 0 || fromId === serverPeerId || !fromKnown) {
       this.counters.forgeries += 1;
       this.counters.secureForgedTransit = (this.counters.secureForgedTransit || 0) + 1;
       this.log.warn(
         `drop forged secure transit packet: conn_peer=${ws._peerId} ` +
         `claims from=${header.fromPeerId} to=${header.toPeerId} type=${type}`
+      );
+      return;
+    }
+    if (!Number.isInteger(toId) || toId <= 0 || toId === serverPeerId || !toOnline) {
+      // 目标离线/不可达属正常业务丢包（例如设备刚下线后的回程包），不计伪造、
+      // 不刷 warn（避免污染 forgeries/日志）。
+      this.counters.secureTransitDropped = (this.counters.secureTransitDropped || 0) + 1;
+      this.log.debug(
+        `drop secure transit for offline/unreachable target: conn_peer=${ws._peerId} ` +
+        `from=${header.fromPeerId} to=${header.toPeerId} type=${type}`
       );
       return;
     }
@@ -2322,27 +2356,46 @@ export class RelayRoom {
       for (const it of built.sent && built.sent.connRows || []) {
         if ((Number(it.version) || 0) > (prevConn.get(Number(it.peerId)) || 0)) hasNewer = true;
       }
+      const prevForeign = new Map(((inFlight.sent && inFlight.sent.foreign) || [])
+        .map((x) => [String(x.key), Number(x.version) || 0]));
+      for (const it of built.sent && built.sent.foreign || []) {
+        if ((Number(it.version) || 0) > (prevForeign.get(String(it.key)) || 0)) hasNewer = true;
+      }
       if (!hasNewer) return;
     }
-    // secure.6：发送前确保本次新版本（serverInfo / conn 行）已经落盘，TIGHT
-    // 恢复模式因此可以只为旧状态加一次余量、不再每次 DO 唤醒 +64/+32768。
-    const needsFlush = this.pm.serverInfoNeedsFlush(groupKey)
+    // secure.6：发送前确保本次新版本（serverInfo / conn 行）已经落盘；单飞
+    // _flushState 让同一轮广播 N 个 peer 共享一次 storage.put（避免写入风暴）。
+    const needsFlush = () => this.pm.serverInfoNeedsFlush(groupKey)
       || this.pm.connVersionHighWater > this.pm.connVersionPersistedHighWater;
-    if (needsFlush) {
-      this._markDirty();
-      return this._flushState().then((ok) => {
-        if (!ok) {
-          this.log.warn(
-            `route push deferred: version baseline not persisted group=${groupKey} peer=${peerId}`
-          );
-          return;
-        }
-        this._sendBuiltRoutePush(groupKey, peerId, built, directWs, now);
-      }).catch((e) => {
-        this.log.warn(`route push flush failed: ${e && e.message ? e.message : e}`);
-      });
+    if (!needsFlush()) {
+      this._sendBuiltRoutePush(groupKey, peerId, built, directWs, now);
+      return;
     }
-    this._sendBuiltRoutePush(groupKey, peerId, built, directWs, now);
+    // 已有单飞 flush 在途时不再递增 dirtySeq（否则刚完成的 flush 被误判
+    // 「期间又有新变更」而重复 storage.put）；若本推送确有新版本，flush 完成后
+    // 的 needsFlush() 复查会再刷一轮。
+    if (!this._flushInFlight) this._markDirty();
+    const flushThenSend = (tries) => this._flushState().then((ok) => {
+      if (!ok) {
+        // secure.6：落盘失败不能永久丢推送；标 needSyncInitiatorInfo 复用既有
+        // alarm 有上限补发（每轮仍受 3 次事务重试约束），durable 恢复后再发。
+        session.needSyncInitiatorInfo = true;
+        this.log.warn(
+          `route push deferred: version baseline not persisted group=${groupKey} peer=${peerId}`
+        );
+        return;
+      }
+      if (needsFlush() && tries > 0) return flushThenSend(tries - 1);
+      if (needsFlush()) {
+        session.needSyncInitiatorInfo = true;
+        return;
+      }
+      this._sendBuiltRoutePush(groupKey, peerId, built, directWs, now);
+    }).catch((e) => {
+      session.needSyncInitiatorInfo = true;
+      this.log.warn(`route push flush failed: ${e && e.message ? e.message : e}`);
+    });
+    return flushThenSend(2);
   }
 
   _sendBuiltRoutePush(groupKey, peerId, built, directWs, now) {
@@ -2386,7 +2439,8 @@ export class RelayRoom {
     // 版本递增时，持久化新版本并通知组内其他连接（官方 update_my_infos →
     // sync_now 广播，peer_ospf_route.rs:4445-4455）。
     if (built.serverInfoBumped) {
-      this._markDirty();
+      // 版本已在发送前由 _pushRouteNowForPeer 落盘，这里不再重复 _markDirty
+      // （避免刚完成单飞 flush 又被标脏触发额外 storage.put）。
       this.log.info(
         `server route info bumped group=${groupKey} version=${this.pm.buildServerInfo(groupKey).version}`
       );
@@ -2410,7 +2464,8 @@ export class RelayRoom {
     for (const [pid, session] of g.sessions) {
       if (pid === excludePeerId) continue;
       if (g.peers.has(pid)) continue;
-      if (session.pendingTxn) continue;
+      // secure.6：不再因在途 pendingTxn 跳过 transit-only 会话；有新版本时
+      // _pushRouteNowForPeer 会覆盖旧事务重发（修复同类 hourly bump 被吞）。
       const r = this._pushRouteToPeer(groupKey, pid, false);
       if (r && typeof r.then === 'function') pending.push(r);
     }
@@ -2425,11 +2480,27 @@ export class RelayRoom {
       const target = this.pm.getPeer(groupKey, pid);
       if (!target) continue;
       const want = !!session.weAreInitiator;
-      if (!!target._weAreInitiator !== want) {
+      if (!!target._weAreInitiator !== want || !!target._routeWeAreInitiator !== want) {
         target._weAreInitiator = want;
+        target._routeWeAreInitiator = want;
         this._saveAttachment(target);
       }
     }
+  }
+
+  _mirrorRouteSession(groupKey, peerId, session) {
+    if (!session || peerId == null) return;
+    const ws = this.pm.getPeer(groupKey, peerId);
+    if (!ws) return;
+    const w = !!session.weAreInitiator;
+    const d = !!session.dstIsInitiator;
+    const sid = session.dstSessionId ?? null;
+    if (ws._routeWeAreInitiator === w && ws._routeDstIsInitiator === d
+        && (ws._routeDstSessionId ?? null) === sid) return;
+    ws._routeWeAreInitiator = w;
+    ws._routeDstIsInitiator = d;
+    ws._routeDstSessionId = sid;
+    this._saveAttachment(ws);
   }
 
   _rpcCtx() {
@@ -2446,6 +2517,11 @@ export class RelayRoom {
         this._pushRouteToPeer(groupKey, peerId, forceFull),
       broadcast: (groupKey, excludePeerId) => this._broadcast(groupKey, excludePeerId),
       close: (ws, code, reason) => this._close(ws, code, reason),
+      // safe.6：路由信息/连接行变化尽快落盘（挂既有 2s alarm，不新增请求路径）
+      markDirty: () => this._markDirty(),
+      // 路由会话角色镜像到直连 attachment（跨 DO 重建保持）
+      mirrorRouteSession: (groupKey, peerId, session) =>
+        this._mirrorRouteSession(groupKey, peerId, session),
       // 冷却戳写入后由 RPC 层立即持久化（防休眠重启丢失）
       saveAttachment: (ws) => this._saveAttachment(ws),
       // 冷却戳读取：内存优先，缺失（跨隔离体/休眠唤醒）时回落 attachment——
@@ -2689,6 +2765,23 @@ export class RelayRoom {
           if (!session.weAreInitiator) continue;
           if (session.pendingTxn) continue;
           if (now - (session.lastInitiatorSyncAt || 0) < 10_000) continue;
+          await this._pushRouteToPeer(gk, pid, false, { forceSend: true });
+        }
+      }
+    }
+    // secure.6（自审 #2）：中继在无客户端 initiator 的会话上声明 initiator 后，
+    // 必须在官方 45s 活性窗口内保活（peer_ospf_route.rs:1984,2291-2300），否则
+    // 客户端清角色并 stop_session。挂在既有 alarm，不新增定时唤醒；可用
+    // RELAY_INITIATOR_KEEPALIVE_MS=0 关闭（R2 默认额度评估见 REPORT §14）。
+    if (cfg.relayInitiatorKeepaliveMs > 0) {
+      for (const gk of Array.from(this.pm.groups.keys())) {
+        const g = this.pm.getGroup(gk);
+        if (!g) continue;
+        for (const [pid, session] of Array.from(g.sessions)) {
+          if (!sessionWireIsInitiator(session)) continue;
+          if (cfg.relayInitiatorEnabled && session.weAreInitiator) continue; // 上面 10s 循环已覆盖
+          if (session.pendingTxn) continue;
+          if (now - (session.lastInitiatorSyncAt || 0) < cfg.relayInitiatorKeepaliveMs) continue;
           await this._pushRouteToPeer(gk, pid, false, { forceSend: true });
         }
       }
@@ -2941,6 +3034,7 @@ export class RelayRoom {
 
   _markDirty() {
     this._dirty = true;
+    this._dirtySeq = (this._dirtySeq || 0) + 1;
     // 成员变化尽快落盘：仅在「无 alarm 或已有 alarm 比目标更晚」时才安排短 alarm。
     // v1.4.0 修复：原版无条件 setAlarm(now+2000) 会（a）持续抖动时把闹钟无限推迟
     // 造成清扫饥饿（幽灵节点/路由老化/落盘停摆），（b）产生冗余 storage 写，
@@ -2955,7 +3049,25 @@ export class RelayRoom {
     } catch { /* ignore */ }
   }
 
-  async _flushState() {
+  _flushState() {
+    // 单飞：同一 DO 实例同一时刻只允许一个 storage.put；并发调用共享 in-flight
+    // promise，完成后若期间又有 _markDirty 则自动再刷一轮。
+    if (this._flushInFlight) {
+      return this._flushInFlight.then((ok) => {
+        if (!ok) return false;
+        if (this._dirty) return this._flushState();
+        return true;
+      });
+    }
+    const p = this._flushStateOnce().finally(() => {
+      if (this._flushInFlight === p) this._flushInFlight = null;
+    });
+    this._flushInFlight = p;
+    return p;
+  }
+
+  async _flushStateOnce() {
+    const dirtySeqAtStart = this._dirtySeq || 0;
     this._storageFlushAt = Date.now();
     // 落盘预算降级：DO storage 单值上限 128 KiB。raw 字节
     // 以 JSON 数字数组持久化（4-5× 膨胀），被注入的巨型状态曾估算可超限——
@@ -2983,7 +3095,8 @@ export class RelayRoom {
       // 三档全失败时保留脏标记，下个 alarm/推送前自动重试
       this.pm.markConnVersionPersisted(written && written.connVersionHighWater);
       this.pm.markServerInfoPersisted(written);
-      this._dirty = false;
+      // 写盘期间若有新变更（dirtySeq 变化）保留 dirty，由单飞链再刷一轮
+      if ((this._dirtySeq || 0) === dirtySeqAtStart) this._dirty = false;
       return true;
     } catch (e) {
       this.log.warn(`flush state failed: ${e.message}`);
@@ -3009,6 +3122,7 @@ export class RelayRoom {
       avoidRelayData: c.avoidRelayData,
       relayData: c.relayData,
       relayInitiatorEnabled: c.relayInitiatorEnabled,
+      relayInitiatorKeepaliveMs: c.relayInitiatorKeepaliveMs,
       strictDigest: c.strictDigest,
       // Secure Mode（不暴露任何密钥/摘要，仅展示开关与白名单条目数）
       requireSecureMode: c.requireSecureMode,
