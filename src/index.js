@@ -338,16 +338,19 @@ export default {
       return stub.fetch(request);
     }
 
-    // 其余未知路径（v1.4.1）：tar pit——不返回 404、不泄露服务器行为指纹。
-    // v1.7 复核 V-07 生产实测：实际行为为 200 + application/octet-stream 空体、
-    // body 立即关闭（workerd 对空构造 ReadableStream 不挂起，与本地 dev 一致）；
-    // 防指纹目的达成，「让扫描器空等」不成立——真挂起备选实现（分支内
-    // `await new Promise(() => {})`）暂不采用（备选实现仅此一处）。仅影响非
-    // WS 升级请求（EasyTier 客户端只走升级，不受影响）；健康检查/favicon/
-    // 统计/管理端等保留路径在上方各有自己的响应。TARPIT_UNKNOWN="0" 关闭
-    // （恢复 404，排障用）。
+    // 其余未知路径（v1.4.1）：不返回 404、不泄露服务器行为指纹。
+    // 返回 200 + application/octet-stream 的零长度已关闭 body。
+    // secure.7（TASK11 修复）：旧实现对 `new ReadableStream({})` 空构造流不
+    // 关闭，本地 workerd 看似立即结束，但生产 Cloudflare 边缘会对永不完成
+    // 的响应流报 "The Workers runtime canceled this request because it
+    // detected that your Worker's code had hung and would never generate a
+    // response"（12-21/12-22 扫描器批量命中未知路径即触发，共 227 次）；
+    // 改用 Uint8Array(0) 空体，响应立即完整返回且保留同样的无指纹形态。
+    // 仅影响非 WS 升级请求（EasyTier 客户端只走升级，不受影响）；健康检查/
+    // favicon/统计/管理端等保留路径在上方各有自己的响应。TARPIT_UNKNOWN="0"
+    // 关闭（恢复 404，排障用）。
     if (str(env, 'TARPIT_UNKNOWN', '1') !== '0') {
-      return new Response(new ReadableStream({ /* workerd 空构造流即关闭（V-07 实测） */ }), {
+      return new Response(new Uint8Array(0), {
         status: 200,
         headers: { 'content-type': 'application/octet-stream' },
       });
