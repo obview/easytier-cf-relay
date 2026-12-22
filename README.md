@@ -7,7 +7,7 @@
 
 ## 和原版有什么不同
 
-| | 原版 v1.7.0 | 本改版 1.7.0-secure.6 |
+| | 原版 v1.7.0 | 本改版 1.7.0-secure.7 |
 |---|---|---|
 | EasyTier 安全模式（`secure_mode`） | 不支持，收到加密握手直接断开 | 支持（Noise XX），以共享节点身份接入 |
 | 网络密钥放哪 | 需配置在 Worker（`NETWORK_SECRETS`） | **不进 Cloudflare**，Worker 只存网络名 + 密钥摘要白名单 |
@@ -27,6 +27,8 @@
 `1.7.0-secure.5` 修复线上中继自身 `RoutePeerInfo` 版本号回退到 1 与在线设备路由信息被误判过期：版本基线与分组服务端身份改为顶层持久化（state v8，不随分组清扫/空组跳过落盘丢失），恢复时取 `max(持久值, 当前)+1`；在线（有已认证活连接）设备的 `RoutePeerInfo` 不再被中继本地时间/会话清理判过期，并支持 DO 休眠唤醒后重建 responder 会话接纳设备的周期 `SyncRouteInfo` 非 initiator 推送。
 
 `1.7.0-secure.6` 修 secure.5 线上问题：安全模式 transit 多跳转发按 R5 边界放行（from 同组已知成员、to 同组在线成员，不解密不改包，修复 `drop forged packet ... type=21` 误丢）；版本恢复余量改为旧状态一次性 + 新版本发送前先落盘（不再每次 DO 唤醒 +64/+32768）；`lastSeen` 首个恢复消息即落盘并按官方 Ping/Pong 活性语义跨休眠保留探活状态（在线设备不再被 idle timeout 误踢）；半程 Noise 握手在 DO 重建时主动关闭让客户端重连；路由同步 session id 稳定派生 + 按对端角色声明 initiator 推送 + 新版本覆盖在途事务（修复 hourly bump 被 pending 吞掉、客户端 3660s 后删除中继）。 自审加固：存储落盘单飞（避免同伴广播 N 次 storage.put）、`RELAY_INITIATOR_KEEPALIVE_MS`（默认 25000，0 关闭）在既有 alarm 内为「中继声明 initiator」的会话做 ≤45s 保活、路由会话角色随 attachment 持久化、路由/连接行变化立即标脏落盘、transit 可达 transit-only 目标校验。
+
+`1.7.0-secure.7` 修 secure.6 线上两问题：① 在线设备 `RoutePeerInfo` 在 DO 驱逐/重建后、设备重连前被判过期（12-22 10:05/13:51/19:25/23:23）：在线期间由既有 alarm（≥10s 节流，不新增唤醒）顺带刷新并落盘设备的 RoutePeerInfo/连接行接收时间基线；state v9 持久化写盘时在线名单与重建重连宽限（`ROUTE_RESTORE_GRACE_MS`，默认 120000 = 官方 90s 不可达 + 30s 重连余量），DO 重建后宽限内不对恢复条目跑死亡层/不可达层，宽限 deadline 随状态落盘不重复延长，到期后真下线设备照常清理；过期/空组删除标 `routeDirty` 落盘。② Worker `had hung`（12-21/12-22 共 227 次，均为扫描器 GET 未知路径）：未知路径 tar pit 不再返回永不关闭的空 `ReadableStream`，改为已关闭的零长度 `Uint8Array` 响应体。另加仅 dev 生效的 `DEV_CLOCK_SCALE`（需 `DEV_FORCE_REHYDRATE=1`）与 `POST /__dev/evict` 驱逐演练端点，用于加速时钟真机测试。
 
 ## 适用范围
 
@@ -169,7 +171,8 @@ easytier-core --network-name myteam --network-secret s3cret! \
 | `ALLOWED_NETWORKS` | JSON 数组 `[{"network_name":"...","digest_hex":"<64位hex>"}]`，按「网络名 + 密钥摘要」双校验；空/非法配置 fail-closed（拒绝所有网络） |
 | `REQUIRE_SECURE_MODE` | 默认 `1`：只接 Secure Mode；旧版明文 `HandShake`（type 2）一律断开。设为 `0` 才回退旧模式（不推荐） |
 | `SERVER_NETWORK_NAME` | 中继自身网络名（默认 `public_server`，必须与客户端白名单网络名不同；相等条目会被忽略且 msg2 拒绝同名客户端） |
-| `DEV_FORCE_REHYDRATE` | 仅本地演练：`1` 时 `POST /__dev/rehydrate` 可强制丢弃内存 SecurePeer/房间状态并按 attachment 重建；`POST /__dev/secure-send`（body `{"paused":true|false}`）暂停/恢复中继加密发送、`POST /__dev/route-push` 强制全量路由推送；生产默认不配置，且 Worker 入口仅允许回环地址触发 |
+| `DEV_FORCE_REHYDRATE` | 仅本地演练：`1` 时 `POST /__dev/rehydrate` 可强制丢弃内存 SecurePeer/房间状态并按 attachment 重建；`POST /__dev/evict` 模拟 DO 驱逐（关闭全部连接、丢弃未落盘内存、只按 storage 恢复并在重连前清扫）；`POST /__dev/secure-send`（body `{"paused":true|false}`）暂停/恢复中继加密发送、`POST /__dev/route-push` 强制全量路由推送；生产默认不配置，且 Worker 入口仅允许回环地址触发 |
+| `DEV_CLOCK_SCALE` | 仅本地加速时钟测试：必须同时 `DEV_FORCE_REHYDRATE=1` 才生效（否则强制 1）；把中继自身 `RoutePeerInfo` 3600s 周期 bump 与 3660s 死亡层按倍数缩短（如 `10` → 360s/366s），90s 不可达/45s 活性/75s 空闲等客户端未缩常数不缩放；生产缺省 1 |
 
 - 白名单摘要用本地工具计算（**只从 stdin 读网络名/密钥**，不接受命令行参数、不写文件、不打印密钥）：
 
