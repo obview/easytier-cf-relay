@@ -252,6 +252,7 @@ export default {
     // 双重保护：必须 env.DEV_FORCE_REHYDRATE=1（生产默认不配置）且请求主机为回环；
     // 外部/生产域名即使误配环境变量也返回 404。
     if ((url.pathname === '/__dev/rehydrate'
+        || url.pathname === '/__dev/evict'
         || url.pathname === '/__dev/secure-send'
         || url.pathname === '/__dev/route-push') && request.method === 'POST') {
       const host = url.hostname;

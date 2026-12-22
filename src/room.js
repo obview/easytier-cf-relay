@@ -29,7 +29,9 @@ import {
 } from './constants.js';
 import { parseHeader, buildPacket, bumpForward, payloadOf } from './packet.js';
 import { encodeWindowReport, decodeWindowReport, EMPTY_TRAFFIC_REPORT } from './bandwidth.js';
-import { PeerManager, resolveGroupKey, sessionWireIsInitiator } from './peer_manager.js';
+import {
+  PeerManager, resolveGroupKey, sessionWireIsInitiator, UPDATE_PEER_INFO_PERIOD_MS,
+} from './peer_manager.js';
 import { AuditStore, utcDayStamp } from './audit.js';
 import {
   protoTypes, buildRpcRequest, encodeRoutePush, handleRpcRequest, handleRpcResponse,
@@ -115,6 +117,19 @@ function intOrZero(env, key, def) {
 export function buildConfig(env) {
   // 启动期可感知的问题（如配置项解析失败）：由 RelayRoom 构造器在 logger 就绪后逐条 warn
   const warnings = [];
+  // 仅 dev（必须同时 DEV_FORCE_REHYDRATE=1）生效的时钟缩放：把与客户端
+  // 3600s/3660s 配对的周期（中继自身 RoutePeerInfo bump 周期、3660s 死亡层）
+  // 按同一倍数缩短，用于加速时钟真机测试（T9-fast）。生产缺省 DEV_CLOCK_SCALE=1，
+  // 且 DEV_FORCE_REHYDRATE 未开时即使误配也强制按 1 处理。
+  // 客户端没缩的常数（90s 不可达、45s initiator 活性/保活、75s 空闲、40s Ping 探活、
+  // 15s alarm 等）不缩放。
+  const devForceRehydrate = bool(env, 'DEV_FORCE_REHYDRATE', false);
+  const rawDevClockScale = Number(str(env, 'DEV_CLOCK_SCALE', '1'));
+  const devClockScale = devForceRehydrate
+    && Number.isFinite(rawDevClockScale) && rawDevClockScale > 1
+    ? Math.min(rawDevClockScale, 100)
+    : 1;
+  const scaleClock = (ms) => Math.max(1, Math.round(ms / devClockScale));
   const serverNetworkName = str(env, 'SERVER_NETWORK_NAME', 'public_server');
   const allowedNetworks = parseAllowedNetworks(
     str(env, 'ALLOWED_NETWORKS', ''), warnings, serverNetworkName
@@ -164,7 +179,9 @@ export function buildConfig(env) {
     localPrivateKey,
     localPublicKey,
     // 仅 dev 生效的休眠恢复强制演练开关（生产默认 0；index.js 仅回环地址可触发）
-    devForceRehydrate: bool(env, 'DEV_FORCE_REHYDRATE', false),
+    devForceRehydrate,
+    // 仅 dev 生效的时钟缩放倍数（生产恒 1；见 buildConfig 顶部注释）
+    devClockScale,
     // 房间 id 的 env 级默认（v1.7 A3）：DO 命名由 index.js resolveRoomId 解析
     // （Header > Query > 此值）；本值还决定审计 KV 键的房间段。未分片部署恒为
     // 'global'（ROOM_HEADER/QUERY 未配置时 resolveRoomId 也落到此值，两处同源）。
@@ -204,7 +221,13 @@ export function buildConfig(env) {
     logLevel: str(env, 'LOG_LEVEL', 'info'),
     networkSecrets,
     // 幽灵节点老化（官方 clear_expired_peer 语义，见 constants.js 注释）
-    routeInfoTtlMs: int(env, 'ROUTE_INFO_TTL_MS', ROUTE_INFO_TTL_MS),
+    // 中继自身 RoutePeerInfo 周期 bump（官方 UPDATE_PEER_INFO_PERIOD=3600s）
+    updatePeerInfoPeriodMs: scaleClock(
+      int(env, 'UPDATE_PEER_INFO_PERIOD_MS', UPDATE_PEER_INFO_PERIOD_MS)
+    ),
+    // 3660s 死亡层（与客户端 REMOVE_DEAD_PEER_INFO_AFTER 配对，随 devClockScale 缩放）
+    routeInfoTtlMs: scaleClock(int(env, 'ROUTE_INFO_TTL_MS', ROUTE_INFO_TTL_MS)),
+    // 90s 不可达层（客户端未缩，中继也不缩）
     routeInfoUnreachableMs: int(env, 'ROUTE_INFO_UNREACHABLE_MS', ROUTE_INFO_UNREACHABLE_MS),
     // 空分组自动删除宽限（0 = 关闭）
     groupAutoDeleteMs: intOrZero(env, 'GROUP_AUTO_DELETE_MS', GROUP_AUTO_DELETE_MS),
@@ -687,6 +710,15 @@ export class RelayRoom {
         return new Response('Not found', { status: 404 });
       }
       return Response.json(await this._devForceRehydrate());
+    }
+    // 仅 dev：模拟 DO 被驱逐（所有 WS 关闭 + 内存丢弃 + 只按 storage 恢复 +
+    // 在客户端重连前跑一轮过期清扫，复现生产 13:51/19:25 形态）。
+    if (path === '/internal/dev/evict' && request.method === 'POST') {
+      if (!this.config.devForceRehydrate
+          || request.headers.get('x-etcf-dev-loopback') !== '1') {
+        return new Response('Not found', { status: 404 });
+      }
+      return Response.json(await this._devForceEvict());
     }
     // 仅 dev：暂停/恢复中继加密发送（加密前返回，不消耗 epoch/seq）
     if (path === '/internal/dev/secure-send' && request.method === 'POST') {
@@ -3040,6 +3072,98 @@ export class RelayRoom {
     };
   }
 
+  /**
+   * 仅 dev：模拟 Durable Object 被平台驱逐后从一个全新的实例恢复。
+   * 与 rehydrate 的差异（复现生产 13:51/19:25/23:23 的关键形态）：
+   * 1) 不先把当前内存状态落盘——storage 保持上一次持久化点（节流落盘之前）；
+   * 2) 关闭全部存活 WebSocket（客户端随后自动重连）；
+   * 3) 丢弃全部内存状态，仅按 storage 快照 loadPersisted（g.peers 为空）；
+   * 4) 在客户端重连前执行一轮 alarm 等价的过期清扫并记录/返回被删条目。
+   */
+  async _devForceEvict() {
+    await this._initPromise;
+    if (!this.config.devForceRehydrate) {
+      return { ok: false, error: 'disabled' };
+    }
+    const sockets = this.state.getWebSockets();
+    // 模拟旧实例消失：丢弃所有内存状态前先断开连接；旧 socket 的 close 回调
+    // 在新实例视角下不存在（清空身份 + _restoreClosed 使残留回调无副作用）。
+    for (const ws of sockets) {
+      ws._peerId = null;
+      ws._groupKey = null;
+      ws._restoreClosed = true;
+      if (ws._secure) {
+        try { ws._secure.free(); } catch { /* ignore */ }
+        ws._secure = null;
+      }
+      ws._securePhase = 'closed';
+      this._close(ws, 1012, 'dev evict');
+    }
+    // 丢弃内存（不调用 _flushState：保留节流落盘之前的 storage 恢复点）
+    this.pm.groups.clear();
+    this.pm.digestRegistry.clear();
+    this.pm.serverIdentity = null;
+    this.pm.serverInfoBaselines.clear();
+    this.pm.serverInfoPersisted.clear();
+    this.pm.connVersionHighWater = 0;
+    this.pm.connVersionPersistedHighWater = 0;
+    this.rpcMerger.clear();
+    this._dirty = false;
+    this._dirtySeq = 0;
+    this._routeDirty = false;
+    this._flushInFlight = null;
+    this._storageFlushAt = 0;
+    let loaded = false;
+    try {
+      const saved = await this.state.storage.get(STATE_KEY);
+      if (saved) {
+        this.pm.loadPersisted(saved);
+        loaded = true;
+      }
+    } catch (e) {
+      this.log.warn(`evict load state failed: ${e.message}`);
+    }
+    this.pm.restoreConnVersionHighWater();
+    for (const b of this.pm.restoreServerInfoHighWater()) {
+      this.log.info(
+        `server route info baseline restored group=${b.groupKey} version=${b.version}`
+      );
+    }
+    this._dirty = true;
+    await this._flushState();
+    // 新实例的首个 alarm 在客户端重连前运行：只做与本次事故相关的清扫路径
+    const now = Date.now();
+    const expiredRoutes = this.pm.cleanupExpiredRouteInfos(now);
+    const expired = [];
+    for (const { groupKey, removed } of expiredRoutes) {
+      expired.push(...removed);
+      this._markDirty();
+      this.log.info(`route info expired: group=${groupKey} peers=[${removed.join(',')}]`);
+    }
+    const deletedGroups = this.pm.autoDeleteEmptyGroups(this.config.groupAutoDeleteMs, now);
+    for (const dg of deletedGroups) {
+      this._markDirty();
+      this.log.info(`group auto-deleted (empty): key=${dg.groupKey} network=${dg.networkName}`);
+    }
+    this._routeDirty = true;
+    await this._flushState();
+    const routes = Array.from(this.pm.groups.values())
+      .reduce((n, g) => n + g.infos.size, 0);
+    this.log.info(
+      `dev evict complete: sockets=${sockets.length} expired=${expired.length} ` +
+      `loaded=${loaded} groups=${this.pm.groupCount()} routes=${routes}`
+    );
+    return {
+      ok: true,
+      sockets: sockets.length,
+      loaded,
+      expired,
+      groups: this.pm.groupCount(),
+      routes,
+      peers: this.pm.totalPeers(),
+    };
+  }
+
   _markDirty() {
     this._dirty = true;
     this._dirtySeq = (this._dirtySeq || 0) + 1;
@@ -3140,6 +3264,7 @@ export class RelayRoom {
       secureModeConfigured: !!(c.localPrivateKey && c.localPublicKey),
       allowedNetworkCount: c.allowedNetworks ? c.allowedNetworks.size : 0,
       devForceRehydrate: c.devForceRehydrate,
+      devClockScale: c.devClockScale,
       maxPeersPerRoom: c.maxPeersPerRoom,
       maxPeersPerGroup: c.maxPeersPerGroup,
       maxConnsPerIp: c.maxConnsPerIp,
@@ -3153,6 +3278,7 @@ export class RelayRoom {
       digestValidation: !!c.networkSecrets,
       routeInfoTtlMs: c.routeInfoTtlMs,
       routeInfoUnreachableMs: c.routeInfoUnreachableMs,
+      updatePeerInfoPeriodMs: c.updatePeerInfoPeriodMs,
       groupAutoDeleteMs: c.groupAutoDeleteMs,
       // 资源滥用防线
       maxSyncItems: c.maxSyncItems,

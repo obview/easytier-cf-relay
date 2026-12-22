@@ -144,6 +144,9 @@ export class PeerManager {
     if (!Number.isFinite(this.config.routeInfoUnreachableMs) || !(this.config.routeInfoUnreachableMs > 0)) {
       this.config.routeInfoUnreachableMs = ROUTE_INFO_UNREACHABLE_MS;
     }
+    if (!Number.isFinite(this.config.updatePeerInfoPeriodMs) || !(this.config.updatePeerInfoPeriodMs > 0)) {
+      this.config.updatePeerInfoPeriodMs = UPDATE_PEER_INFO_PERIOD_MS;
+    }
     // 资源滥用防线兜底（直接构造 PeerManager 的场景，如单元测试）；undefined
     // 取默认值，0 = 显式关闭（buildConfig 的 intOrZero 语义）
     if (this.config.maxRoutesPerGroup === undefined) this.config.maxRoutesPerGroup = MAX_ROUTES_PER_GROUP;
@@ -338,8 +341,11 @@ export class PeerManager {
       : null;
     const candidate = this._composeServerInfo(g, st.version, tsFromMs(nowMs));
     const snapshot = this._serverInfoSnapshot(candidate);
+    const periodMs = Number.isFinite(this.config.updatePeerInfoPeriodMs)
+      && this.config.updatePeerInfoPeriodMs > 0
+      ? this.config.updatePeerInfoPeriodMs : UPDATE_PEER_INFO_PERIOD_MS;
     const periodicDue = st.version > 0
-      && nowMs - (st.lastUpdate || 0) >= UPDATE_PEER_INFO_PERIOD_MS;
+      && nowMs - (st.lastUpdate || 0) >= periodMs;
     if (st.version === 0 || periodicDue || snapshot !== st.snapshot) {
       const next = Math.max(st.version + 1, baselineVer + 1);
       st.version = next > CONN_VERSION_MAX ? CONN_VERSION_MAX : next;
