@@ -19,7 +19,7 @@
 import {
   PacketType, HeaderFlags, MAX_FORWARD_COUNTER, MAGIC, VERSION,
   SERVER_FEATURES, LIVENESS_ECHO_FEATURE,
-  ROUTE_INFO_TTL_MS, ROUTE_INFO_UNREACHABLE_MS, GROUP_AUTO_DELETE_MS,
+  ROUTE_INFO_TTL_MS, ROUTE_INFO_UNREACHABLE_MS, ROUTE_INFO_RESTORE_GRACE_MS, GROUP_AUTO_DELETE_MS,
   MAX_SYNC_ITEMS, MAX_ROUTE_INFO_BYTES, MAX_ROUTES_PER_GROUP, MAX_DIRECT_PEERS_REPORT,
   FULL_RESYNC_COOLDOWN_MS, MAX_NETWORK_NAME_BYTES, WS_CLOSE, KV_WRITE_DAILY_BUDGET,
   RPC_MERGER_TTL_MS,
@@ -229,6 +229,8 @@ export function buildConfig(env) {
     routeInfoTtlMs: scaleClock(int(env, 'ROUTE_INFO_TTL_MS', ROUTE_INFO_TTL_MS)),
     // 90s 不可达层（客户端未缩，中继也不缩）
     routeInfoUnreachableMs: int(env, 'ROUTE_INFO_UNREACHABLE_MS', ROUTE_INFO_UNREACHABLE_MS),
+    // DO 驱逐/重建后恢复条目的重连宽限（90s 不可达 + 30s 余量；客户端未缩，不缩放；0 关闭）
+    routeRestoreGraceMs: intOrZero(env, 'ROUTE_RESTORE_GRACE_MS', ROUTE_INFO_RESTORE_GRACE_MS),
     // 空分组自动删除宽限（0 = 关闭）
     groupAutoDeleteMs: intOrZero(env, 'GROUP_AUTO_DELETE_MS', GROUP_AUTO_DELETE_MS),
     // ---- 资源滥用防线（语义见 constants.js；0 = 关闭该防线）----
@@ -441,6 +443,9 @@ export class RelayRoom {
         `server route info baseline restored group=${b.groupKey} version=${b.version}`
       );
     }
+    // 恢复出来的存活连接（attachment 已由 _restoreSocket 登记进 g.peers）：
+    // 立即刷新其在线时间基线并随下面的初始 flush 落盘（不新增唤醒，R2）。
+    this.pm.refreshOnlinePeerBaselines(Date.now());
     this._dirty = true;
     if (!await this._flushState()) {
       this.log.warn(
@@ -1996,6 +2001,9 @@ export class RelayRoom {
       this._releaseSecure(prior);
     }
     this.pm.addPeer(groupKey, peerId, ws);
+    // 连接上线即刷新该设备持久化时间基线（若其 RoutePeerInfo 已存在），
+    // 避免刚重连即被驱逐时旧时间基线被当成离线条目（REPORT §15）。
+    if (this.pm.refreshOnlinePeerBaselines(Date.now())) this._routeDirty = true;
     if (!this._saveAttachment(ws) && ws._secure) {
       this.log.error(`secure attachment not persisted at handshake peer=${peerId}; closing`);
       this.pm.removePeer(groupKey, peerId);
@@ -2288,6 +2296,8 @@ export class RelayRoom {
         ...(ws._clientIp ? { ip: ws._clientIp } : {}),
       });
       this._markDirty();
+      // 断线 refresh 过的时间基线（removePeer）随既有 alarm 立即落盘
+      this._routeDirty = true;
       const pushed = this._broadcast(groupKey, peerId);
       this.log.info(`peer=${peerId} left group=${groupKey} (${cause})`);
       return pushed;
@@ -2694,6 +2704,16 @@ export class RelayRoom {
     this.counters.alarmCount = (this.counters.alarmCount || 0) + 1; // v1.5 额度估算用
     this._selfCountInc('alarms'); // v1.7 A5：无凭证自计数（alarm 每次 = 1 个 DO 请求）
     this._maybeWriteDot(now); // v1.6 A5：AE 趋势打点（≥60s 一次，未绑定 AE 静默跳过）
+    // 在线（已认证活连接）设备的 RoutePeerInfo 接收时间基线随既有 alarm
+    // 刷新并落盘（≥10s 节流；不新增唤醒）。保证 DO 被驱逐后 storage 里的
+    // 基线仍然新鲜，不会在设备重连前被 90s/3660s 层误删（REPORT §15）。
+    // 注意：这里直接置脏标志而不调用 _markDirty()——后者会异步 setAlarm(now+2s)，
+    // 在 alarm 内调用会让每次 alarm 多排一个 2s 后的唤醒（额度翻倍，违反 R2）。
+    // 本 alarm 末尾已有 30s 节流落盘与重新排程，足够把基线写入 storage。
+    if (this.pm.refreshOnlinePeerBaselines(now)) {
+      this._dirty = true;
+      this._dirtySeq = (this._dirtySeq || 0) + 1;
+    }
 
     for (const ws of this.state.getWebSockets()) {
       if (ws.readyState !== WS_OPEN) continue;
@@ -2852,6 +2872,7 @@ export class RelayRoom {
     const expiredRoutes = this.pm.cleanupExpiredRouteInfos(now);
     for (const { groupKey, removed } of expiredRoutes) {
       this._markDirty();
+      this._routeDirty = true;
       this.log.info(`route info expired: group=${groupKey} peers=[${removed.join(',')}]`);
       await this._broadcast(groupKey, null);
     }
@@ -2860,6 +2881,7 @@ export class RelayRoom {
     const deletedGroups = this.pm.autoDeleteEmptyGroups(cfg.groupAutoDeleteMs, now);
     for (const dg of deletedGroups) {
       this._markDirty();
+      this._routeDirty = true;
       this.log.info(`group auto-deleted (empty): key=${dg.groupKey} network=${dg.networkName}`);
     }
     // H4：PeerCenter 180s 过期条目清理（60s 节流，挂在既有 alarm，无新增请求路径）
@@ -3278,6 +3300,7 @@ export class RelayRoom {
       digestValidation: !!c.networkSecrets,
       routeInfoTtlMs: c.routeInfoTtlMs,
       routeInfoUnreachableMs: c.routeInfoUnreachableMs,
+      routeRestoreGraceMs: c.routeRestoreGraceMs,
       updatePeerInfoPeriodMs: c.updatePeerInfoPeriodMs,
       groupAutoDeleteMs: c.groupAutoDeleteMs,
       // 资源滥用防线

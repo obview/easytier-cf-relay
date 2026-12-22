@@ -427,7 +427,7 @@ test('secure.5: group cleared/rebuilt keeps version strictly greater (baseline p
   // 持久化「空组」状态后再恢复（分组清扫后已删除）版本仍不得回退
   pm.clearGroup(GK);
   const saved = pm.toPersisted();
-  assert.equal(saved.v, 8);
+  assert.equal(saved.v, 9); // v9: restoreGrace 字段
   assert.ok(saved.serverInfoBaselines[GK].version >= rebuilt.info.version);
   const pm2 = makePm();
   pm2.loadPersisted(saved);

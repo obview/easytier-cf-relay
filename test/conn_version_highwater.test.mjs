@@ -155,7 +155,7 @@ test('legacy v5 state migrates: highWater starts at max(known old max, (epoch<<1
     assert.ok(v > oldEpochCeil, `migrated version ${v} must exceed legacy epoch ceiling ${oldEpochCeil}`);
   }
   const persisted = pm.toPersisted();
-  assert.equal(persisted.v, 8);
+  assert.equal(persisted.v, 9); // v9: restoreGrace 字段
   assert.equal(persisted.connVersionHighWater, pm.connVersionHighWater);
   assert.equal(Object.prototype.hasOwnProperty.call(persisted, 'connVersionEpoch'), false);
 });

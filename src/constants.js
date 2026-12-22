@@ -91,6 +91,15 @@ export const SESSION_TTL_MS = 3 * 60_000;
  */
 export const ROUTE_INFO_UNREACHABLE_MS = 90_000;
 export const ROUTE_INFO_TTL_MS = 3_660_000;
+/**
+ * DO 驱逐/重建后对「恢复出来的条目」的重连宽限期：
+ * 官方 REMOVE_UNREACHABLE_PEER_INFO_AFTER=90s + 重连余量 30s（客户端实际
+ * 1–3s 内重连；留足平台/网络抖动余量）。宽限期内不对该条目跑 3660s 死亡层
+ * 与 90s 不可达层清扫；宽限期随状态持久化（只发一次，不因每次 DO 唤醒重置），
+ * 到期后真下线条目照常按 90s/3660s 清理，不会永不清理。客户端未缩此常数，
+ * 因此 DEV_CLOCK_SCALE 不缩放它。
+ */
+export const ROUTE_INFO_RESTORE_GRACE_MS = 120_000;
 
 /** 空分组自动删除宽限（毫秒）：分组内在线节点归零后持续该时长仍为空则整组删除 */
 export const GROUP_AUTO_DELETE_MS = 60_000;

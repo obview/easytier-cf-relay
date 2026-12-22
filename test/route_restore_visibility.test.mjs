@@ -302,7 +302,7 @@ test('restore: new node B join pushes conn row with server<->B edge whose versio
     'TIGHT restore must not add a per-wake margin to connVersionHighWater');
   assert.equal(room2.pm.connVersionHighWater, (await storage.get('room_state')).connVersionHighWater,
     'restored highWater must match persisted state before serving');
-  assert.equal((await storage.get('room_state')).v, 8);
+  assert.equal((await storage.get('room_state')).v, 9); // v9: restoreGrace 字段
 
   // 恢复后 A 的下一次 OSPF 同步请求：中继应发送版本严格大于恢复前的新 conn 行
   await handleRpcRequest(

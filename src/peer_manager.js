@@ -17,7 +17,7 @@
 import Long from 'long';
 import {
   PEER_CENTER_TTL_MS, PEER_CENTER_MAX_ENTRIES, SESSION_TTL_MS,
-  ROUTE_INFO_TTL_MS, ROUTE_INFO_UNREACHABLE_MS,
+  ROUTE_INFO_TTL_MS, ROUTE_INFO_UNREACHABLE_MS, ROUTE_INFO_RESTORE_GRACE_MS,
   MAX_ROUTES_PER_GROUP, MAX_ROUTE_INFO_BYTES,
 } from './constants.js';
 import { randomU64Long, longToString } from './proto.js';
@@ -52,6 +52,13 @@ export const CONN_VERSION_WARN_THRESHOLD = CONN_VERSION_MAX - 0xffff;
 
 /** 官方 peer_ospf_route.rs:718 UPDATE_PEER_INFO_PERIOD = 3600s */
 export const UPDATE_PEER_INFO_PERIOD_MS = 3600_000;
+/**
+ * 在线设备 RoutePeerInfo 接收时间基线的持久化刷新间隔：在线（已认证活连接）
+ * 设备的条目不会因本地时间判断被删，若不刷新持久化的 infoUpdatedAt，DO 被
+ * 驱逐后从 storage 恢复的旧时间基线会在设备重连前被清扫。既有 alarm（≤15s）
+ * 顺带刷新并落盘；10s 节流避免同一秒重复写，跨 DO 重建也由 init 落盘。
+ */
+export const ONLINE_PEER_BASELINE_REFRESH_MS = 10_000;
 /**
  * 中继自身 RoutePeerInfo 版本恢复余量（同 connVersion high-water 机制）：
  * 版本推进后到 alarm `_flushState()` 之间可能尚未落盘，恢复时在
@@ -146,6 +153,9 @@ export class PeerManager {
     }
     if (!Number.isFinite(this.config.updatePeerInfoPeriodMs) || !(this.config.updatePeerInfoPeriodMs > 0)) {
       this.config.updatePeerInfoPeriodMs = UPDATE_PEER_INFO_PERIOD_MS;
+    }
+    if (!Number.isFinite(this.config.routeRestoreGraceMs) || this.config.routeRestoreGraceMs < 0) {
+      this.config.routeRestoreGraceMs = ROUTE_INFO_RESTORE_GRACE_MS;
     }
     // 资源滥用防线兜底（直接构造 PeerManager 的场景，如单元测试）；undefined
     // 取默认值，0 = 显式关闭（buildConfig 的 intOrZero 语义）
@@ -485,6 +495,9 @@ export class PeerManager {
         infoSource: new Map(), // pid -> 'direct'（自报）| 'transit'（他报）
         infoUpdatedAt: new Map(), // 幽灵防线：pid -> 最后接受该条目的服务端时间
         infoReporters: new Map(), // 幽灵防线：pid -> Set(上报该 transit 条目的在线节点)
+        // DO 驱逐/重建后的重连宽限：pid -> graceUntil(ms)。只对恢复出来的
+        // 条目生效；在线刷新/接受新版本/到期清理后移除（持久化于 state v9）。
+        restoreGrace: new Map(),
         connVersions: new Map(), // 兼容旧状态/测试：仅服务端自身连接行版本
         // 官方语义 conn_map：pid -> {connected:Set<number>, version:number,
         // updatedAt:number, selfReported:boolean}。存设备上报的真实连接行，
@@ -603,6 +616,7 @@ export class PeerManager {
     g.infoSource.delete(pid);
     g.infoUpdatedAt.delete(pid);
     g.infoReporters.delete(pid);
+    if (g.restoreGrace) g.restoreGrace.delete(pid);
     this._invalidateRouteTable(g);
     this._emit({ kind: 'route-remove', groupKey: this._keyOfGroup(g), peerId: pid, reason });
   }
@@ -721,6 +735,7 @@ export class PeerManager {
         updatedAt: Date.now(),
         selfReported,
       });
+      if (g.restoreGrace) g.restoreGrace.delete(pid);
       changed = true;
       totalConnected = baseTotal + connected.size;
       this._invalidateRouteTable(g);
@@ -746,6 +761,7 @@ export class PeerManager {
       });
       g.infoSource.set(pid, 'transit');
       g.infoUpdatedAt.set(pid, nowMs);
+      if (g.restoreGrace) g.restoreGrace.delete(pid);
     }
     if (!g.connMap.has(pid)) {
       if (cap > 0 && g.connMap.size >= cap) return;
@@ -982,6 +998,7 @@ export class PeerManager {
       g.infos.set(pid, info);
       g.infoSource.set(pid, source);
       g.infoUpdatedAt.set(pid, now);
+      if (g.restoreGrace) g.restoreGrace.delete(pid);
       if (rawBytes) g.rawInfos.set(pid, rawBytes);
       if (source === 'transit') {
         g.infoReporters.set(pid, reporterPid != null ? new Set([reporterPid]) : new Set());
@@ -1001,6 +1018,7 @@ export class PeerManager {
       g.infos.set(pid, info);
       g.infoSource.set(pid, source);
       g.infoUpdatedAt.set(pid, now);
+      if (g.restoreGrace) g.restoreGrace.delete(pid);
       if (source === 'transit') {
         let reporters = g.infoReporters.get(pid);
         if (!reporters) {
@@ -1099,6 +1117,44 @@ export class PeerManager {
   }
 
   /**
+   * 在线设备 RoutePeerInfo 持久化时间基线刷新（既有 alarm / DO init 顺带调用，
+   * 不新增定时唤醒，R2）。
+   * 不变量：只要一台设备在过期线之内有过在线连接（含 DO 驱逐前），其条目在
+   * storage 里的 updated 就不会陈旧到被 90s/3660s 层删掉——在线（已认证活连接
+   * g.peers）期间每次 alarm 顺带把其 RoutePeerInfo 接收时间与连接行时间刷新为
+   * now 并标脏落盘；同时清除其恢复宽限（已重连上线）。
+   * @returns {boolean} 是否有状态变化（调用方需落盘）
+   */
+  refreshOnlinePeerBaselines(now = Date.now()) {
+    const minInterval = Number.isFinite(this.config.onlineBaselineRefreshMs)
+      && this.config.onlineBaselineRefreshMs >= 0
+      ? this.config.onlineBaselineRefreshMs : ONLINE_PEER_BASELINE_REFRESH_MS;
+    let changed = false;
+    for (const g of this.groups.values()) {
+      if (!g.peers || g.peers.size === 0) continue;
+      for (const pid of g.peers.keys()) {
+        if (g.restoreGrace && g.restoreGrace.delete(pid)) changed = true;
+        if (g.infos.has(pid)) {
+          const prev = g.infoUpdatedAt.get(pid) ?? 0;
+          if (now - prev >= minInterval) {
+            g.infoUpdatedAt.set(pid, now);
+            changed = true;
+          }
+        }
+        const row = g.connMap && g.connMap.get(pid);
+        if (row) {
+          const prev = Number(row.updatedAt) || 0;
+          if (now - prev >= minInterval) {
+            row.updatedAt = now;
+            changed = true;
+          }
+        }
+      }
+    }
+    return changed;
+  }
+
+  /**
    * 路由条目老化清理（由 alarm 周期调用）：
    * - 死亡层：条目超过 routeInfoTtlMs 未被刷新 → 无条件删除；
    * - 不可达层：条目超过 routeInfoUnreachableMs 未刷新、节点未连接且
@@ -1119,6 +1175,14 @@ export class PeerManager {
       const topo = this.buildTopology(g);
       for (const pid of g.infos.keys()) {
         if (g.peers.has(pid)) continue;
+        // DO 驱逐/重建后的重连宽限期：恢复出来的条目在宽限内不跑死亡层与
+        // 不可达层（gt 见 constants ROUTE_INFO_RESTORE_GRACE_MS）；到期后
+        // 清除宽限并按正常 90s/3660s 清理，真下线设备不会永不清理。
+        const graceUntil = g.restoreGrace ? g.restoreGrace.get(pid) : undefined;
+        if (graceUntil !== undefined) {
+          if (now < graceUntil) continue;
+          g.restoreGrace.delete(pid);
+        }
         const age = now - (g.infoUpdatedAt.get(pid) ?? now);
         if (age > this.config.routeInfoTtlMs) {
           removed.push(pid);
@@ -1134,6 +1198,11 @@ export class PeerManager {
         for (const [pid, row] of g.connMap) {
           if (g.infos.has(pid)) continue;
           if (g.peers.has(pid)) continue;
+          const graceUntil = g.restoreGrace ? g.restoreGrace.get(pid) : undefined;
+          if (graceUntil !== undefined) {
+            if (now < graceUntil) continue;
+            g.restoreGrace.delete(pid);
+          }
           const age = now - (row.updatedAt ?? now);
           if (age > this.config.routeInfoTtlMs
               || (age > this.config.routeInfoUnreachableMs && !topo.reachable.has(pid))) {
@@ -2437,6 +2506,19 @@ export class PeerManager {
         connMap,
         networkName: g.networkName || networkNameOfKey(gk),
         emptySince: g.peers.size === 0 ? (g.emptySince ?? Date.now()) : null,
+        // v9：写盘时尚在线的已认证连接（DO 被驱逐/重建后若这些连接也丢了，
+        // 仅对这些条目给一次重连宽限——真下线旧 id 不在名单内，按时清理）。
+        onlinePeers: Array.from(g.peers.keys()),
+        // v9：DO 驱逐/重建后的重连宽限（pid -> graceUntil ms）。宽限 deadline
+        // 随状态持久化，本次加载不会重新武装（避免频繁唤醒续命）。
+        ...(g.restoreGrace && g.restoreGrace.size
+          ? {
+            restoreGrace: Object.fromEntries(
+              Array.from(g.restoreGrace.entries())
+                .filter(([, until]) => Number.isFinite(until) && until > 0)
+            ),
+          }
+          : {}),
         ...(g.serverIdentity
           ? {
             serverIdentity: {
@@ -2468,7 +2550,7 @@ export class PeerManager {
       };
     }
     return {
-      v: 8,
+      v: 9,
       // 版本恢复模式：secure.5 旧状态没有此字段（按 LEGACY 处理，仅首次恢复加余量）
       versionRestoreMode: this.versionRestoreMode === VERSION_RESTORE_TIGHT
         ? VERSION_RESTORE_TIGHT : VERSION_RESTORE_LEGACY,
@@ -2490,6 +2572,10 @@ export class PeerManager {
   loadPersisted(saved) {
     if (!saved) return;
     const version = saved.v || 1;
+    const nowMs = Date.now();
+    const restoreGraceMs = Number.isFinite(this.config.routeRestoreGraceMs)
+      && this.config.routeRestoreGraceMs > 0
+      ? this.config.routeRestoreGraceMs : 0;
     this.versionRestoreMode = saved.versionRestoreMode === VERSION_RESTORE_TIGHT
       ? VERSION_RESTORE_TIGHT : VERSION_RESTORE_LEGACY;
     this.legacyServerInfoMarginPending = this.versionRestoreMode !== VERSION_RESTORE_TIGHT;
@@ -2611,6 +2697,7 @@ export class PeerManager {
       }
       for (const [gk, g] of Object.entries(saved.groups || {})) {
         const group = this.ensureGroup(gk, g.networkName);
+        if (!group.restoreGrace) group.restoreGrace = new Map();
         // Step 1（R6 状态迁移）：v7 起每组持久化独立服务端身份与 RoutePeerInfo
         // 版本状态；旧 v6 及更早状态没有这些字段时，沿用旧的顶层 serverIdentity
         // （保证老客户端看到的 inst_id/peer_route_id 不变）并把版本从旧值 1 起算，
@@ -2700,6 +2787,43 @@ export class PeerManager {
             });
           }
         }
+        // v9（DO 驱逐/重建重连宽限）：
+        // - v9 快照：读取已持久化的宽限（即使已过期也不重新武装），并对
+        //   「写盘时仍在线（onlinePeers）但恢复时连接已不在」的恢复条目给
+        //   一次重连宽限（deadline 随状态落盘，后续唤醒不会延长）；
+        // - v8 及更早迁移：对恢复出来的条目一次性武装宽限
+        //   routeRestoreGraceMs（90s 不可达 + 30s 重连余量），并随 v9 落盘。
+        const restoredPids = new Set([
+          ...group.infos.keys(),
+          ...(group.connMap ? group.connMap.keys() : []),
+        ]);
+        if (version >= 9) {
+          const savedGrace = g.restoreGrace && typeof g.restoreGrace === 'object'
+            ? g.restoreGrace : null;
+          if (savedGrace) {
+            for (const [pidStr, untilRaw] of Object.entries(savedGrace)) {
+              const pid = Number(pidStr);
+              const until = Number(untilRaw);
+              if (Number.isInteger(pid) && restoredPids.has(pid)
+                  && Number.isFinite(until) && until > 0) {
+                group.restoreGrace.set(pid, until);
+              }
+            }
+          }
+          if (restoreGraceMs > 0 && Array.isArray(g.onlinePeers)) {
+            const until = nowMs + restoreGraceMs;
+            for (const rawPid of g.onlinePeers) {
+              const pid = Number(rawPid);
+              if (Number.isInteger(pid) && restoredPids.has(pid)
+                  && !group.restoreGrace.has(pid)) {
+                group.restoreGrace.set(pid, until);
+              }
+            }
+          }
+        } else if (restoreGraceMs > 0) {
+          const until = nowMs + restoreGraceMs;
+          for (const pid of restoredPids) group.restoreGrace.set(pid, until);
+        }
         // v4：恢复空分组计时（该分组若当前无在线节点）
         if (group.peers.size === 0) {
           group.emptySince = version >= 4 && Number.isFinite(g?.emptySince)
@@ -2720,6 +2844,7 @@ export class PeerManager {
         g.infoSource.clear();
         g.infoUpdatedAt.clear();
         g.infoReporters.clear();
+        if (g.restoreGrace) g.restoreGrace.clear();
         if (g.connMap) g.connMap.clear();
         g.serverConnSig = null;
         // 兜底：保留该组持久版本基线/身份，版本不得回退（下次 bump 严格大于旧值）
