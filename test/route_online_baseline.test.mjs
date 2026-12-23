@@ -430,3 +430,46 @@ test('secure.7: alarm refreshes online baseline, flushes within 30s throttle, an
     Date.now = realNow;
   }
 });
+
+test('secure.7 review#1: transit entry reachable via online peer survives DO rebuild before reconnect', () => {
+  const now = { t: T0 };
+  const cfg = { routeRestoreGraceMs: 120_000 };
+  withClock(now, () => {
+    const pm = makePm(cfg);
+    pm.addPeer(GK, A, { id: 'a' });
+    addInfo(pm, A, 1);
+    // C 为经在线 A 可达的 transit（C 自己无直连连接），其 updated 已超 90s 不可达线
+    pm.updatePeerInfo(GK, { peerId: C, version: 1, hostname: 'c' }, null, 'transit', A);
+    pm.updateConnInfo(GK, [{ peerId: A, version: 1, connectedPeerIds: [C] }], A);
+    const g0 = pm.getGroup(GK);
+    g0.infoUpdatedAt.set(C, now.t - 1000_000);
+    // connMap-only 行（仅连接行无 info）同样在恢复范围内
+    const snap = pm.toPersisted();
+    assert.deepEqual(snap.groups[GK].onlinePeers, [A]);
+    // DO 被驱逐：新实例从 storage 恢复，g.peers 为空、拓扑为空
+    const rebuilt = makePm(cfg);
+    rebuilt.loadPersisted(snap);
+    const g = rebuilt.getGroup(GK);
+    assert.equal(g.peers.size, 0);
+    // 设备 A 重连前的首轮清扫：C 不得被 90s 不可达层删除
+    let out = rebuilt.cleanupExpiredRouteInfos(now.t);
+    assert.equal(out.flatMap((x) => x.removed).includes(C), false,
+      'transit reachable via online peer must not be removed before reconnect');
+    assert.ok(g.infos.has(C));
+    assert.ok(g.restoreGrace.has(C));
+    // 宽限内 A 重连并刷新基线（C 经 A 再次可达，清宽限后仍按可达保留）
+    now.t += 30_000;
+    rebuilt.addPeer(GK, A, { id: 'a2' });
+    rebuilt.refreshOnlinePeerBaselines(now.t);
+    assert.equal(g.restoreGrace.has(A), false);
+    out = rebuilt.cleanupExpiredRouteInfos(now.t + 1000);
+    assert.equal(out.flatMap((x) => x.removed).includes(C), false);
+    // 另一场景：宽限到期仍无任何设备重连（真下线）→ 照常清理
+    const rebuilt2 = makePm(cfg);
+    rebuilt2.loadPersisted(snap);
+    const out2 = rebuilt2.cleanupExpiredRouteInfos(now.t + ROUTE_INFO_RESTORE_GRACE_MS + 1000);
+    assert.equal(out2.flatMap((x) => x.removed).includes(C), true,
+      'after restore grace expires, offline transit entry is cleaned normally');
+    assert.equal(out2.flatMap((x) => x.removed).includes(A), true);
+  });
+});

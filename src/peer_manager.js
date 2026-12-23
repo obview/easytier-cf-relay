@@ -1123,6 +1123,10 @@ export class PeerManager {
    * storage 里的 updated 就不会陈旧到被 90s/3660s 层删掉——在线（已认证活连接
    * g.peers）期间每次 alarm 顺带把其 RoutePeerInfo 接收时间与连接行时间刷新为
    * now 并标脏落盘；同时清除其恢复宽限（已重连上线）。
+   * 语义说明（自审 #6）：刷新的是接收方本地时间（官方 peer_ospf_route.rs:1390-1402
+   * 同义），不改任何 version；buildRoutePush 的 lastSyncSuccAt 游标因此对这些
+   * 在线条目不再早退，而是交给 checkSavedPeerInfo 判定（已确认版本不重发，
+   * dst_saved 丢失/过期时补发是期望行为；saved 的 touch 随之持续刷新）。
    * @returns {boolean} 是否有状态变化（调用方需落盘）
    */
   refreshOnlinePeerBaselines(now = Date.now()) {
@@ -2812,11 +2816,22 @@ export class PeerManager {
           }
           if (restoreGraceMs > 0 && Array.isArray(g.onlinePeers)) {
             const until = nowMs + restoreGraceMs;
-            for (const rawPid of g.onlinePeers) {
-              const pid = Number(rawPid);
-              if (Number.isInteger(pid) && restoredPids.has(pid)
-                  && !group.restoreGrace.has(pid)) {
+            const onlineAtSave = g.onlinePeers
+              .map(Number).filter((x) => Number.isInteger(x) && x > 0);
+            for (const pid of onlineAtSave) {
+              if (restoredPids.has(pid) && !group.restoreGrace.has(pid)) {
                 group.restoreGrace.set(pid, until);
+              }
+            }
+            // 自审 #1（中）：写盘时组内有在线设备、恢复时却一个活连接都没有
+            // （DO 驱逐/平台关闭全部连接）：新实例拓扑为空，经这些在线设备
+            // 可达的 transit 条目与 connMap-only 行会被 90s 不可达层误删
+            // （稳定 session id 让客户端不补发，要等下一次 hourly bump）。
+            // 因此对该组全部恢复条目给一次重连宽限；deadline 随状态落盘，
+            // 不重复武装，到期后照常按 90s/3660s 清理。
+            if (onlineAtSave.length > 0 && group.peers.size === 0) {
+              for (const pid of restoredPids) {
+                if (!group.restoreGrace.has(pid)) group.restoreGrace.set(pid, until);
               }
             }
           }

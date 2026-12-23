@@ -221,10 +221,10 @@ export function buildConfig(env) {
     logLevel: str(env, 'LOG_LEVEL', 'info'),
     networkSecrets,
     // 幽灵节点老化（官方 clear_expired_peer 语义，见 constants.js 注释）
-    // 中继自身 RoutePeerInfo 周期 bump（官方 UPDATE_PEER_INFO_PERIOD=3600s）
-    updatePeerInfoPeriodMs: scaleClock(
-      int(env, 'UPDATE_PEER_INFO_PERIOD_MS', UPDATE_PEER_INFO_PERIOD_MS)
-    ),
+    // 中继自身 RoutePeerInfo 周期 bump（官方 UPDATE_PEER_INFO_PERIOD=3600s）。
+    // 固定用常数（仅随 DEV_CLOCK_SCALE 缩放）：不对外暴露 env，避免误配成
+    // 大于死亡层导致客户端 3660s 后删除中继自身条目（自审 #2）。
+    updatePeerInfoPeriodMs: scaleClock(UPDATE_PEER_INFO_PERIOD_MS),
     // 3660s 死亡层（与客户端 REMOVE_DEAD_PEER_INFO_AFTER 配对，随 devClockScale 缩放）
     routeInfoTtlMs: scaleClock(int(env, 'ROUTE_INFO_TTL_MS', ROUTE_INFO_TTL_MS)),
     // 90s 不可达层（客户端未缩，中继也不缩）
@@ -3106,6 +3106,11 @@ export class RelayRoom {
     await this._initPromise;
     if (!this.config.devForceRehydrate) {
       return { ok: false, error: 'disabled' };
+    }
+    // 自审 #3：若有落盘在途，先等它结束再丢弃内存——否则它在 reload 之后
+    // 才完成写回，会把驱逐前的内存快照写进 storage，演练不再忠实于生产形态。
+    if (this._flushInFlight) {
+      try { await this._flushInFlight; } catch { /* ignore */ }
     }
     const sockets = this.state.getWebSockets();
     // 模拟旧实例消失：丢弃所有内存状态前先断开连接；旧 socket 的 close 回调
