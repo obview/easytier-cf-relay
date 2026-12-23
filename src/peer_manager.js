@@ -1123,6 +1123,11 @@ export class PeerManager {
    * storage 里的 updated 就不会陈旧到被 90s/3660s 层删掉——在线（已认证活连接
    * g.peers）期间每次 alarm 顺带把其 RoutePeerInfo 接收时间与连接行时间刷新为
    * now 并标脏落盘；同时清除其恢复宽限（已重连上线）。
+   * 经在线设备可达的 transit 条目（如只连 B、B 直连中继的 A）同样属于「在线」：
+   * 从 g.peers 出发沿在线节点的 connMap 行（OSPF 拓扑边）做 BFS 得
+   * `_onlineReachablePids`，其基线一并刷新——否则 transit 设备自己的周期 bump
+   * 被跳过时会在 3660s（加速时钟 366s）死亡层被无条件删除（T9-fast 复现的
+   * 同类形态；官方活跃 transit 条目同样靠周期刷新保鲜）。
    * 语义说明（自审 #6）：刷新的是接收方本地时间（官方 peer_ospf_route.rs:1390-1402
    * 同义），不改任何 version；buildRoutePush 的 lastSyncSuccAt 游标因此对这些
    * 在线条目不再早退，而是交给 checkSavedPeerInfo 判定（已确认版本不重发，
@@ -1136,7 +1141,7 @@ export class PeerManager {
     let changed = false;
     for (const g of this.groups.values()) {
       if (!g.peers || g.peers.size === 0) continue;
-      for (const pid of g.peers.keys()) {
+      for (const pid of this._onlineReachablePids(g)) {
         if (g.restoreGrace && g.restoreGrace.delete(pid)) changed = true;
         if (g.infos.has(pid)) {
           const prev = g.infoUpdatedAt.get(pid) ?? 0;
@@ -1156,6 +1161,36 @@ export class PeerManager {
       }
     }
     return changed;
+  }
+
+  /**
+   * 「在线可达」集合：在线直连设备（g.peers）∪ 从它们出发沿 connMap 行
+   * （connected 边）可达的真实成员（version>0 的 RoutePeerInfo）。
+   * 只沿在线节点/可达节点的连接行 BFS（不通过已离线节点的陈旧行扩展），
+   * 上限 4096 步防超大图；返回 Set<pid>。
+   */
+  _onlineReachablePids(g) {
+    const targets = new Set(g.peers.keys());
+    if (!g.connMap || g.connMap.size === 0) return targets;
+    let frontier = Array.from(targets);
+    let steps = 0;
+    while (frontier.length > 0 && steps < 4096) {
+      const next = [];
+      for (const pid of frontier) {
+        if (++steps > 4096) break;
+        const row = g.connMap.get(pid);
+        if (!row) continue;
+        for (const cid of row.connected || []) {
+          if (cid === this.config.serverPeerId || targets.has(cid)) continue;
+          const info = g.infos.get(cid);
+          if (!info || !(Number(info.version) > 0)) continue;
+          targets.add(cid);
+          next.push(cid);
+        }
+      }
+      frontier = next;
+    }
+    return targets;
   }
 
   /**

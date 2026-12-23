@@ -508,3 +508,28 @@ test('secure.7 T9fast new2: expired persisted grace must not block re-arming; pl
       'plain hibernation wake (peers restored) keeps saved deadline, no extension');
   });
 });
+
+test('secure.7: transit entry reachable via online direct peer refreshes baseline and survives death line', () => {
+  const now = { t: T0 };
+  withClock(now, () => {
+    const pm = makePm({ routeInfoTtlMs: 366_000 });
+    pm.addPeer(GK, A, { id: 'a' });
+    addInfo(pm, A, 1);
+    // C 为只经在线 A 可达的 transit；其自身上报的 updated 已超过 366s 死亡线
+    pm.updatePeerInfo(GK, { peerId: C, version: 1, hostname: 'c' }, null, 'transit', A);
+    pm.updateConnInfo(GK, [{ peerId: A, version: 1, connectedPeerIds: [C] }], A);
+    const g = pm.getGroup(GK);
+    g.infoUpdatedAt.set(C, now.t - 370_000);
+    // 不刷新时会被死亡层删（对照）
+    // 先验证刷新：在线可达包含 C，刷新后基线=now
+    const changed = pm.refreshOnlinePeerBaselines(now.t);
+    assert.equal(changed, true);
+    assert.equal(g.infoUpdatedAt.get(C), now.t, 'reachable transit baseline refreshed while online');
+    assert.equal(pm.cleanupExpiredRouteInfos(now.t).flatMap((x) => x.removed).includes(C), false);
+    // A 也不再在线：A 的 updated 同样被刷新过；C 只靠 A 的陈旧连接行「可达」，
+    // 但没有在线设备后不再刷新，366s 死亡层到期照常删除（不会永不清理）
+    pm.removePeer(GK, A);
+    const out = pm.cleanupExpiredRouteInfos(now.t + 366_001);
+    assert.ok(out.flatMap((x) => x.removed).includes(C));
+  });
+});
