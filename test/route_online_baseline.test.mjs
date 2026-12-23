@@ -473,3 +473,38 @@ test('secure.7 review#1: transit entry reachable via online peer survives DO reb
     assert.equal(out2.flatMap((x) => x.removed).includes(A), true);
   });
 });
+
+test('secure.7 T9fast new2: expired persisted grace must not block re-arming; plain hibernation wake does not extend', () => {
+  const now = { t: T0 };
+  const cfg = { routeRestoreGraceMs: 120_000 };
+  withClock(now, () => {
+    const seed = makePm(cfg);
+    seed.addPeer(GK, A, { id: 'a' });
+    addInfo(seed, A, 1);
+    seed.updatePeerInfo(GK, { peerId: C, version: 1, hostname: 'c' }, null, 'transit', A);
+    seed.updateConnInfo(GK, [{ peerId: A, version: 1, connectedPeerIds: [C] }], A);
+    const snap = seed.toPersisted();
+    // rehydrate 临时武装的 transit 宽限已过期（仍在线可达），onlinePeers 记录直连在线设备
+    snap.groups[GK].infos[String(C)].updated = T0 - 500_000;
+    snap.groups[GK].onlinePeers = [A];
+    snap.groups[GK].restoreGrace = { [String(C)]: T0 - 1 };
+    // 全部连接丢失的驱逐恢复：过期的旧宽限不得挡住重新武装
+    const rebuilt = makePm(cfg);
+    rebuilt.loadPersisted(snap);
+    const g = rebuilt.getGroup(GK);
+    assert.equal(g.peers.size, 0);
+    assert.equal(g.restoreGrace.get(C), T0 + ROUTE_INFO_RESTORE_GRACE_MS,
+      'expired persisted grace is ignored and re-armed on all-connections-lost rebuild');
+    assert.equal(rebuilt.cleanupExpiredRouteInfos(now.t).flatMap((x) => x.removed).includes(C), false);
+    // 普通休眠唤醒：socket 随 attachment 先恢复（g.peers 非空）→ 不延长既有 deadline
+    const snap2 = seed.toPersisted();
+    snap2.groups[GK].infos[String(C)].updated = T0;
+    snap2.groups[GK].onlinePeers = [A];
+    snap2.groups[GK].restoreGrace = { [String(C)]: T0 + 50_000 };
+    const hibernated = makePm(cfg);
+    hibernated.addPeer(GK, A, { id: 'a-live' }); // loadPersisted 前 socket 已恢复
+    hibernated.loadPersisted(snap2);
+    assert.equal(hibernated.getGroup(GK).restoreGrace.get(C), T0 + 50_000,
+      'plain hibernation wake (peers restored) keeps saved deadline, no extension');
+  });
+});

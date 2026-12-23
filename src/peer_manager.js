@@ -2809,7 +2809,11 @@ export class PeerManager {
               const pid = Number(pidStr);
               const until = Number(untilRaw);
               if (Number.isInteger(pid) && restoredPids.has(pid)
-                  && Number.isFinite(until) && until > 0) {
+                  // 已过期的持久宽限视为不存在：否则会挡住下一次
+                  // 「全部连接丢失」重建时的一次性（重新）武装（T9-fast new2：
+                  // rehydrate 临时武装的 transit 宽限到期后，evict 恢复被它
+                  // 阻塞而误删在线 transit 设备）。
+                  && Number.isFinite(until) && until > nowMs) {
                 group.restoreGrace.set(pid, until);
               }
             }
@@ -2827,11 +2831,15 @@ export class PeerManager {
             // （DO 驱逐/平台关闭全部连接）：新实例拓扑为空，经这些在线设备
             // 可达的 transit 条目与 connMap-only 行会被 90s 不可达层误删
             // （稳定 session id 让客户端不补发，要等下一次 hourly bump）。
-            // 因此对该组全部恢复条目给一次重连宽限；deadline 随状态落盘，
-            // 不重复武装，到期后照常按 90s/3660s 清理。
+            // 因此对该组全部恢复条目给一次重连宽限（deadline = 本次加载 + 宽限，
+            // 大于残留的旧 deadline 时覆盖）。每次「全部连接丢失」的驱逐是
+            // 一个新事件，窗口从本次驱逐起算；普通休眠唤醒（socket 随
+            // attachment 存活，group.peers 非空）不走本分支，不会延长宽限；
+            // 到期后照常按 90s/3660s 清理。
             if (onlineAtSave.length > 0 && group.peers.size === 0) {
               for (const pid of restoredPids) {
-                if (!group.restoreGrace.has(pid)) group.restoreGrace.set(pid, until);
+                const cur = group.restoreGrace.get(pid);
+                if (cur === undefined || cur < until) group.restoreGrace.set(pid, until);
               }
             }
           }
