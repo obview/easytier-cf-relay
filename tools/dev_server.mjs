@@ -142,6 +142,7 @@ const server = http.createServer(async (req, res) => {
   };
   if (url.pathname === '/health') return sendJson(200, { ok: true });
   if ((url.pathname === '/__dev/rehydrate'
+      || url.pathname === '/__dev/evict'
       || url.pathname === '/__dev/secure-send'
       || url.pathname === '/__dev/route-push') && req.method === 'POST') {
     if (String(env.DEV_FORCE_REHYDRATE || '0') !== '1'
@@ -150,6 +151,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/__dev/rehydrate') {
       return sendJson(200, await room._devForceRehydrate());
+    }
+    if (url.pathname === '/__dev/evict') {
+      return sendJson(200, await room._devForceEvict());
     }
     if (url.pathname === '/__dev/secure-send') {
       const body = await new Promise((resolve) => {
@@ -187,7 +191,7 @@ const server = http.createServer(async (req, res) => {
 const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false });
 server.on('upgrade', (req, socket, head) => {
   const url = new URL(req.url, `http://${req.headers.host || `${host}:${port}`}`);
-  if (['/health', '/__dev/rehydrate', '/__dev/secure-send', '/__dev/route-push', '/__dev/stats'].includes(url.pathname)) {
+  if (['/health', '/__dev/rehydrate', '/__dev/evict', '/__dev/secure-send', '/__dev/route-push', '/__dev/stats'].includes(url.pathname)) {
     socket.destroy();
     return;
   }

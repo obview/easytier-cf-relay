@@ -14,7 +14,7 @@ export class SecurePeer {
     /**
      * 以共享节点身份生成 Noise 消息二。
      *
-     * 不接收、不持有网络密钥：b_network_name 按魔改版服务端 1105–1112 行规则回
+     * 不接收、不持有网络密钥：b_network_name 按官方服务端规则回
      * `fg-<client_network_name>`（始终不等于客户端网络名，且不泄露中继真实网络名），
      * role_hint = 2，secret_proof_32 = None。
      * `server_network_name` 仅用于强制校验「客户端网络名 != 中继配置网络名」。
