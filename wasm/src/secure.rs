@@ -9,7 +9,12 @@
 //! - 中继以共享节点（SharedNode）身份出现：msg2 返回 `fg-<client_network>`、
 //!   `role_hint = 2`、`secret_proof_32 = None`，不持有、不接收任何网络密钥；
 //! - msg3 不验证 HMAC 网络密钥证明，只解析并返回 `secret_digest`，由 JS 侧
-//!   按 `ALLOWED_NETWORKS`（网络名 + 摘要）白名单校验；
+//!   按 `ALLOWED_NETWORKS`（网络名 + 摘要）白名单校验；摘要通过前会话只
+//!   存在本连接的 pending 副本里，JS 调用 `confirm_authenticated` 后才
+//!   晋升进共享会话表并绑定设备公钥，摘要失败直接丢弃、不扰动旧会话；
+//! - Join/Sync 复用旧会话的前提是 msg1 声明公钥与已绑定的设备公钥一致；
+//!   不一致或无法核对（旧客户端无声明）时改走隔离的新 pending 会话
+//!   （新 root、generation 为旧值 +1），msg2 绝不下发旧 root；
 //! - 新增 `export_state` / `import_state`，供 Cloudflare WebSocket attachment 做
 //!   休眠恢复；`import_state` 恢复后强制发送 epoch + 1、序号清零，杜绝 nonce 复用。
 //!
@@ -87,6 +92,13 @@ struct StoredSession {
     client_algorithm: String,
     remote_public_key: Option<[u8; 32]>,
     last_touch_ms: u64,
+}
+
+/// 共享会话表条目：会话本体与附件计数分离。pending 晋升替换会话本体时
+/// 旧连接仍挂在同一条目上计数，旧连接释放时照常递减，不会把计数弄丢；
+/// 会话本体被替换后旧连接的 persist 由 root/generation 守卫挡住。
+struct SessionEntry {
+    session: StoredSession,
     attachments: u32,
 }
 
@@ -94,12 +106,14 @@ struct SessionSelection {
     action: i32,
     generation: u32,
     root_key_for_peer: Option<[u8; 32]>,
-    session_root_key: [u8; 32],
     initial_epoch: u32,
+    /// 本连接的 pending 会话副本：摘要校验通过（confirm_authenticated）
+    /// 之前不进共享会话表，失败丢弃不留痕迹。
+    pending: StoredSession,
 }
 
 thread_local! {
-    static SESSION_STORE: RefCell<HashMap<SessionKey, StoredSession>> = RefCell::new(HashMap::new());
+    static SESSION_STORE: RefCell<HashMap<SessionKey, SessionEntry>> = RefCell::new(HashMap::new());
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -287,6 +301,10 @@ pub struct SecurePeer {
     session_key: Option<SessionKey>,
     session_generation: u32,
     session_attached: bool,
+    /// msg2 选出的 pending 会话（未晋升）：摘要校验通过后才进共享表。
+    pending_session: Option<StoredSession>,
+    /// msg3 已完成且公钥已证明，等待 JS 侧摘要校验后 confirm。
+    handshake_complete: bool,
     send_epoch: u32,
     send_seq: [u64; 2],
     send_epoch_started_ms: u64,
@@ -333,6 +351,8 @@ impl SecurePeer {
             session_key: None,
             session_generation: 0,
             session_attached: false,
+            pending_session: None,
+            handshake_complete: false,
             send_epoch: 0,
             send_seq: [0, 0],
             send_epoch_started_ms: now_ms(),
@@ -348,7 +368,11 @@ impl SecurePeer {
     /// 解析 EasyTier Noise 消息一并返回连接请求的网络名。
     /// 本节点是共享节点：是否允许该网络由 JS 侧 ALLOWED_NETWORKS 白名单决定。
     pub fn read_msg1(&mut self, packet: &[u8]) -> Result<String, JsValue> {
-        if self.handshake.is_some() || self.authenticated {
+        if self.handshake.is_some()
+            || self.authenticated
+            || self.handshake_complete
+            || self.pending_session.is_some()
+        {
             return Err(js_error("handshake already started"));
         }
         let (header, payload) = split_packet(packet)?;
@@ -439,10 +463,14 @@ impl SecurePeer {
             .client_algorithm
             .as_deref()
             .ok_or_else(|| js_error("message 1 has no encryption algorithm"))?;
-        let session = upsert_session(
+        // 只选会话、不提交：Join/Sync 的 epoch 推进与 pending 新会话都先
+        // 落在本连接副本里，摘要校验通过后 confirm_authenticated 才晋升；
+        // 冒充者声明公钥对不上时拿到的是隔离新 root，旧会话原样不动。
+        let session = select_session(
             &session_key,
             self.a_session_generation,
             client_algorithm,
+            self.declared_client_key,
         )?;
         let b_conn_id = random_uuid()?;
         // J5：官方 local_features() 恒携带 liveness-echo-v1（peer_conn.rs
@@ -489,11 +517,18 @@ impl SecurePeer {
             .map_err(display_error)?;
         noise_message.truncate(len);
 
-        self.root_key = Some(session.session_root_key);
+        self.root_key = Some(session.pending.root_key);
         self.session_key = Some(session_key);
         self.session_generation = session.generation;
-        self.attach_session()?;
-        self.load_fields_from_store()?;
+        self.send_epoch = session.pending.send_epoch;
+        self.send_seq = session.pending.send_seq;
+        self.send_epoch_started_ms = session.pending.send_epoch_started_ms;
+        self.send_packets_since_epoch = session.pending.send_packets_since_epoch;
+        self.rx_slots = session.pending.rx_slots;
+        self.sync_rx_grace = session.pending.sync_rx_grace;
+        self.decrypt_fail_count = session.pending.decrypt_fail_count;
+        self.remote_public_key = session.pending.remote_public_key;
+        self.pending_session = Some(session.pending);
         self.b_conn_id = Some(b_conn_id);
 
         Ok(wrap_packet(
@@ -544,13 +579,14 @@ impl SecurePeer {
         {
             return Err(js_error("noise client key mismatch"));
         }
-        let session_key = self
-            .session_key
-            .as_ref()
-            .ok_or_else(|| js_error("secure session key is missing"))?;
-        confirm_session_public_key(session_key, remote_public_key)?;
+        if self.pending_session.is_none() || self.session_key.is_none() {
+            return Err(js_error("secure session key is missing"));
+        }
+        // 只记录已证明的公钥，不绑定、不认证：绑定与 pending 晋升必须等
+        // JS 侧摘要校验通过后调 confirm_authenticated，错摘要冒充者
+        // 不能先占绑定、也不能扰动旧会话。
         self.remote_public_key = Some(remote_public_key);
-        self.authenticated = true;
+        self.handshake_complete = true;
 
         let secret_digest_hex = bytes_to_hex(&message.secret_digest);
         serde_json::to_string(&AuthInfo {
@@ -561,6 +597,47 @@ impl SecurePeer {
             auth_level: "EncryptedUnauthenticated",
         })
         .map_err(display_error)
+    }
+
+    /// JS 侧摘要校验（isDigestAllowed）通过后调用：把 pending 会话晋升进
+    /// 共享会话表并绑定 msg3 已证明的设备公钥，此后才算 authenticated
+    /// （可加解密、可 export_state）。摘要失败时 JS 直接丢弃本连接，
+    /// pending 随对象释放，旧会话与绑定原样保留。
+    pub fn confirm_authenticated(&mut self) -> Result<(), JsValue> {
+        if self.authenticated && self.pending_session.is_none() {
+            return Ok(());
+        }
+        if !self.handshake_complete {
+            return Err(js_error("noise handshake is not complete"));
+        }
+        let key = self
+            .session_key
+            .clone()
+            .ok_or_else(|| js_error("secure session key is missing"))?;
+        let remote_public_key = self
+            .remote_public_key
+            .ok_or_else(|| js_error("client Noise static public key is missing"))?;
+        let mut pending = self
+            .pending_session
+            .take()
+            .ok_or_else(|| js_error("pending secure session is missing"))?;
+        pending.remote_public_key = Some(remote_public_key);
+        pending.last_touch_ms = now_ms();
+        SESSION_STORE.with(|store| {
+            let mut sessions = store.borrow_mut();
+            let attachments = sessions.get(&key).map(|e| e.attachments).unwrap_or(0);
+            sessions.insert(
+                key,
+                SessionEntry {
+                    session: pending,
+                    attachments: attachments.saturating_add(1),
+                },
+            );
+        });
+        self.session_attached = true;
+        self.handshake_complete = false;
+        self.authenticated = true;
+        Ok(())
     }
 
     pub fn is_authenticated(&self) -> bool {
@@ -743,6 +820,8 @@ impl SecurePeer {
         self.remote_public_key = remote_public_key;
         self.authenticated = true;
         self.session_attached = true;
+        self.pending_session = None;
+        self.handshake_complete = false;
         self.b_conn_id = None;
         self.a_conn_id = None;
         self.handshake = None;
@@ -751,7 +830,7 @@ impl SecurePeer {
         // 防止同 isolate 内残留旧计数器导致后续 Join 复用 nonce。
         SESSION_STORE.with(|store| {
             let mut sessions = store.borrow_mut();
-            let existing_attachments = sessions.get(&session_key).map(|s| s.attachments).unwrap_or(0);
+            let existing_attachments = sessions.get(&session_key).map(|e| e.attachments).unwrap_or(0);
             let session = StoredSession {
                 root_key,
                 generation: state.session_generation,
@@ -765,68 +844,36 @@ impl SecurePeer {
                 client_algorithm: self.client_algorithm.clone().unwrap_or_else(|| "aes-gcm".to_string()),
                 remote_public_key,
                 last_touch_ms: now_ms(),
-                attachments: existing_attachments.saturating_add(1),
             };
-            sessions.insert(session_key, session);
+            sessions.insert(
+                session_key,
+                SessionEntry {
+                    session,
+                    attachments: existing_attachments.saturating_add(1),
+                },
+            );
         });
         Ok(())
     }
 }
 
 impl SecurePeer {
-    fn attach_session(&mut self) -> Result<(), JsValue> {
-        let key = self
-            .session_key
-            .as_ref()
-            .ok_or_else(|| js_error("secure session key is missing"))?;
-        SESSION_STORE.with(|store| -> Result<(), JsValue> {
-            let mut sessions = store.borrow_mut();
-            let session = sessions
-                .get_mut(key)
-                .ok_or_else(|| js_error("secure session disappeared while attaching connection"))?;
-            session.attachments = session
-                .attachments
-                .checked_add(1)
-                .ok_or_else(|| js_error("secure session attachment count exhausted"))?;
-            session.last_touch_ms = now_ms();
-            Ok(())
-        })?;
-        self.session_attached = true;
-        Ok(())
-    }
-
-    fn load_fields_from_store(&mut self) -> Result<(), JsValue> {
-        let key = self
-            .session_key
-            .clone()
-            .ok_or_else(|| js_error("secure session key is missing"))?;
-        SESSION_STORE.with(|store| {
-            let sessions = store.borrow();
-            let session = sessions
-                .get(&key)
-                .ok_or_else(|| js_error("secure session disappeared while loading state"))?;
-            self.root_key = Some(session.root_key);
-            self.session_generation = session.generation;
-            self.send_epoch = session.send_epoch;
-            self.send_seq = session.send_seq;
-            self.send_epoch_started_ms = session.send_epoch_started_ms;
-            self.send_packets_since_epoch = session.send_packets_since_epoch;
-            self.rx_slots = session.rx_slots;
-            self.sync_rx_grace = session.sync_rx_grace;
-            self.decrypt_fail_count = session.decrypt_fail_count;
-            self.remote_public_key = session.remote_public_key;
-            Ok(())
-        })
-    }
-
-    /// 尽力回写 SESSION_STORE（供同 isolate 重连 Join 使用）；会话不存在时静默跳过。
+    /// 尽力回写 SESSION_STORE（供同 isolate 重连 Join 使用）；会话不存在
+    /// 或已被新晋升会话替换（root/generation 对不上）时静默跳过，绝不
+    /// 让旧连接把新会话的计数器覆盖回去。
     fn persist_session_state(&self) {
         let Some(key) = self.session_key.as_ref() else {
             return;
         };
         SESSION_STORE.with(|store| {
             let mut sessions = store.borrow_mut();
-            if let Some(session) = sessions.get_mut(key) {
+            if let Some(entry) = sessions.get_mut(key) {
+                let session = &mut entry.session;
+                if Some(session.root_key) != self.root_key
+                    || session.generation != self.session_generation
+                {
+                    return;
+                }
                 session.send_epoch = self.send_epoch;
                 session.send_seq = self.send_seq;
                 session.send_epoch_started_ms = self.send_epoch_started_ms;
@@ -1049,9 +1096,9 @@ impl Drop for SecurePeer {
             return;
         };
         SESSION_STORE.with(|store| {
-            if let Some(session) = store.borrow_mut().get_mut(key) {
-                session.attachments = session.attachments.saturating_sub(1);
-                session.last_touch_ms = now_ms();
+            if let Some(entry) = store.borrow_mut().get_mut(key) {
+                entry.attachments = entry.attachments.saturating_sub(1);
+                entry.session.last_touch_ms = now_ms();
             }
         });
     }
@@ -1195,84 +1242,98 @@ fn direction_index(sender: u32, receiver: u32) -> usize {
     usize::from(sender >= receiver)
 }
 
-fn upsert_session(
+/// 选会话但不提交共享表：返回的 pending 副本由本连接持有，摘要校验
+/// 通过后 confirm_authenticated 才晋升。
+///
+/// 复用规则：已有会话且 msg1 声明公钥与已绑定的设备公钥一致时才
+/// Join/Sync（Sync 的 epoch 推进也只落在 pending 副本上，确认前旧
+/// 会话原样不动）。声明公钥不一致、缺失（旧客户端）或旧会话尚未绑定
+/// 公钥时一律走隔离 pending：新 root、generation 为旧值 +1（仅晋升
+/// 时生效，失败尝试不推进）、action=Create，msg2 不下发旧 root。
+/// 合法换钥匙靠 msg3 摘要证明身份，晋升时替换绑定。
+fn select_session(
     key: &SessionKey,
     a_session_generation: Option<u32>,
     client_algorithm: &str,
+    declared_client_key: Option<[u8; 32]>,
 ) -> Result<SessionSelection, JsValue> {
     let current_ms = now_ms();
     let (existing, session_count) = SESSION_STORE.with(|store| {
         let mut sessions = store.borrow_mut();
-        sessions.retain(|_, session| {
-            session.attachments > 0
-                || current_ms.saturating_sub(session.last_touch_ms) < SESSION_IDLE_MS
+        sessions.retain(|_, entry| {
+            entry.attachments > 0
+                || current_ms.saturating_sub(entry.session.last_touch_ms) < SESSION_IDLE_MS
         });
-        (sessions.get(key).cloned(), sessions.len())
+        (
+            sessions.get(key).map(|entry| entry.session.clone()),
+            sessions.len(),
+        )
     });
 
-    if let Some(mut session) = existing {
-        if session.client_algorithm != client_algorithm {
-            return Err(js_error(
-                "reconnecting peer changed its secure-session encryption algorithm",
-            ));
-        }
-        if a_session_generation == Some(session.generation) {
-            session.last_touch_ms = current_ms;
-            let root_key = session.root_key;
-            let generation = session.generation;
-            SESSION_STORE.with(|store| {
-                store.borrow_mut().insert(key.clone(), session);
-            });
-            return Ok(SessionSelection {
-                action: PeerConnSessionActionPb::Join as i32,
-                generation,
-                root_key_for_peer: None,
-                session_root_key: root_key,
-                initial_epoch: 0,
-            });
-        }
-
-        let mut sync_epoch = session.send_epoch;
-        for direction_slots in session.rx_slots {
-            for slot in direction_slots {
-                if slot.valid {
-                    sync_epoch = sync_epoch.max(slot.epoch);
+    if let Some(session) = &existing {
+        let reuse_allowed = session.remote_public_key.is_some()
+            && declared_client_key.is_some()
+            && declared_client_key == session.remote_public_key;
+        if reuse_allowed {
+            if session.client_algorithm != client_algorithm {
+                return Err(js_error(
+                    "reconnecting peer changed its secure-session encryption algorithm",
+                ));
+            }
+            let mut pending = session.clone();
+            if a_session_generation == Some(session.generation) {
+                return Ok(SessionSelection {
+                    action: PeerConnSessionActionPb::Join as i32,
+                    generation: session.generation,
+                    root_key_for_peer: None,
+                    initial_epoch: 0,
+                    pending,
+                });
+            }
+            let mut sync_epoch = pending.send_epoch;
+            for direction_slots in pending.rx_slots {
+                for slot in direction_slots {
+                    if slot.valid {
+                        sync_epoch = sync_epoch.max(slot.epoch);
+                    }
                 }
             }
+            pending.send_epoch = sync_epoch.wrapping_add(1);
+            pending.send_seq = [0, 0];
+            pending.send_epoch_started_ms = current_ms;
+            pending.send_packets_since_epoch = 0;
+            pending.sync_rx_grace = SyncRxGrace {
+                slots: pending.rx_slots,
+                expires_at_ms: current_ms.saturating_add(SYNC_RX_GRACE_AFTER_MS),
+                valid: true,
+            };
+            pending.rx_slots = [[EpochRxSlot::default(); 2]; 2];
+            pending.decrypt_fail_count = 0;
+            let initial_epoch = pending.send_epoch;
+            return Ok(SessionSelection {
+                action: PeerConnSessionActionPb::Sync as i32,
+                generation: session.generation,
+                root_key_for_peer: Some(session.root_key),
+                initial_epoch,
+                pending,
+            });
         }
-        session.send_epoch = sync_epoch.wrapping_add(1);
-        session.send_seq = [0, 0];
-        session.send_epoch_started_ms = current_ms;
-        session.send_packets_since_epoch = 0;
-        session.sync_rx_grace = SyncRxGrace {
-            slots: session.rx_slots,
-            expires_at_ms: current_ms.saturating_add(SYNC_RX_GRACE_AFTER_MS),
-            valid: true,
-        };
-        session.rx_slots = [[EpochRxSlot::default(); 2]; 2];
-        session.decrypt_fail_count = 0;
-        session.last_touch_ms = current_ms;
-        let initial_epoch = session.send_epoch;
-        SESSION_STORE.with(|store| {
-            store.borrow_mut().insert(key.clone(), session.clone());
-        });
-        return Ok(SessionSelection {
-            action: PeerConnSessionActionPb::Sync as i32,
-            generation: session.generation,
-            root_key_for_peer: Some(session.root_key),
-            session_root_key: session.root_key,
-            initial_epoch,
-        });
     }
 
-    if session_count >= MAX_STORED_SESSIONS {
+    if existing.is_none() && session_count >= MAX_STORED_SESSIONS {
         return Err(js_error("secure peer session capacity exceeded"));
     }
-
+    let generation = match &existing {
+        Some(session) => session
+            .generation
+            .checked_add(1)
+            .ok_or_else(|| js_error("secure session generation exhausted"))?,
+        None => 1,
+    };
     let root_key = random_32()?;
-    let session = StoredSession {
+    let pending = StoredSession {
         root_key,
-        generation: 1,
+        generation,
         send_epoch: 0,
         send_seq: [0, 0],
         send_epoch_started_ms: current_ms,
@@ -1283,40 +1344,13 @@ fn upsert_session(
         client_algorithm: client_algorithm.to_string(),
         remote_public_key: None,
         last_touch_ms: current_ms,
-        attachments: 0,
     };
-    SESSION_STORE.with(|store| {
-        store.borrow_mut().insert(key.clone(), session);
-    });
     Ok(SessionSelection {
         action: PeerConnSessionActionPb::Create as i32,
-        generation: 1,
+        generation,
         root_key_for_peer: Some(root_key),
-        session_root_key: root_key,
         initial_epoch: 0,
-    })
-}
-
-fn confirm_session_public_key(
-    key: &SessionKey,
-    remote_public_key: [u8; 32],
-) -> Result<(), JsValue> {
-    SESSION_STORE.with(|store| {
-        let mut sessions = store.borrow_mut();
-        let session = sessions
-            .get_mut(key)
-            .ok_or_else(|| js_error("secure session disappeared during authentication"))?;
-        if session
-            .remote_public_key
-            .is_some_and(|current| current != remote_public_key)
-        {
-            return Err(js_error(
-                "reconnecting peer changed its Noise static public key",
-            ));
-        }
-        session.remote_public_key = Some(remote_public_key);
-        session.last_touch_ms = now_ms();
-        Ok(())
+        pending,
     })
 }
 
