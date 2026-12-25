@@ -110,7 +110,7 @@ test('R3/config: room buildConfig defaults keep hostname and personal version, r
     ALLOWED_NETWORKS: JSON.stringify([{ network_name: NETWORK, digest_hex: DIGEST }]),
   });
   assert.equal(cfg.serverHostname, 'easytier-cf-relay');
-  assert.equal(cfg.serverVersionStr, 'easytier-cf-relay/2.0.0-personal.1');
+  assert.equal(cfg.serverVersionStr, 'easytier-cf-relay/2.0.0-personal.2');
   assert.equal(cfg.serverPeerId, SERVER_ID);
   assert.equal(cfg.relayInitiatorEnabled, false);
   assert.equal(cfg.avoidRelayData, true);

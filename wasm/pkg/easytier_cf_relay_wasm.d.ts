@@ -14,6 +14,13 @@ export class SecurePeer {
      */
     build_msg2(server_network_name: string): Uint8Array;
     /**
+     * JS 侧摘要校验（isDigestAllowed）通过后调用：把 pending 会话晋升进
+     * 共享会话表并绑定 msg3 已证明的设备公钥，此后才算 authenticated
+     * （可加解密、可 export_state）。摘要失败时 JS 直接丢弃本连接，
+     * pending 随对象释放，旧会话与绑定原样保留。
+     */
+    confirm_authenticated(): void;
+    /**
      * 使用 EasyTier 分代流量密钥解密节点直达服务器的数据包。
      * 节点间转发包必须绕过此方法并保持原始密文。
      */
@@ -67,6 +74,7 @@ export interface InitOutput {
     readonly prepare_forward: (a: number, b: number, c: number) => void;
     readonly prepare_pong: (a: number, b: number, c: number) => void;
     readonly securepeer_build_msg2: (a: number, b: number, c: number, d: number) => void;
+    readonly securepeer_confirm_authenticated: (a: number, b: number) => void;
     readonly securepeer_decrypt_packet: (a: number, b: number, c: number, d: number) => void;
     readonly securepeer_encrypt_packet: (a: number, b: number, c: number, d: number) => void;
     readonly securepeer_export_state: (a: number, b: number) => void;

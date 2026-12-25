@@ -7,6 +7,7 @@ export const inspect_packet: (a: number, b: number, c: number) => void;
 export const prepare_forward: (a: number, b: number, c: number) => void;
 export const prepare_pong: (a: number, b: number, c: number) => void;
 export const securepeer_build_msg2: (a: number, b: number, c: number, d: number) => void;
+export const securepeer_confirm_authenticated: (a: number, b: number) => void;
 export const securepeer_decrypt_packet: (a: number, b: number, c: number, d: number) => void;
 export const securepeer_encrypt_packet: (a: number, b: number, c: number, d: number) => void;
 export const securepeer_export_state: (a: number, b: number) => void;

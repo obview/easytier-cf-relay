@@ -23,7 +23,7 @@ REQUIRE_SECURE_MODE = "1"
 #                      摘要用 node tools/digest.mjs 从 stdin 计算；空/非法 fail-closed
 #                      network_secret 本身绝不进 Cloudflare，只存摘要。
 SERVER_HOSTNAME = "easytier-cf-relay"
-SERVER_VERSION_STR = "easytier-cf-relay/2.0.0-personal.1"
+SERVER_VERSION_STR = "easytier-cf-relay/2.0.0-personal.2"
 # 1 = 宣告 avoid_relay_data，客户端优先直连 P2P，中继只作兜底；0 = 不宣告
 AVOID_RELAY_DATA = "1"
 # 1 = 转发 Data/KCP 数据包（P2P 失败时的兜底）；0 = 丢弃（严格纯 P2P）

@@ -42,6 +42,25 @@ export class SecurePeer {
         }
     }
     /**
+     * JS 侧摘要校验（isDigestAllowed）通过后调用：把 pending 会话晋升进
+     * 共享会话表并绑定 msg3 已证明的设备公钥，此后才算 authenticated
+     * （可加解密、可 export_state）。摘要失败时 JS 直接丢弃本连接，
+     * pending 随对象释放，旧会话与绑定原样保留。
+     */
+    confirm_authenticated() {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.securepeer_confirm_authenticated(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            if (r1) {
+                throw takeObject(r0);
+            }
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
      * 使用 EasyTier 分代流量密钥解密节点直达服务器的数据包。
      * 节点间转发包必须绕过此方法并保持原始密文。
      * @param {Uint8Array} packet

@@ -106,7 +106,7 @@ export function buildConfig(env) {
     serverPeerId: int(env, 'SERVER_PEER_ID', 4294967294) >>> 0,
     serverNetworkName,
     serverHostname: str(env, 'SERVER_HOSTNAME', 'easytier-cf-relay'),
-    serverVersionStr: str(env, 'SERVER_VERSION_STR', 'easytier-cf-relay/2.0.0-personal.1'),
+    serverVersionStr: str(env, 'SERVER_VERSION_STR', 'easytier-cf-relay/2.0.0-personal.2'),
     // ---- EasyTier Secure Mode（SharedNode / 共享节点身份）----
     // 中继不持有网络密钥：ALLOWED_NETWORKS = [{"network_name","digest_hex"}]
     // 按 Secret 注入；白名单按「网络名 + 摘要」双校验（msg1 查名、msg3 查摘要）。
@@ -994,7 +994,8 @@ export class RelayRoom {
   _rejectSecure(ws, logMessage, reason = 'secure handshake rejected', code = WS_CLOSE.UNSUPPORTED) {
     this.counters.secureRejected += 1;
     this.log.warn(logMessage);
-    ws._securePhase = 'closed';
+    // 释放 SecurePeer 丢弃未晋升的 pending 会话，不扰动旧会话与绑定
+    this._releaseSecure(ws);
     this._close(ws, code, reason);
   }
 
@@ -1335,8 +1336,21 @@ export class RelayRoom {
         this.log.warn(
           `secure handshake rejected: digest mismatch network="${auth.networkName}" peer=${auth.peerId} phase=msg3`
         );
-        ws._securePhase = 'closed';
+        // 摘要失败：丢弃 pending 会话（不晋升、不绑定），旧会话原样保留
+        this._releaseSecure(ws);
         this._close(ws, WS_CLOSE.UNSUPPORTED, 'digest mismatch');
+        return;
+      }
+      // 摘要通过后才晋升 pending 会话并绑定设备公钥；失败 fail-closed
+      try {
+        ws._secure.confirmAuthenticated();
+      } catch (e) {
+        this.counters.secureRejected += 1;
+        this.log.error(
+          `secure confirm failed peer=${auth.peerId} network="${auth.networkName}": ${e && e.message ? e.message : e}`
+        );
+        this._releaseSecure(ws);
+        this._close(ws, WS_CLOSE.MALFORMED, 'secure confirm failed');
         return;
       }
       const registered = this._registerHandshakedPeer(ws, {

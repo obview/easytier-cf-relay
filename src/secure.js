@@ -235,6 +235,18 @@ export class SecureSession {
     };
   }
 
+  /**
+   * 摘要校验通过后确认认证：WASM 把 pending 会话晋升进共享会话表并
+   * 绑定设备公钥。摘要失败时不要调用，直接 free() 丢弃 pending。
+   * 旧版 WASM 无此接口时 fail-closed 抛错，绝不静默降级。
+   */
+  confirmAuthenticated() {
+    if (!this.impl || typeof this.impl.confirm_authenticated !== 'function') {
+      throw new Error('wasm confirm_authenticated is missing');
+    }
+    this.impl.confirm_authenticated();
+  }
+
   isAuthenticated() {
     return !!this.impl.is_authenticated();
   }
