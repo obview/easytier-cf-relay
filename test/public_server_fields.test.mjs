@@ -33,7 +33,7 @@ function makePm(extra = {}) {
   });
 }
 
-test('R3/A7/A8/A9/I3-I6: server RoutePeerInfo fields match official public-server/fork context', () => {
+test('R3/A7/A8/A9/I3-I6: server RoutePeerInfo fields match official public-server context', () => {
   const pm = makePm();
   pm.addPeer(GK, A, { readyState: 1 });
   pm.updatePeerInfo(GK, { peerId: A, version: 1 }, null, 'direct');
@@ -103,15 +103,14 @@ test('A12/I11: independent instId/peerRouteId per network group (decoded wire)',
   assert.notEqual(s1.peerRouteId.toString(), s2.peerRouteId.toString());
 });
 
-test('R3/config: room buildConfig defaults keep hostname and secure.4 version, relay responder-only', () => {
+test('R3/config: room buildConfig defaults keep hostname and personal version, relay responder-only', () => {
   const cfg = buildConfig({
     LOCAL_PRIVATE_KEY: KEYPAIR.priv,
     LOCAL_PUBLIC_KEY: KEYPAIR.pub,
     ALLOWED_NETWORKS: JSON.stringify([{ network_name: NETWORK, digest_hex: DIGEST }]),
-    SERVER_VERSION_STR: 'easytier-cf-relay/1.7.0-secure.4',
   });
   assert.equal(cfg.serverHostname, 'easytier-cf-relay');
-  assert.equal(cfg.serverVersionStr, 'easytier-cf-relay/1.7.0-secure.4');
+  assert.equal(cfg.serverVersionStr, 'easytier-cf-relay/2.0.0-personal.1');
   assert.equal(cfg.serverPeerId, SERVER_ID);
   assert.equal(cfg.relayInitiatorEnabled, false);
   assert.equal(cfg.avoidRelayData, true);

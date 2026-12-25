@@ -10,7 +10,7 @@
 - 本仓库对应位置：`wasm/`（`Cargo.toml`、`build.rs`、`src/*.rs`、`protos/*.proto` 来源、
   `LICENSE` 原文保留于 `wasm/LICENSE`）。所有取自该项目的 Rust 源文件均保留原作者
   版权头与 LGPL-3.0 声明。
-- 改编内容（详见 `wasm/src/secure.rs` 文件头与 `REPORT.md`）：
+- 改编内容（详见 `wasm/src/secure.rs` 文件头）：
   - 中继改为 EasyTier 共享节点（SharedNode）身份：`build_msg2` 不接收网络密钥，
     返回 `fg-<client network>` + `role_hint=2` + 无 `secret_proof_32`；
   - `finish_msg3` 不再验证 HMAC 网络密钥证明，改为返回 msg3 的 `secret_digest`
@@ -19,17 +19,18 @@
   - 新增 `export_state()` / `import_state()`（休眠恢复：发送 epoch +1、序号清零，
     保留接收防重放窗口）。
 - 参考（未直接复制代码路径到本仓库）：`src/server.ts` 的握手顺序/直达中继包解密
-  /中继控制包加密/转发包原样透传判定，桥接逻辑已按 EasyTier-Custom 2.7.0-custom-0fefd3bb
+  /中继控制包加密/转发包原样透传判定，桥接逻辑已按官方 EasyTier v2.7.2
   语义移植到 `src/room.js` + `src/secure.js`。
 
 ## 2. EasyTier（上游）及其协议定义
 
 - 项目：https://github.com/EasyTier/EasyTier （LGPL-3.0）
-- 本仓库 `wasm/protos/{peer_rpc,common,error,annotations}.proto` 来自魔改版
-  `EasyTier-Custom 2.7.0-custom-0fefd3bb` 的 `easytier-proto/proto/`（上游 EasyTier
-  proto 的衍生版本），用于 Rust/WASM 与 `src/proto_gen.js`（pbjs 静态生成）的协议对齐。
-- 协议行为（Noise XX、PeerSession Create/Sync/Join、SecureDatagram 密钥派生/防重放、
-  OSPF/PeerCenter RPC 等）均以 EasyTier / EasyTier-Custom 源码语义为准。
+- 本仓库 `wasm/protos/{peer_rpc,common,error,annotations}.proto` 来自官方
+  `EasyTier/EasyTier` tag `v2.7.2` 的 `easytier-proto/proto/`，
+  用于 Rust/WASM 与 `src/proto_gen.js`（pbjs 静态生成）的协议对齐。
+- 协议行为（Noise XX、encrypted-root-v1、PeerSession Create/Sync/Join、
+  SecureDatagram 密钥派生/防重放、OSPF/PeerCenter RPC 等）
+  均以官方 EasyTier v2.7.2 源码语义为准。
 
 ## 3. 其他依赖
 
