@@ -601,7 +601,6 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   const newEntries = [];
   let oversized = 0;
   let capped = 0;
-  const ROUTE_ADD_AGGREGATE_THRESHOLD = 16;
   for (let i = 0; i < items.length; i++) {
     const info = items[i];
     if (typeof info.peerId === 'number') {
@@ -645,7 +644,7 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   if (hasNew) pm.bumpAllConnVersions(groupKey);
 
   // 官方语义：存下并转发设备上报的真实连接行（connBitmap / connPeerList
-  // 两种格式，魔改版 update_conn_info 双支持）。旧实现忽略该字段、自己编
+  // 两种格式，官方 update_conn_info 双支持）。旧实现忽略该字段、自己编
   // 星形表，导致真实拓扑断流、没连中继的设备被黑洞。
   const connRows = connParsed.rows;
   const connChanged = pm.updateConnInfo(groupKey, connRows, sourcePeerId);
@@ -656,16 +655,6 @@ async function handleSyncRouteInfo(ctx, ws, header, rpcPacket, innerBody) {
   const { missingPeerIds, missingConnPeerIds } = pm.collectMissingPeerIds(
     groupKey, session, connRows
   );
-  if (newEntries.length > ROUTE_ADD_AGGREGATE_THRESHOLD) {
-    pm._emit({
-      kind: 'routes-add-batch', groupKey, count: newEntries.length, reporter: sourcePeerId,
-      direct: newEntries.filter((e) => e.source === 'direct').length,
-    });
-  } else {
-    for (const e of newEntries) {
-      pm._emit({ kind: 'route-add', groupKey, peerId: e.peerId, source: e.source });
-    }
-  }
   if (oversized > 0) {
     ctx.log.warn(
       `drop ${oversized} oversized route info entries (> ${ctx.config.maxRouteInfoBytes ?? MAX_ROUTE_INFO_BYTES}B) from=${sourcePeerId}`

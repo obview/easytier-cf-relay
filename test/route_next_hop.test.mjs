@@ -91,7 +91,6 @@ async function makeRoomWithTopology() {
   const state = new FakeState();
   const room = new RelayRoom(state, env);
   await room._initPromise;
-  await room._ensureAuditInit();
   const wsA = new FakeWs(); const wsB = new FakeWs();
   state.acceptWebSocket(wsA); state.acceptWebSocket(wsB);
   assert.equal(room._registerHandshakedPeer(wsA, {

@@ -53,7 +53,6 @@ const BASE_ENV = {
 async function newRoom(state, extra = {}) {
   const room = new RelayRoom(state, { ...BASE_ENV, ...extra });
   await room._initPromise;
-  await room._ensureAuditInit();
   return room;
 }
 function register(room, state, ws, peerId) {

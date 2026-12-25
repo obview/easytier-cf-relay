@@ -21,18 +21,14 @@ import {
   SERVER_FEATURES, LIVENESS_ECHO_FEATURE,
   ROUTE_INFO_TTL_MS, ROUTE_INFO_UNREACHABLE_MS, ROUTE_INFO_RESTORE_GRACE_MS, GROUP_AUTO_DELETE_MS,
   MAX_SYNC_ITEMS, MAX_ROUTE_INFO_BYTES, MAX_ROUTES_PER_GROUP, MAX_DIRECT_PEERS_REPORT,
-  FULL_RESYNC_COOLDOWN_MS, MAX_NETWORK_NAME_BYTES, WS_CLOSE, KV_WRITE_DAILY_BUDGET,
+  FULL_RESYNC_COOLDOWN_MS, MAX_NETWORK_NAME_BYTES, WS_CLOSE,
   RPC_MERGER_TTL_MS,
-  SHED_ACTIVATE_RATIO, SHED_RESUME_RATIO, SHED_CHECK_MS,
-  AUTO_BLACKLIST_KILLS, AUTO_BLACKLIST_WINDOW_MS, AUTO_BLACKLIST_WINDOW_MAX_IPS,
-  ROOM_HEADER_INTERNAL,
 } from './constants.js';
 import { parseHeader, buildPacket, bumpForward, payloadOf } from './packet.js';
 import { encodeWindowReport, decodeWindowReport, EMPTY_TRAFFIC_REPORT } from './bandwidth.js';
 import {
   PeerManager, resolveGroupKey, sessionWireIsInitiator, UPDATE_PEER_INFO_PERIOD_MS,
 } from './peer_manager.js';
-import { AuditStore, utcDayStamp } from './audit.js';
 import {
   protoTypes, buildRpcRequest, encodeRoutePush, handleRpcRequest, handleRpcResponse,
 } from './rpc.js';
@@ -47,53 +43,13 @@ import {
 
 const WS_OPEN = 1;
 const STATE_KEY = 'room_state';
-/** v1.7 D5：kill 日计数持久化键（UTC 日重置，挂 flush/alarm 节奏） */
-const KILLS_KEY = 'kills_today';
-/** v1.7 A5：无凭证自计数持久化键（UTC 日重置；有凭证部署不使用但仍持久化，开销可忽略） */
-const SELF_COUNT_KEY = 'self_count';
 const BOOT_KEY = 'room_boot';
 const ATTACH_SYNC_INTERVAL_MS = 5000;
 const RETRY_AFTER_SEC = '60'; // 403/429 响应建议客户端退避时长（秒）
 
-// 账号级真实额度（v1.6.0 A6）：GraphQL Analytics API 查询结果的 DO storage 缓存
-const QUOTA_CACHE_KEY = 'quota_cache';
-const QUOTA_CACHE_MS = 5 * 60_000;   // 成功结果缓存 5 分钟（防管理页 30s 自动刷新打爆 API）
-const QUOTA_FAIL_CACHE_MS = 60_000;  // 失败结果缓存 1 分钟（避免高频重试）
-const FREE_DAILY_REQUESTS = 100_000; // Workers 免费计划每日请求额度
-
-// Analytics Engine 趋势（v1.6.0 A5/D2）：打点与查询结果的缓存
-const AE_DOT_INTERVAL_MS = 60_000;   // 每 ≥60s 一个数据点（空闲退避时随 alarm 变稀疏）
-const TRENDS_CACHE_MS = 5 * 60_000;  // AE SQL 查询结果缓存
-const TRENDS_BUCKET_SEC = { '24h': 900, '7d': 3600 }; // 24h→15min 桶（96 点）、7d→1h 桶（168 点）
-
 function str(env, key, def) {
   const v = env && env[key];
   return v === undefined || v === null || v === '' ? def : String(v);
-}
-
-/**
- * 房间 id 解析（v1.7 A3 自 index.js 收口到本模块：审计 KV 键房间段与 DO 命名
- * 必须同源——单一事实源在 room.js，Worker 入口 import 复用，零循环依赖）。
- * 优先级：Header > Query 参数 > env 默认值。
- * v1.7 复核修复：统一 trim + 长度上限（KV 键 512 字节约束）——空/超长/纯空白
- * 值回落默认，避免「Worker 用 ' ' 建 DO、审计段却归一成 global」的错位。
- */
-export function resolveRoomId(request, url, env) {
-  const pick = (v) => {
-    const s = String(v ?? '').trim();
-    return s && s.length <= 128 ? s : '';
-  };
-  const headerName = str(env, 'ROOM_HEADER', '');
-  if (headerName) {
-    const v = pick(request.headers.get(headerName));
-    if (v) return v;
-  }
-  const queryName = str(env, 'ROOM_QUERY', '');
-  if (queryName) {
-    const v = pick(url.searchParams.get(queryName));
-    if (v) return v;
-  }
-  return pick(str(env, 'ROOM_ID', 'global')) || 'global';
 }
 
 function bool(env, key, def) {
@@ -142,26 +98,6 @@ export function buildConfig(env) {
       'REQUIRE_SECURE_MODE=1 但未配置 LOCAL_PRIVATE_KEY/LOCAL_PUBLIC_KEY：所有 WebSocket 升级将被拒绝（503，fail-closed）'
     );
   }
-  let networkSecrets = null;
-  const raw = str(env, 'NETWORK_SECRETS', '');
-  if (raw) {
-    try {
-      networkSecrets = JSON.parse(raw);
-      if (!networkSecrets || typeof networkSecrets !== 'object' || Array.isArray(networkSecrets)) {
-        networkSecrets = null;
-        warnings.push('NETWORK_SECRETS 不是 JSON 对象，已忽略：网络密钥校验不生效');
-      }
-    } catch {
-      networkSecrets = null;
-      warnings.push('NETWORK_SECRETS 不是合法 JSON（解析失败），已忽略：网络密钥校验不生效');
-    }
-  }
-  // 趋势 SQL 的 AE 数据集名（须与 [[analytics_engine_datasets]] 的 dataset 一致；
-  // AE 绑定无法在运行时读取自身 dataset 名，wrangler 未写 dataset 时默认取 Worker 名）。
-  // 仅允许字母数字与 - _，非法值回退默认，防止拼坏 SQL
-  const aeDataset = /^[A-Za-z0-9_-]+$/.test(str(env, 'AE_DATASET', ''))
-    ? str(env, 'AE_DATASET', '')
-    : 'easytier-cf-relay';
   return {
     // 官方语义：设备只跟编号最小（或 NoPAT/OpenInternet）的邻居同步路由，
     // PeerCenter 也选最小编号（public server 已被排除）。旧值 10000001
@@ -170,7 +106,7 @@ export function buildConfig(env) {
     serverPeerId: int(env, 'SERVER_PEER_ID', 4294967294) >>> 0,
     serverNetworkName,
     serverHostname: str(env, 'SERVER_HOSTNAME', 'easytier-cf-relay'),
-    serverVersionStr: str(env, 'SERVER_VERSION_STR', 'easytier-cf-relay/1.7.0-secure.7'),
+    serverVersionStr: str(env, 'SERVER_VERSION_STR', 'easytier-cf-relay/2.0.0-personal.1'),
     // ---- EasyTier Secure Mode（SharedNode / 共享节点身份）----
     // 中继不持有网络密钥：ALLOWED_NETWORKS = [{"network_name","digest_hex"}]
     // 按 Secret 注入；白名单按「网络名 + 摘要」双校验（msg1 查名、msg3 查摘要）。
@@ -182,10 +118,6 @@ export function buildConfig(env) {
     devForceRehydrate,
     // 仅 dev 生效的时钟缩放倍数（生产恒 1；见 buildConfig 顶部注释）
     devClockScale,
-    // 房间 id 的 env 级默认（v1.7 A3）：DO 命名由 index.js resolveRoomId 解析
-    // （Header > Query > 此值）；本值还决定审计 KV 键的房间段。未分片部署恒为
-    // 'global'（ROOM_HEADER/QUERY 未配置时 resolveRoomId 也落到此值，两处同源）。
-    roomId: str(env, 'ROOM_ID', 'global'),
     avoidRelayData: bool(env, 'AVOID_RELAY_DATA', true),
     relayData: bool(env, 'RELAY_DATA', true),
     // Step 6 / REVIEW R2：中继默认只当响应方（responder），不主动作为 initiator
@@ -219,7 +151,6 @@ export function buildConfig(env) {
     sweepIdleIntervalMs: intOrZero(env, 'SWEEP_IDLE_INTERVAL_MS', 300_000),
     strictDigest: bool(env, 'STRICT_DIGEST', true),
     logLevel: str(env, 'LOG_LEVEL', 'info'),
-    networkSecrets,
     // 幽灵节点老化（官方 clear_expired_peer 语义，见 constants.js 注释）
     // 中继自身 RoutePeerInfo 周期 bump（官方 UPDATE_PEER_INFO_PERIOD=3600s）。
     // 固定用常数（仅随 DEV_CLOCK_SCALE 缩放）：不对外暴露 env，避免误配成
@@ -242,26 +173,6 @@ export function buildConfig(env) {
     maxDirectPeersReport: intOrZero(env, 'MAX_DIRECT_PEERS_REPORT', MAX_DIRECT_PEERS_REPORT),
     fullResyncCooldownMs: intOrZero(env, 'FULL_RESYNC_COOLDOWN_MS', FULL_RESYNC_COOLDOWN_MS),
     maxNetworkNameBytes: intOrZero(env, 'MAX_NETWORK_NAME_BYTES', MAX_NETWORK_NAME_BYTES),
-    // ---- KV 审计（记录 / 黑名单）----
-    recordFlushMs: int(env, 'RECORD_FLUSH_MS', 600_000),
-    recordDefaultLimit: int(env, 'RECORD_DEFAULT_LIMIT', 100),
-    blacklistLimit: int(env, 'BLACKLIST_LIMIT', 1000),
-    adminAudit: bool(env, 'ADMIN_AUDIT', true), // 硬设置：管理端审计不可由管理页关闭
-    adminAuditLimit: int(env, 'ADMIN_AUDIT_LIMIT', 200),
-    // 审计数据最小化（v1.6.0 C4）：
-    // - AUDIT_IP_MASK：记录内客户端 IP 打码（1.2.x.x / IPv6 前 4 组），
-    //   仅影响记录展示，黑名单/踢人/边缘拦截仍用完整 IP；0 = 关闭（默认）
-    auditIpMask: bool(env, 'AUDIT_IP_MASK', false),
-    // - AUDIT_RETENTION_DAYS：记录留存天数，alarm 每小时清理一次过期记录
-    //   （admin 硬审计豁免）；0 = 不限（默认）
-    auditRetentionDays: intOrZero(env, 'AUDIT_RETENTION_DAYS', 0),
-    // ---- 账号级真实额度（v1.6.0 A6，全部可选：不配置则管理页回退自观测估算）----
-    cfAccountId: str(env, 'CF_ACCOUNT_ID', ''),
-    // CF_API_TOKEN 必须 wrangler secret put（最小权限 Account Analytics: Read），
-    // 绝不写入 toml 明文、绝不下发浏览器/日志/审计
-    cfApiToken: str(env, 'CF_API_TOKEN', ''),
-    cfScriptName: str(env, 'CF_SCRIPT_NAME', 'easytier-cf-relay'),
-    aeDataset,
     warnings,
   };
 }
@@ -300,27 +211,10 @@ export class RelayRoom {
     }
     this.pm = new PeerManager(this.config);
     this.pm.onWarn = (msg) => this.log.warn(msg);
-    // KV 审计：记录（每类一条 KV 键，v1.7 A3 起带房间段）+ 黑名单（每类一条 KV 键）
-    this.audit = new AuditStore({
-      kv: env && env.AUDIT_KV ? env.AUDIT_KV : null,
-      storage: state.storage,
-      flushMs: this.config.recordFlushMs,
-      defaultLimit: this.config.recordDefaultLimit,
-      blacklistLimit: this.config.blacklistLimit,
-      adminAudit: this.config.adminAudit,
-      adminAuditLimit: this.config.adminAuditLimit,
-      ipMask: this.config.auditIpMask,
-      retentionDays: this.config.auditRetentionDays,
-      roomId: this.config.roomId,
-      log: this.log,
-    });
     this.types = protoTypes();
     this.counters = {
       msgsIn: 0, msgsOut: 0, bytesIn: 0, bytesOut: 0,
       forwards: 0, connsTotal: 0, errors: 0, forgeries: 0,
-      // 黑名单拦截次数（v1.3.0：拒绝不再逐条写记录，改由计数器观测；
-      // 边缘层【Worker 入口】拒绝的连接不会到达 DO，不在此计数）
-      blRejected: 0,
       // 单 IP 并发上限拦截次数（v1.4.1，DO 升级层口径）
       ipLimited: 0,
       // 单连接速率限制断开次数（v1.5，DO 层口径）
@@ -356,20 +250,6 @@ export class RelayRoom {
       squatSuspect: 0,
       // 落盘降级次数（超预算丢 raw / 裁剪条目）
       flushDegraded: 0,
-      // ---- 额度韧性可观测（v1.7 A4/C5/D5，全部内存计数零写入开销）----
-      // KV 镜像写失败次数（按失败批内键数计；配额/网络异常时增长，失败键下轮重试）
-      kvWriteFailed: 0,
-      // KV 写日预算跳过键次（KV_WRITE_DAILY_BUDGET=900 耗尽时按牺牲序跳低优 rec 键）
-      kvWriteBudgetSkipped: 0,
-      // 今日 kill 计数（DO 口径：4008 速率限流断开 + DO 层黑名单握手拒绝；
-      // 边缘层 403 不经过 DO 不计数；UTC 日重置，DO storage 持久化随 DO 重启保留）
-      killsToday: 0,
-      // RPC 分片重组完成次数（v1.7 B9：官方客户端大 RPC 自动切片，本端收齐重组）
-      rpcPieceMerged: 0,
-      // RPC 分片校验拒绝/超预算/超限淘汰次数（v1.7 B9：total_pieces 越界等畸形分片流）
-      rpcPieceDropped: 0,
-      // 限流违规自动临时拉黑次数（v1.7 C4：观察窗触发 blacklistAdd socket 类）
-      autoBlacklisted: 0,
       // 转发放行次数（v1.7 B10：from ≠ 连接身份且被声称身份非直连——官方多跳
       // 转发语义；确证伪造走 forgeries，本计数只记合法转发放行）
       forwardedFrom: 0,
@@ -387,9 +267,6 @@ export class RelayRoom {
     };
     // 仅 dev：暂停中继加密发送（由 /__dev/secure-send + 回环请求设置；生产恒 false）
     this._devPauseSecureSend = false;
-    // v1.7 D5：AuditStore 上报 KV 写失败/预算跳过到宿主计数器
-    // （audit 先于 counters 构造，构造后补挂引用）
-    this.audit.counters = this.counters;
     this.startedAt = Date.now();
     this._dirty = false;
     this._dirtySeq = 0;
@@ -398,23 +275,6 @@ export class RelayRoom {
     this._storageFlushAt = 0;
     // v1.7 B9：RPC 分片重组在途事务表（官方 PacketMerger；经 _rpcCtx 供 rpc 层读写）
     this.rpcMerger = new Map();
-    // v1.7 D5：kill 日计数持久化锚点 / v1.7 C5：黑名单降级重试节流锚点
-    this._killsDirty = false;
-    this._killsDate = null;
-    this._lastBlReloadAt = 0;
-    // v1.7 A3：审计 init 惰性化锚点——audit.init()（KV 恢复读键）必须在房间段
-    // 就位后执行：fetch() 先解析房间（setRoomId）再触发本 promise；
-    // 构造期的 _init 不再直接 init 审计（alarm 等无请求路径的 flush 对未初始化
-    // 审计是自然 no-op：_kvDirty/_storageDirty 均为空）。
-    this._auditInitPromise = null;
-    // v1.7 A5：额度 shed 检查锚点（15 分钟门控）+ 无凭证自计数（UTC 日重置，
-    // killsToday 同款持久化三件套；多 isolate 有误差——宁误 shed，管理页可手动清除）
-    this._lastShedCheckAt = 0;
-    this._selfCount = { date: utcDayStamp(), msgs: 0, conns: 0, alarms: 0 };
-    this._selfCountDirty = false;
-    // v1.7 C4：限流违规观察窗（ip -> 4008 断开时间戳数组；10 分钟滑动窗，
-    // DO 内存不持久化——DO 重启清窗可接受，自动拉黑本身持久于黑名单）
-    this._killWindow = new Map();
     this._initPromise = this._init().catch((e) => {
       this.log.error(`init failed: ${e && e.stack || e}`);
     });
@@ -463,83 +323,8 @@ export class RelayRoom {
     } catch (e) {
       this.log.warn(`load boot time failed: ${e.message}`);
     }
-    // 4) 审计存储初始化已惰性化（v1.7 A3）——audit.init() 由 _ensureAuditInit()
-    //    在房间段就位（fetch 解析房间之后）触发；PeerManager 事件挂接不依赖它。
-    // v1.7 D5：kill 日计数恢复（UTC 日重置；DO 重启不丢当日计数）
-    this._killsDate = utcDayStamp();
-    try {
-      const k = await this.state.storage.get(KILLS_KEY);
-      if (k && k.date === this._killsDate && Number(k.count) >= 0) {
-        this.counters.killsToday = Number(k.count);
-      }
-    } catch { /* 恢复失败按 0 起算 */ }
-    // v1.7 A5：无凭证自计数恢复（UTC 日重置；DO 重启不丢当日粗估）
-    try {
-      const sc = await this.state.storage.get(SELF_COUNT_KEY);
-      if (sc && sc.date === utcDayStamp()
-        && Number.isFinite(sc.msgs) && Number.isFinite(sc.conns) && Number.isFinite(sc.alarms)) {
-        this._selfCount = { date: sc.date, msgs: Number(sc.msgs), conns: Number(sc.conns), alarms: Number(sc.alarms) };
-      }
-    } catch { /* 恢复失败按 0 起算 */ }
-    this.pm.onEvent = (ev) => this._onPmEvent(ev);
     // 5) 确保清扫 alarm 存在
     await this._ensureAlarm();
-  }
-
-  /**
-   * v1.7 A3：审计初始化（惰性、单次）——KV 恢复读键以「调用时刻的房间段」为准，
-   * 因此必须在 fetch() 解析房间（audit.setRoomId）之后调用。构造期不再直接
-   * init，避免分片部署（ROOM_HEADER/QUERY）在房间未知时从默认房间键恢复。
-   */
-  async _ensureAuditInit() {
-    if (!this._auditInitPromise) {
-      this._auditInitPromise = this.audit.init().catch((e) => {
-        this.log.warn(`audit init failed: ${e && e.message}`);
-      });
-    }
-    await this._auditInitPromise;
-  }
-
-  /** PeerManager 事件 → KV 审计记录 */
-  _onPmEvent(ev) {
-    if (!ev || !ev.kind) return;
-    switch (ev.kind) {
-      case 'routes-add-batch':
-        // 审计记录按帧聚合（额度保护）：单帧新增条目过多时合并为一条记录，
-        // 防洪泛帧挤爆 routes 记录环（100 条/类）——正常小帧仍逐条记录（route-add）
-        this.audit.record('routes', {
-          event: 'add-batch', groupKey: ev.groupKey, count: ev.count,
-          ...(ev.reporter != null ? { reporter: ev.reporter } : {}),
-        });
-        break;
-      case 'route-add':
-        this.audit.record('routes', {
-          event: 'add', groupKey: ev.groupKey, peerId: ev.peerId,
-          source: ev.source, ...(ev.replaced ? { replaced: ev.replaced } : {}),
-        });
-        break;
-      case 'route-remove':
-        this.audit.record('routes', {
-          event: 'remove', groupKey: ev.groupKey, peerId: ev.peerId, reason: ev.reason,
-        });
-        break;
-      case 'group-remove':
-        this.audit.record('groups', {
-          event: 'delete', groupKey: ev.groupKey, networkName: ev.networkName,
-          cause: ev.cause, routeInfos: ev.routeInfos,
-        });
-        break;
-      case 'pc-report':
-        this.audit.record('peercenter', { event: 'add', groupKey: ev.groupKey, peerId: ev.peerId });
-        break;
-      case 'pc-remove':
-        this.audit.record('peercenter', {
-          event: 'remove', groupKey: ev.groupKey, peerId: ev.peerId, cause: ev.cause,
-        });
-        break;
-      default:
-        break;
-    }
   }
 
   async _ensureAlarm() {
@@ -558,155 +343,17 @@ export class RelayRoom {
   // -------------------------------------------------------------------
 
   async fetch(request) {
-    // v1.7 A3：房间段先于一切审计操作就位——resolveRoomId 与 Worker 入口同源
-    // （Header > Query > env ROOM_ID），未分片部署两处恒同值（setRoomId 幂等）；
-    // 分片部署由此保证 audit.init()（KV 恢复读键）落在正确房间的键上。
-    const url = new URL(request.url);
-    // v1.7 复核修复：内部端点（仅 Worker 鉴权后转发；Upgrade+内部路径组合另有
-    // 404 守卫，客户端不可直达）采信 Worker 注入的房间头——否则分片部署的
-    // 内部请求无房间线索，DO 会回退 env 默认房间并跨房间写审计键；
-    // WS 升级路径忽略该头（客户端可伪造，须走 resolveRoomId 的 Header/Query 规则）
-    const internalRoom = url.pathname.startsWith('/internal/')
-      ? String(request.headers.get(ROOM_HEADER_INTERNAL) || '').trim()
-      : '';
-    this.audit.setRoomId(internalRoom || resolveRoomId(request, url, this.env));
     await this._initPromise;
-    await this._ensureAuditInit();
+    const url = new URL(request.url);
     const path = url.pathname;
 
-    // v1.4.1 安全修复：内部端点只接受 index.js 鉴权后的改写转发（无 Upgrade 头）。
+    // 安全守卫：内部端点（仅 dev 演练）只接受 Worker 入口改写转发（无 Upgrade 头）。
     // Worker 入口会把带 Upgrade 头的任意路径请求原样转发到 DO——若不拦截，
-    // 攻击者可用「Upgrade: websocket 头 + /internal/* 路径」直达内部端点，
-    // 绕过 ADMIN_TOKEN / METRICS_TOKEN 鉴权（读统计、删记录等）。
+    // 攻击者可用「Upgrade: websocket 头 + /internal/* 路径」直达内部端点。
     if (path.startsWith('/internal/') && request.headers.get('Upgrade') === 'websocket') {
       return new Response('Not found', { status: 404 });
     }
 
-    if (path === '/internal/stats') {
-      return Response.json(this._stats());
-    }
-    // 账号级真实额度（v1.6.0 A6）：仅由管理端 Worker 鉴权后转发调用
-    if (path === '/internal/quota' && request.method === 'GET') {
-      return this._handleQuota();
-    }
-    // AE 趋势（v1.6.0 A5/D2）：?window=24h|7d
-    if (path === '/internal/trends' && request.method === 'GET') {
-      return this._handleTrends(url);
-    }
-    // 以下管理端内部端点仅由 Worker 入口在鉴权后转发调用（DO 无外部直达路径）。
-    // x-admin-ip 为管理员来源 IP（Worker 入口注入），用于管理端审计（登录/操作）。
-    const adminIp = request.headers.get('x-admin-ip') || '';
-    if (path === '/internal/state' && request.method === 'GET') {
-      this.audit.adminTouch(adminIp, 'view');
-      const q = url.searchParams;
-      return Response.json(this._snapshotState({
-        tab: q.get('tab') || 'overview',
-        offset: Number(q.get('offset')) > 0 ? Math.floor(Number(q.get('offset'))) : 0,
-        limit: Number(q.get('limit')) > 0 ? Math.floor(Number(q.get('limit'))) : 50,
-        groupKey: q.get('groupKey') || '',
-      }));
-    }
-    // KV 审计：记录查询（type ∈ groups|peers|routes|peercenter|sockets|digests|admin|all）
-    if (path === '/internal/records' && request.method === 'GET') {
-      this.audit.adminTouch(adminIp, 'view');
-      const q = url.searchParams;
-      const r = this.audit.listRecords(
-        q.get('type') || 'peers',
-        Number(q.get('offset')) > 0 ? Math.floor(Number(q.get('offset'))) : 0,
-        Number(q.get('limit')) > 0 ? Math.floor(Number(q.get('limit'))) : 50
-      );
-      return Response.json({ ok: true, ...r });
-    }
-    // KV 审计：删除记录（admin 类为硬审计不可删；type=all 按 id 跨类型删除）
-    if (path === '/internal/records/delete' && request.method === 'POST') {
-      const body = await this._readBody(request);
-      const r = this.audit.deleteRecords(body.type, body.ids);
-      await this._adminOp(adminIp, 'records-delete', { type: body.type, removed: r.removed || 0 });
-      return Response.json(r);
-    }
-    // KV 审计：记录配置（每类开关 + 上限；admin 类为硬设置不可改）
-    if (path === '/internal/record/config' && request.method === 'GET') {
-      return Response.json({ ok: true, ...this.audit.getConfig() });
-    }
-    if (path === '/internal/record/config' && request.method === 'POST') {
-      const body = await this._readBody(request);
-      const r = this.audit.setConfig(body.types);
-      await this._adminOp(adminIp, 'record-config');
-      return Response.json(r);
-    }
-    // 黑名单：查询（cat ∈ peer|group|digest|socket）
-    if (path === '/internal/blacklist' && request.method === 'GET') {
-      this.audit.adminTouch(adminIp, 'view');
-      const q = url.searchParams;
-      const r = this.audit.listBlacklist(
-        q.get('cat') || 'peer',
-        Number(q.get('offset')) > 0 ? Math.floor(Number(q.get('offset'))) : 0,
-        Number(q.get('limit')) > 0 ? Math.floor(Number(q.get('limit'))) : 50
-      );
-      return Response.json({ ok: true, ...r, counts: this.audit.blacklistCounts() });
-    }
-    // 黑名单：手工添加
-    if (path === '/internal/blacklist/add' && request.method === 'POST') {
-      const body = await this._readBody(request);
-      const r = this.audit.blacklistAdd(body.cat, body.value, { reason: body.reason });
-      await this._adminOp(adminIp, 'blacklist-add', { cat: body.cat, value: body.value });
-      return Response.json(r);
-    }
-    // 黑名单：移除（解除封锁）
-    if (path === '/internal/blacklist/delete' && request.method === 'POST') {
-      const body = await this._readBody(request);
-      const r = this.audit.blacklistRemove(body.cat, body.ids);
-      // v1.7 C4：socket 类解除拉黑 → 清该 IP 的限流违规观察窗（解除 = 重新观察，
-      // 否则旧 4008 记录会在下次限流时立即触发二次自动拉黑）
-      if (body.cat === 'socket' && Array.isArray(r.values)) {
-        for (const v of r.values) this._killWindow.delete(String(v));
-      }
-      await this._adminOp(adminIp, 'blacklist-remove', { cat: body.cat, removed: r.removed || 0 });
-      return Response.json(r);
-    }
-    // 额度 shed 手动清除（v1.7 A5）：清除 KV 标记 + 复位当日自计数
-    //（不复位则下一轮 15 分钟检查立即重新激活——管理员清除即明确接受风险）
-    if (path === '/internal/shed/clear' && request.method === 'POST') {
-      const changed = await this.audit.setShedFlag(false);
-      this._selfCount = { date: utcDayStamp(), msgs: 0, conns: 0, alarms: 0 };
-      this._selfCountDirty = true;
-      this.log.warn(`quota shed manually cleared by admin (was ${changed ? 'active' : 'inactive'})`);
-      await this._adminOp(adminIp, 'shed-clear', {});
-      return Response.json({ ok: true, changed });
-    }
-    if (path === '/internal/group/delete' && request.method === 'POST') {
-      const body = await this._readBody(request);
-      // _deleteGroups 为 async（需落盘），必须 await，否则 Promise 被序列化为 {}
-      return Response.json(await this._deleteGroups(body, adminIp));
-    }
-    if (path === '/internal/peer/kick' && request.method === 'POST') {
-      const body = await this._readBody(request);
-      const r = this._kickPeers(body);
-      await this._adminOp(adminIp, 'peer-kick', { kicked: (r.kicked || []).length });
-      return Response.json(r);
-    }
-    if (path === '/internal/route/delete' && request.method === 'POST') {
-      const body = await this._readBody(request);
-      const r = this._deleteRouteInfos(body);
-      await this._adminOp(adminIp, 'route-delete', { removed: (r.removed || []).length });
-      return Response.json(r);
-    }
-    if (path === '/internal/digest/delete' && request.method === 'POST') {
-      const body = await this._readBody(request);
-      return Response.json(await this._deleteDigests(body, adminIp));
-    }
-    if (path === '/internal/peercenter/delete' && request.method === 'POST') {
-      const body = await this._readBody(request);
-      const r = this._deletePeerCenter(body);
-      await this._adminOp(adminIp, 'peercenter-delete', { removed: (r.removed || []).length });
-      return Response.json(r);
-    }
-    if (path === '/internal/socket/close' && request.method === 'POST') {
-      const body = await this._readBody(request);
-      const r = this._closeSockets(body);
-      await this._adminOp(adminIp, 'socket-close', { closed: (r.closed || []).length });
-      return Response.json(r);
-    }
     // 仅 dev：强制丢弃内存 SecurePeer/房间状态并按 attachment + DO storage 重建
     // （用于本地模拟 Hibernation 唤醒；Worker 入口已限制仅回环 + env 开关 + 内部头）。
     if (path === '/internal/dev/rehydrate' && request.method === 'POST') {
@@ -757,27 +404,11 @@ export class RelayRoom {
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response('Expected WebSocket upgrade', { status: 400 });
     }
-    // 客户端 IP（黑名单 socket 类拦截 + 审计记录）。
-    // 注：配置了 AUDIT_KV 时，Worker 入口已先做过边缘层 socket 黑名单拦截
-    //（KV 直读，不唤醒 DO）；此处为权威兜底（KV 最终一致窗口内的新拉黑 IP）。
     const clientIp = request.headers.get('CF-Connecting-IP') || '';
-    if (clientIp) {
-      const bl = this.audit.checkAccess({ ip: clientIp });
-      if (bl.blocked) {
-        // v1.3.0：拒绝不写入 peers 记录（被拉黑客户端会不断重连，逐条记录
-        // 会刷爆记录列表并徒增写入额度），只计数 + 打日志
-        this.counters.blRejected += 1;
-        this.log.warn(`connection rejected (ip blacklist): ip=${clientIp}`);
-        return new Response('Forbidden', {
-          status: 403,
-          headers: { 'retry-after': RETRY_AFTER_SEC }, // 建议客户端退避重试
-        });
-      }
-    }
     // 房间满拒绝统一在握手层（4029）：升级层无法识别「同 peerId 重连顶替」，
     // 若在此 429 会把已有节点的重连恢复也一并挡死（v1.5 修复）；握手层有
-    // 顶替豁免，且黑名单/握手超时/速率限制在升级前已兜住滥用。
-    // 单 IP 并发连接上限（v1.4.1）：与黑名单不同，这是事前限流——
+    // 顶替豁免，且握手超时/速率限制在升级前已兜住滥用。
+    // 单 IP 并发连接上限（v1.4.1）：事前限流——
     // 攻击者无需触发任何警报即可用普通握手占满房间，此检查补上该缺口。
     if (this.config.maxConnsPerIp > 0 && clientIp) {
       let same = 0;
@@ -794,17 +425,6 @@ export class RelayRoom {
           headers: { 'retry-after': RETRY_AFTER_SEC },
         });
       }
-    }
-
-    // v1.7 A5：额度 shed——DO 层兜底拒绝新升级（边缘层 KV 标记未生效/未绑定
-    // AUDIT_KV 时由此拦截）。与 per-IP 429 同形态零指纹；已建立的 Hibernation
-    // 会话不走本路径（不吃 Worker 请求额度，存量 mesh 跑到当日复位）。
-    if (this.audit.shedActive) {
-      this.log.warn('connection rejected (quota shed active)');
-      return new Response('Too many requests', {
-        status: 429,
-        headers: { 'retry-after': '300' },
-      });
     }
 
     // Secure Mode：每条连接一个独立 SecurePeer（Noise XX 握手态 + 会话密码学态）。
@@ -844,7 +464,7 @@ export class RelayRoom {
     this.state.acceptWebSocket(ws);
     const now = Date.now();
     this._socketSeq = (this._socketSeq || 0) + 1;
-    ws._socketId = this._socketSeq; // 管理端连接列表的操作标识（DO 生命周期内唯一）
+    ws._socketId = this._socketSeq; // 连接标识（DO 生命周期内唯一）
     ws._peerId = null;
     ws._groupKey = null;
     ws._networkName = null;
@@ -873,10 +493,6 @@ export class RelayRoom {
     ws._restoreClosed = false;
     this._saveAttachment(ws, now);
     this.counters.connsTotal += 1;
-    this._selfCountInc('conns'); // v1.7 A5：无凭证自计数（升级接受 = 1 个 DO 请求）
-    this.audit.record('sockets', {
-      event: 'open', socketId: ws._socketId, ...(ws._clientIp ? { ip: ws._clientIp } : {}),
-    });
     this.log.info(`socket accepted (total conns=${this.counters.connsTotal})`);
   }
 
@@ -1128,9 +744,6 @@ export class RelayRoom {
 
   async webSocketMessage(ws, message) {
     await this._initPromise;
-    // v1.7 A3：Hibernation 唤醒可能不经过 fetch（DO 代际首个消息）——审计
-    // 惰性 init 在此兜底（房间段为构造期默认值；分片部署建议仅用 ROOM_ID）
-    await this._ensureAuditInit();
     let buf;
     if (message instanceof ArrayBuffer) {
       buf = new Uint8Array(message);
@@ -1149,7 +762,6 @@ export class RelayRoom {
     const now = Date.now();
     this._touch(ws, now);
     this.counters.msgsIn += 1;
-    this._selfCountInc('msgs'); // v1.7 A5：无凭证自计数（入站消息 20:1 折算请求）
     this.counters.bytesIn += buf.length;
 
     // 单连接消息速率限制（v1.5，事前限流）：固定 1s 窗口计数，持续超限断开。
@@ -1167,8 +779,6 @@ export class RelayRoom {
         if (ws._rateKilled) return;
         ws._rateKilled = true;
         this.counters.rateLimited += 1;
-        this._killInc();
-        this._noteRateLimitKill(ws._clientIp); // v1.7 C4：观察窗记录 + 阈值自动拉黑
         this.log.warn(
           `rate limit exceeded: peer=${ws._peerId} count=${ws._rateCount}/${this.config.msgRateLimitPerSec}/s`
         );
@@ -1232,7 +842,7 @@ export class RelayRoom {
     //    转发形态（drop forged rpc ×63，conn_peer 6 连接、claims 9+ PeerId）
     //    即此类，v1.4.2 的无差别校验把子节点密集网络的 RPC 全部丢弃。
     //    残余暴露面 = 非直连身份可被同组连接冒名（与官方语义等同，端到端加密
-    //    在客户端层；收紧路径 NETWORK_SECRETS / secure mode——技术文档安全边界）。
+    //    在客户端层；收紧路径 secure mode——技术文档安全边界）。
     if (header.packetType === PacketType.RpcReq || header.packetType === PacketType.RpcResp) {
       if (ws._peerId == null) return;
       // v1.7 复核修复：本地会话态 RPC 路径同步补冒充中继自身 / 非法 from 的硬拒
@@ -1330,11 +940,6 @@ export class RelayRoom {
 
   async webSocketClose(ws, code, reason, wasClean) {
     await this._initPromise;
-    // v1.7 复核修复：close/error 可能是一个 DO 代际的首个事件（Hibernation 驱逐
-    // 后无 fetch）——必须先完成审计 init（KV/storage 恢复），否则 record() 置脏
-    // 后 flush 会用未恢复的空快照覆盖 audit_state 与 KV 镜像
-    await this._ensureAuditInit();
-    this._auditSocketClose(ws, code);
     this._noteSecureAbort(ws, code, reason, 'close');
     await this._cleanupPeer(ws, 'close');
     this._releaseSecure(ws);
@@ -1342,11 +947,6 @@ export class RelayRoom {
 
   async webSocketError(ws) {
     await this._initPromise;
-    await this._ensureAuditInit(); // v1.7 复核修复：同 webSocketClose
-    this.audit.record('sockets', {
-      event: 'error', socketId: ws._socketId ?? null, peerId: ws._peerId ?? null,
-      ...(ws._clientIp ? { ip: ws._clientIp } : {}),
-    });
     this._noteSecureAbort(ws, null, 'error', 'error');
     await this._cleanupPeer(ws, 'error');
     this._releaseSecure(ws);
@@ -1364,13 +964,6 @@ export class RelayRoom {
       `(client may have rejected relay pinned public key or aborted Noise handshake)`
     );
     ws._securePhase = 'closed';
-  }
-
-  _auditSocketClose(ws, code) {
-    this.audit.record('sockets', {
-      event: 'close', socketId: ws._socketId ?? null, peerId: ws._peerId ?? null,
-      ...(ws._clientIp ? { ip: ws._clientIp } : {}), code,
-    });
   }
 
   /** 释放 SecurePeer WASM 资源（幂等） */
@@ -1659,7 +1252,7 @@ export class RelayRoom {
       this._forward(ws, header, buf, { identityVerified: true });
       return;
     }
-    // RpcReq/RpcResp（端到端）、Quic/Relay/Foreign 及魔改版新增类型 18/19/22/23/24：
+    // RpcReq/RpcResp（端到端）、Quic/Relay/Foreign 及非官方类型 18/19/22/23/24：
     // 原样转发（_forward 内递增 forward_counter 并附着 liveness echo）
     this._forward(ws, header, buf, { identityVerified: true });
   }
@@ -1694,20 +1287,6 @@ export class RelayRoom {
           ws,
           `secure handshake rejected: client network equals relay network name network="${info.networkName}" peer=${info.peerId} phase=${phase}`,
           'network name conflict'
-        );
-        return;
-      }
-      // 黑名单提前拦截（IP/peer/group；完整摘要校验在 msg3 后补 digest 类）
-      const bl = this.audit.checkAccess({
-        ip: ws._clientIp || undefined, peerId: info.peerId, networkName: info.networkName,
-      });
-      if (bl.blocked) {
-        this.counters.blRejected += 1;
-        this._rejectSecure(
-          ws,
-          `secure handshake rejected (blacklist:${bl.cat}) network="${info.networkName}" peer=${info.peerId}`,
-          'blacklisted',
-          WS_CLOSE.BLACKLISTED
         );
         return;
       }
@@ -1756,11 +1335,6 @@ export class RelayRoom {
         this.log.warn(
           `secure handshake rejected: digest mismatch network="${auth.networkName}" peer=${auth.peerId} phase=msg3`
         );
-        this.audit.recordSquatSuspect({
-          networkName: auth.networkName,
-          digest: auth.secretDigestHex.slice(0, 16),
-          ...(ws._clientIp ? { ip: ws._clientIp } : {}),
-        });
         ws._securePhase = 'closed';
         this._close(ws, WS_CLOSE.UNSUPPORTED, 'digest mismatch');
         return;
@@ -1900,29 +1474,11 @@ export class RelayRoom {
 
   /**
    * 握手完成后的统一注册路径（旧版明文握手与 Secure Mode msg3 共用）：
-   * 黑名单（含 digest 粒度）→ 分组解析（networkName:digestHex）→ 房间/分组上限
-   * → 同 peerId 顶替 → 注册 → 审计记录 → attachment 保存。
+   * 分组解析（networkName:digestHex）→ 房间/分组上限
+   * → 同 peerId 顶替 → 注册 → attachment 保存。
    * 返回 true 表示注册成功；false 表示已拒绝/关闭连接。
    */
   _registerHandshakedPeer(ws, { peerId, networkName, digestHex }) {
-    // 黑名单拦截：peerId / 网络名（group / digest 两类；digest 类 v1.4.2 起
-    // 支持完整「网络名:摘要」粒度）
-    {
-      const bl = this.audit.checkAccess({
-        ip: ws._clientIp || undefined, peerId, networkName, digestHex,
-      });
-      if (bl.blocked) {
-        this.counters.blRejected += 1;
-        this._killInc();
-        this.log.warn(
-          `handshake rejected (blacklist:${bl.cat}) network="${networkName}" ` +
-          `peer=${peerId} phase=register value=${bl.value}`
-        );
-        this._close(ws, WS_CLOSE.BLACKLISTED, 'blacklisted');
-        return false;
-      }
-    }
-
     const digestRegisteredBefore = this.pm.digestRegistry.get(networkName);
     const groupExisted = this.pm.groups.has(`${networkName}:${digestHex}`);
     const resolved = resolveGroupKey(this.config, this.pm.digestRegistry, networkName, digestHex);
@@ -1931,11 +1487,6 @@ export class RelayRoom {
         `handshake rejected: digest mismatch network="${networkName}" peer=${peerId} phase=register`
       );
       this.counters.squatSuspect += 1;
-      this.audit.recordSquatSuspect({
-        networkName,
-        digest: digestHex.slice(0, 16),
-        ...(ws._clientIp ? { ip: ws._clientIp } : {}),
-      });
       this._close(ws, WS_CLOSE.UNSUPPORTED, 'digest mismatch');
       return false;
     }
@@ -2015,17 +1566,6 @@ export class RelayRoom {
     }
     this._markDirty();
 
-    // 审计记录：节点加入 / 分组创建 / 摘要注册
-    this.audit.record('peers', {
-      event: isReplace ? 'replace' : 'join', groupKey, networkName, peerId,
-      ...(ws._clientIp ? { ip: ws._clientIp } : {}),
-    });
-    if (!groupExisted) {
-      this.audit.record('groups', { event: 'create', groupKey, networkName });
-    }
-    if (!digestRegisteredBefore && this.pm.digestRegistry.get(networkName) === digestHex) {
-      this.audit.record('digests', { event: 'register', networkName, digest: digestHex.slice(0, 16) });
-    }
     return true;
   }
 
@@ -2291,10 +1831,6 @@ export class RelayRoom {
     ws._groupKey = null;
     const removed = this.pm.removePeer(groupKey, peerId);
     if (removed) {
-      this.audit.record('peers', {
-        event: 'leave', groupKey, networkName, peerId, cause,
-        ...(ws._clientIp ? { ip: ws._clientIp } : {}),
-      });
       this._markDirty();
       // 断线 refresh 过的时间基线（removePeer）随既有 alarm 立即落盘
       this._routeDirty = true;
@@ -2583,127 +2119,11 @@ export class RelayRoom {
   // Alarm：清扫 + 持久化
   // -------------------------------------------------------------------
 
-  /**
-   * v1.7 D5：kill 日计数（DO 口径）+1——UTC 日惰性重置，持久化挂 flush/alarm
-   * 节奏（非逐次）。计数点：速率限流 4008 断开 + DO 层黑名单握手拒绝；
-   * 边缘层 403 拒绝不经过 DO，不在此计数（与 blRejected 同口径边界）。
-   */
-  _killInc() {
-    const today = utcDayStamp();
-    if (this._killsDate !== today) {
-      this._killsDate = today;
-      this.counters.killsToday = 0;
-    }
-    this.counters.killsToday += 1;
-    this._killsDirty = true;
-  }
-
-  /**
-   * v1.7 C4：限流违规观察窗（单 IP 10 分钟滑动窗，DO 内存）——4008 断开即记录；
-   * 窗内 ≥ AUTO_BLACKLIST_KILLS 次 → 自动对肇事 IP 拉黑（blacklistAdd socket 类，
-   * reason 前缀 'auto rate-limit'，管理页黑名单可见、可一键解除）。
-   * - 口径：仅统计 4008 速率限流断开（规划原文「4008/403」收窄——4013/403 命中者
-   *   已在黑名单，无循环可言，计入窗口无增益；评估结论见规划文档 C4）；
-   * - KV 写限幅评估结论：无需独立限幅器——自动路径走既有 10 分钟 flush 节奏
-   *   （bl:socket ≤6 写/小时，天然满足 ≤30/小时）+ A4 日预算封顶；
-   * - 解除拉黑时清窗（/internal/blacklist/delete 路由）= 给该 IP 重新观察的机会。
-   */
-  _noteRateLimitKill(ip) {
-    if (!ip) return; // 本地 dev 无 CF-Connecting-IP / 极端环境缺头：不观察
-    const now = Date.now();
-    let arr = this._killWindow.get(ip);
-    if (!arr) {
-      if (this._killWindow.size >= AUTO_BLACKLIST_WINDOW_MAX_IPS) {
-        const oldest = this._killWindow.keys().next().value;
-        this._killWindow.delete(oldest); // FIFO 驱逐最旧 IP（防轮换 IP 撑爆内存）
-      }
-      arr = [];
-      this._killWindow.set(ip, arr);
-    }
-    while (arr.length && now - arr[0] > AUTO_BLACKLIST_WINDOW_MS) arr.shift(); // 滑动窗修剪
-    arr.push(now);
-    if (arr.length < AUTO_BLACKLIST_KILLS) return;
-    // 触发自动拉黑（blacklistAdd 幂等：已存在条目只刷新 ts/reason）
-    const r = this.audit.blacklistAdd('socket', ip, {
-      reason: `auto rate-limit: ${arr.length} kills/${AUTO_BLACKLIST_WINDOW_MS / 60_000}min`,
-    });
-    if (r && r.ok) {
-      this.counters.autoBlacklisted += 1;
-      this.log.warn(
-        `auto rate-limit blacklist: ip=${ip} kills=${arr.length}/${AUTO_BLACKLIST_KILLS} `
-        + `in ${AUTO_BLACKLIST_WINDOW_MS / 60_000}min${r.existed ? ' (refreshed)' : ''}`
-      );
-      arr.length = 0; // 拉黑后清窗（后续拒绝发生在升级/握手层，不再计入 4008 窗）
-    }
-  }
-
-  /**
-   * v1.7 A5：无凭证自计数增量（UTC 日惰性重置，killsToday 同款）。
-   * 口径 = 前端估算卡同款公式（msgsIn/20 + conns + alarms，20:1 入站消息折算），
-   * 多 isolate 有误差——宁误 shed（当日复位即恢复、管理页可手动清除）不漏 shed。
-   */
-  _selfCountInc(field) {
-    const today = utcDayStamp();
-    if (this._selfCount.date !== today) {
-      this._selfCount = { date: today, msgs: 0, conns: 0, alarms: 0 };
-    }
-    this._selfCount[field] += 1;
-    this._selfCountDirty = true;
-  }
-
-  /** v1.7 A5：无凭证自计数粗估（当日已用请求数估算；有凭证部署不使用本路径） */
-  _selfEstimate() {
-    const today = utcDayStamp();
-    if (this._selfCount.date !== today) {
-      this._selfCount = { date: today, msgs: 0, conns: 0, alarms: 0 };
-      return 0;
-    }
-    return Math.ceil(this._selfCount.msgs / 20) + this._selfCount.conns + this._selfCount.alarms;
-  }
-
-  /**
-   * v1.7 A5：额度 shed 检查（alarm 内 15 分钟门控调用）。
-   * 有凭证（CF_ACCOUNT_ID + CF_API_TOKEN）→ GraphQL 账号当日真实用量
-   * （复用额度卡链路 _fetchQuota，出站调用不吃入站请求额度）；
-   * 无凭证 → DO 自计数粗估（_selfEstimate）。
-   * 滞回：≥90% 激活、<85% 清除；查询失败/形状异常不动作（不误清也不误激活）。
-   */
-  async _checkQuotaShed() {
-    // v1.7 复核修复：shed 键 KV 写失败后的幂等重试（每轮检查一次，非脏零开销）
-    await this.audit.retryShedKvIfDirty();
-    const account = this.config.cfAccountId;
-    const token = this.config.cfApiToken;
-    let usage = null;
-    if (account && token) {
-      const r = await this._fetchQuota(account, token, Date.now());
-      // v1.7 复核修复：阈值口径只用 requests 单维——errors 是 requests 的子集
-      // （再加一次属重复计数）、subrequests 不是 Workers 10 万请求配额的维度；
-      // 三者相加会让阈值提前约一倍触发。subrequests/errors 仍在额度卡展示。
-      if (r && r.source === 'cloudflare') usage = Number(r.requests) || 0;
-    } else {
-      usage = this._selfEstimate();
-    }
-    if (usage == null) return;
-    const limit = FREE_DAILY_REQUESTS;
-    if (!this.audit.shedActive && usage >= limit * SHED_ACTIVATE_RATIO) {
-      await this.audit.setShedFlag(true);
-      this.log.warn(`quota shed ACTIVATED: usage=${usage}/${limit} (>=${SHED_ACTIVATE_RATIO * 100}%) — new connections rejected until usage drops or UTC reset`);
-    } else if (this.audit.shedActive && usage < limit * SHED_RESUME_RATIO) {
-      await this.audit.setShedFlag(false);
-      this.log.info(`quota shed cleared: usage=${usage}/${limit} (<${SHED_RESUME_RATIO * 100}%)`);
-    }
-  }
-
   async alarm() {
     await this._initPromise;
-    // v1.7 复核修复：alarm 可能是 DO 代际的首个事件（持久化闹钟唤醒、无 fetch）——
-    // 审计必须在任何 record/flush 之前完成恢复，否则快照会被未初始化数据覆盖
-    await this._ensureAuditInit();
     const now = Date.now();
     const cfg = this.config;
-    this.counters.alarmCount = (this.counters.alarmCount || 0) + 1; // v1.5 额度估算用
-    this._selfCountInc('alarms'); // v1.7 A5：无凭证自计数（alarm 每次 = 1 个 DO 请求）
-    this._maybeWriteDot(now); // v1.6 A5：AE 趋势打点（≥60s 一次，未绑定 AE 静默跳过）
+    this.counters.alarmCount = (this.counters.alarmCount || 0) + 1;
     // 在线（已认证活连接）设备的 RoutePeerInfo 接收时间基线随既有 alarm
     // 刷新并落盘（≥10s 节流；不新增唤醒）。保证 DO 被驱逐后 storage 里的
     // 基线仍然新鲜，不会在设备重连前被 90s/3660s 层误删（REPORT §15）。
@@ -2894,59 +2314,6 @@ export class RelayRoom {
       await this._flushState();
     }
 
-    // 留存清理（v1.6.0 C4）：至多每小时一次，按 AUDIT_RETENTION_DAYS 删过期记录
-    if (cfg.auditRetentionDays > 0 && now - (this._lastPruneAt || 0) >= 3_600_000) {
-      this._lastPruneAt = now;
-      const pruned = this.audit.pruneExpired(now);
-      if (pruned > 0) this.log.info(`audit retention pruned ${pruned} records (> ${cfg.auditRetentionDays}d)`);
-    }
-
-    // KV 审计刷盘：DO storage 脏即写；KV 镜像按 RECORD_FLUSH_MS 节流
-    if (this.audit.isDirty()) {
-      await this.audit.flush(now);
-    }
-
-    // v1.7 C5：黑名单降级恢复——init 时 KV 恢复失败则按 60s 节流重试
-    //（成功即清除降级态；仅降级态存在，读配额 ≤5,760/天，评估见规划 §3 补录）
-    if (this.audit.blDegraded && now - this._lastBlReloadAt >= 60_000) {
-      this._lastBlReloadAt = now;
-      await this.audit.reloadBlacklists();
-    }
-
-    // v1.7 A5：额度 shed 检查（15 分钟门控，≤96 次/天；有凭证走 GraphQL 账号用量，
-    // 无凭证回退自计数粗估——评估见规划 §3「额度影响评估补录」）
-    if (now - (this._lastShedCheckAt || 0) >= SHED_CHECK_MS) {
-      this._lastShedCheckAt = now;
-      try {
-        await this._checkQuotaShed();
-      } catch (e) {
-        this.log.warn(`quota shed check failed: ${e && e.message}`);
-      }
-    }
-
-    // v1.7 D5：kill 日计数持久化（UTC 日重置；挂 flush/alarm 节奏，非逐次）
-    if (this._killsDirty) {
-      try {
-        await this.state.storage.put(KILLS_KEY, {
-          date: this._killsDate || utcDayStamp(),
-          count: this.counters.killsToday,
-        });
-        this._killsDirty = false;
-      } catch (e) {
-        this.log.warn(`persist kills today failed: ${e.message}`);
-      }
-    }
-
-    // v1.7 A5：无凭证自计数持久化（同 killsToday 节奏；storage 不计请求数）
-    if (this._selfCountDirty) {
-      try {
-        await this.state.storage.put(SELF_COUNT_KEY, this._selfCount);
-        this._selfCountDirty = false;
-      } catch (e) {
-        this.log.warn(`persist self count failed: ${e.message}`);
-      }
-    }
-
     // v1.7 B9：RPC 重组事务 TTL 扫描（官方 server 10s 同款；feed 路径另有懒扫兜底）
     for (const [k, e] of this.rpcMerger) {
       if (now - e.lastAt > RPC_MERGER_TTL_MS) this.rpcMerger.delete(k);
@@ -2965,7 +2332,7 @@ export class RelayRoom {
    * 自适应 alarm 排程（v1.4.0）：返回距下次 alarm 的毫秒数。
    * - 有连接：min(sweepIntervalMs, 最早的 socket 事件时刻)，事件 =
    *   未握手超时截止 / 探活触发 / 空闲超时截止（探活先于空闲超时发生）；
-   * - 无连接但有脏数据/审计待刷：sweepIntervalMs（尽快走完清扫落盘路径）；
+   * - 无连接但有脏数据：sweepIntervalMs（尽快走完清扫落盘路径）；
    * - 完全空闲：sweepIdleIntervalMs（0 则退回 sweepIntervalMs）。
    * 下限 1000ms：防止事件截止时刻密集导致的秒级连环唤醒。
    */
@@ -2989,9 +2356,7 @@ export class RelayRoom {
     if (earliest !== Infinity) {
       return Math.max(1_000, Math.min(cfg.sweepIntervalMs, earliest - now));
     }
-    // v1.7 复核修复：用 hasFlushableDirty——A4 预算跳过键（等待次日）不应把
-    // 空闲房间从 idle 退避拉回 15s 节奏（否则 5,760 请求/天，抵消 A4/A5 目的）
-    if (this._dirty || this.audit.hasFlushableDirty()) return cfg.sweepIntervalMs;
+    if (this._dirty) return cfg.sweepIntervalMs;
     const idle = cfg.sweepIdleIntervalMs > 0 ? cfg.sweepIdleIntervalMs : cfg.sweepIntervalMs;
     return idle;
   }
@@ -3266,706 +2631,4 @@ export class RelayRoom {
     }
   }
 
-  // -------------------------------------------------------------------
-  // 管理端操作（由 Worker 入口鉴权后经 /internal/* 调用）
-  // -------------------------------------------------------------------
-
-  /**
-   * /internal/state 与 /internal/stats 共用的配置视图。
-   * 白名单式输出——cfApiToken 等敏感项绝不进入（cfAccountId 亦不列出）。
-   */
-  _configView() {
-    const c = this.config;
-    return {
-      // —— 既有对外字段（顺序与语义保持不变）——
-      serverHostname: c.serverHostname,
-      serverVersionStr: c.serverVersionStr,
-      serverNetworkName: c.serverNetworkName,
-      avoidRelayData: c.avoidRelayData,
-      relayData: c.relayData,
-      relayInitiatorEnabled: c.relayInitiatorEnabled,
-      relayInitiatorKeepaliveMs: c.relayInitiatorKeepaliveMs,
-      strictDigest: c.strictDigest,
-      // Secure Mode（不暴露任何密钥/摘要，仅展示开关与白名单条目数）
-      requireSecureMode: c.requireSecureMode,
-      secureModeConfigured: !!(c.localPrivateKey && c.localPublicKey),
-      allowedNetworkCount: c.allowedNetworks ? c.allowedNetworks.size : 0,
-      devForceRehydrate: c.devForceRehydrate,
-      devClockScale: c.devClockScale,
-      maxPeersPerRoom: c.maxPeersPerRoom,
-      maxPeersPerGroup: c.maxPeersPerGroup,
-      maxConnsPerIp: c.maxConnsPerIp,
-      maxMessageBytes: c.maxMessageBytes,
-      msgRateLimitPerSec: c.msgRateLimitPerSec,
-      handshakeTimeoutMs: c.handshakeTimeoutMs,
-      peerIdleTimeoutMs: c.peerIdleTimeoutMs,
-      serverPingIdleMs: c.serverPingIdleMs,
-      sweepIntervalMs: c.sweepIntervalMs,
-      sweepIdleIntervalMs: c.sweepIdleIntervalMs,
-      digestValidation: !!c.networkSecrets,
-      routeInfoTtlMs: c.routeInfoTtlMs,
-      routeInfoUnreachableMs: c.routeInfoUnreachableMs,
-      routeRestoreGraceMs: c.routeRestoreGraceMs,
-      updatePeerInfoPeriodMs: c.updatePeerInfoPeriodMs,
-      groupAutoDeleteMs: c.groupAutoDeleteMs,
-      // 资源滥用防线
-      maxSyncItems: c.maxSyncItems,
-      maxRouteInfoBytes: c.maxRouteInfoBytes,
-      maxRoutesPerGroup: c.maxRoutesPerGroup,
-      maxDirectPeersReport: c.maxDirectPeersReport,
-      fullResyncCooldownMs: c.fullResyncCooldownMs,
-      // —— v1.6.2 补齐：协议与运维参数此前不可见 ——
-      maxNetworkNameBytes: c.maxNetworkNameBytes,
-      recordFlushMs: c.recordFlushMs,
-      recordDefaultLimit: c.recordDefaultLimit,
-      blacklistLimit: c.blacklistLimit,
-      adminAudit: c.adminAudit,
-      adminAuditLimit: c.adminAuditLimit,
-      auditIpMask: c.auditIpMask,
-      auditRetentionDays: c.auditRetentionDays,
-      cfScriptName: c.cfScriptName,
-      aeDataset: c.aeDataset,
-    };
-  }
-
-  /** 管理端操作收尾：审计记录 + 强制刷盘（管理操作低频，每次 1 次 KV 写） */
-  async _adminOp(adminIp, action, meta = {}) {
-    this.audit.adminTouch(adminIp, 'op', { action, ...meta });
-    await this.audit.flush(Date.now(), { forceKv: true });
-  }
-
-  /**
-   * 分页状态快照（管理端按 tab 拉取；sockets tab 由本层处理，其余委托 pm）。
-   * params: {tab, offset, limit, groupKey}
-   */
-  _snapshotState(params = {}) {
-    const tab = String(params.tab || 'overview');
-    const offset = Number.isInteger(params.offset) && params.offset > 0 ? params.offset : 0;
-    const limit = Number.isInteger(params.limit) && params.limit > 0
-      ? Math.min(200, params.limit) : 50;
-
-    let snap;
-    if (tab === 'sockets') {
-      const items = [];
-      for (const ws of this.state.getWebSockets()) {
-        items.push({
-          socketId: ws._socketId ?? null,
-          peerId: ws._peerId ?? null,
-          groupKey: ws._groupKey ?? null,
-          handshaked: ws._peerId != null,
-          connectedAt: ws._connectedAt ?? null,
-          lastSeen: this._getLastSeen(ws),
-          ...(ws._clientIp ? { ip: ws._clientIp } : {}),
-        });
-      }
-      items.sort((a, b) => (b.connectedAt || 0) - (a.connectedAt || 0));
-      snap = {
-        tab,
-        total: items.length,
-        offset,
-        limit,
-        items: items.slice(offset, offset + limit),
-        stats: this._socketCounts(),
-      };
-    } else {
-      snap = this.pm.snapshotState({
-        tab,
-        offset,
-        limit,
-        groupKey: params.groupKey,
-        getLastSeen: (ws) => this._getLastSeen(ws),
-      });
-    }
-    // 总览补充：连接列表统计（侧边栏计数）+ 审计（记录/黑名单）概览
-    if (tab === 'overview') {
-      snap.stats = snap.stats || {};
-      snap.stats.sockets = this._socketCounts();
-      snap.stats.audit = {
-        records: this.audit._counts(),
-        blacklist: this.audit.blacklistCounts(),
-        kvEnabled: !!this.audit.kv,
-        // v1.7 复核修复：A4 预算视图补齐——管理页统计卡读 s.audit.kvBudget，
-        // 此前只有 /internal/stats 的 _stats() 提供，/api/state 缺字段导致
-        // 页面恒显示 fallback 值（0/900）
-        kvBudget: { ...this.audit.kvBudget, budget: KV_WRITE_DAILY_BUDGET },
-      };
-    }
-    return {
-      ok: true,
-      ...snap,
-      startedAt: this.startedAt,
-      uptimeSec: Math.floor((Date.now() - this.startedAt) / 1000),
-      serverPeerId: this.config.serverPeerId,
-      counters: this.counters,
-      // v1.7 复核修复：C5/D5/A5 降级态数据源补齐（管理页统计卡与 shed 横幅读
-      // s.blDegraded / s.shed；此前只在 _stats()/prometheus 提供）
-      blDegraded: !!this.audit.blDegraded,
-      shed: this.audit.shedActive === true,
-      config: this._configView(),
-    };
-  }
-
-  /**
-   * 删除分组（管理端，支持批量）：断开组内全部连接、清除路由/会话数据，
-   * 并在无同网络兄弟分组时删除摘要注册表条目。
-   * 网络名同时进入黑名单 group 类（该网络的后续握手将被拒绝，可在黑名单页解除）。
-   * body: {groupKey} | {groupKeys:[]} | {networkName} | {all:true}
-   */
-  async _deleteGroups(body, adminIp = '') {
-    const targets = [];
-    if (body && Array.isArray(body.groupKeys)) {
-      for (const raw of body.groupKeys) {
-        const gk = String(raw);
-        if (this.pm.groups.has(gk) && !targets.includes(gk)) targets.push(gk);
-      }
-    } else if (body && body.all === true) {
-      for (const gk of this.pm.groups.keys()) targets.push(gk);
-    } else if (body && body.groupKey) {
-      const gk = String(body.groupKey);
-      if (this.pm.groups.has(gk)) targets.push(gk);
-    } else if (body && body.networkName) {
-      const name = String(body.networkName);
-      for (const gk of this.pm.groups.keys()) {
-        const g = this.pm.groups.get(gk);
-        if ((g.networkName || gk.slice(0, gk.lastIndexOf(':'))) === name) targets.push(gk);
-      }
-    } else {
-      return { ok: false, error: 'groupKey / groupKeys / networkName / all required' };
-    }
-
-    const deleted = [];
-    for (const gk of targets) {
-      const info = this.pm.clearGroup(gk);
-      let closed = 0;
-      for (const ws of this.state.getWebSockets()) {
-        if (ws._groupKey === gk) {
-          await this._cleanupPeer(ws, 'group-deleted');
-          this._close(ws, WS_CLOSE.GROUP_DELETED, 'group deleted');
-          closed += 1;
-        }
-      }
-      // 黑名单（digest 类，v1.4.2 安全加固）：拉黑「网络名+摘要」完整粒度——
-      // 被删分组对应的抢占者摘要被精确拦截，同网络其它摘要（正主）不受影响；
-      // 原先拉黑纯网络名会让管理员操作反而封锁合法用户。
-      this.audit.blacklistAdd('digest', gk, {
-        reason: 'group deleted by admin', networkName: info.networkName,
-      });
-      deleted.push({ groupKey: gk, networkName: info.networkName, closedPeers: closed });
-      this.log.info(`admin: group deleted key=${gk} network=${info.networkName} closed=${closed}`);
-    }
-    if (deleted.length) {
-      this._dirty = true;
-      await this._flushState();
-    }
-    await this._adminOp(adminIp, 'group-delete', { count: deleted.length });
-    return { ok: true, deleted };
-  }
-
-  /**
-   * 踢出节点（管理端，支持批量）：关闭连接并广播路由更新。
-   * body: {groupKey, peerId} | {peers: [{groupKey, peerId}]}
-   */
-  _kickPeers(body) {
-    const kicks = [];
-    if (body && Array.isArray(body.peers)) {
-      for (const p of body.peers) {
-        if (p && p.groupKey) kicks.push({ groupKey: String(p.groupKey), peerId: Number(p.peerId) });
-      }
-    } else if (body && body.groupKey) {
-      kicks.push({ groupKey: String(body.groupKey), peerId: Number(body.peerId) });
-    }
-    if (!kicks.length) {
-      return { ok: false, error: 'peers (array) or groupKey+peerId required' };
-    }
-    const kicked = [];
-    const notFound = [];
-    for (const { groupKey, peerId } of kicks) {
-      if (!Number.isInteger(peerId) || peerId <= 0) continue;
-      const ws = this.pm.getPeer(groupKey, peerId);
-      if (!ws) { notFound.push({ groupKey, peerId }); continue; }
-      this._cleanupPeer(ws, 'kicked');
-      this._close(ws, WS_CLOSE.KICKED, 'kicked');
-      // 黑名单（peer 类）：该 PeerId 后续握手被拒
-      this.audit.blacklistAdd('peer', peerId, { reason: 'kicked by admin', groupKey });
-      kicked.push({ groupKey, peerId });
-      this.log.info(`admin: kicked peer=${peerId} group=${groupKey}`);
-    }
-    return { ok: true, kicked, notFound };
-  }
-
-  /**
-   * 删除路由条目（管理端，支持批量）：body: {groupKey, peerIds:[]}
-   */
-  _deleteRouteInfos(body) {
-    const groupKey = String((body && body.groupKey) || '');
-    const peerIds = Array.isArray(body && body.peerIds) ? body.peerIds : [];
-    if (!groupKey || !peerIds.length) {
-      return { ok: false, error: 'groupKey and peerIds required' };
-    }
-    const r = this.pm.clearRouteInfos(groupKey, peerIds);
-    if (r.ok && r.removed.length) {
-      this._markDirty();
-      this._broadcast(groupKey, null);
-      this.log.info(`admin: route infos deleted group=${groupKey} peers=[${r.removed.join(',')}]`);
-    }
-    return r;
-  }
-
-  /**
-   * 删除摘要注册项（管理端，支持批量）：body: {networkNames:[]}
-   * 同时清除使用该摘要的分组（关闭其连接）。
-   * 网络名同时进入黑名单 digest 类（该网络名的后续握手被拒）。
-   */
-  async _deleteDigests(body, adminIp = '') {
-    const networkNames = Array.isArray(body && body.networkNames)
-      ? body.networkNames.map(String)
-      : (body && body.networkName ? [String(body.networkName)] : []);
-    if (!networkNames.length) {
-      return { ok: false, error: 'networkNames required' };
-    }
-    const r = this.pm.deleteDigests(networkNames);
-    // 黑名单（digest 类，v1.4.2 安全加固）：按被删注册的完整「网络名:摘要」
-    // 粒度拉黑——被删的抢占者摘要被拦截，同网络其它摘要不受影响
-    //（本操作用于解锁抢占，拉黑整个网络名会连正主一并封锁）。
-    for (const x of r.results || []) {
-      if (!x.existed) continue;
-      this.audit.blacklistAdd('digest', `${x.networkName}:${x.digest}`, {
-        reason: 'digest deleted by admin', networkName: x.networkName,
-      });
-    }
-    // 关闭被清除分组内的连接（分组已删，按 socket 的 groupKey 匹配）
-    let closedTotal = 0;
-    const clearedGroupKeys = new Set(
-      (r.results || []).filter((x) => x.existed).map((x) => `${x.networkName}:${x.digest}`)
-    );
-    if (clearedGroupKeys.size > 0) {
-      for (const ws of this.state.getWebSockets()) {
-        if (ws._groupKey == null || !clearedGroupKeys.has(ws._groupKey)) continue;
-        await this._cleanupPeer(ws, 'digest-deleted');
-        this._close(ws, WS_CLOSE.DIGEST_DELETED, 'digest deleted');
-        closedTotal += 1;
-      }
-    }
-    if (closedTotal > 0 || (r.results || []).some((x) => x.existed)) {
-      this._dirty = true;
-      await this._flushState();
-      this.log.info(`admin: digests deleted names=[${networkNames.join(',')}] closed=${closedTotal}`);
-    }
-    await this._adminOp(adminIp, 'digest-delete', { count: networkNames.length });
-    return { ok: true, ...r, closedPeers: closedTotal };
-  }
-
-  /**
-   * 删除 PeerCenter 互联表条目（管理端，支持批量）：body: {groupKey, peerIds:[]}
-   */
-  _deletePeerCenter(body) {
-    const groupKey = String((body && body.groupKey) || '');
-    const peerIds = Array.isArray(body && body.peerIds) ? body.peerIds : [];
-    if (!groupKey || !peerIds.length) {
-      return { ok: false, error: 'groupKey and peerIds required' };
-    }
-    const r = this.pm.clearPeerCenter(groupKey, peerIds);
-    if (r.ok && r.removed.length) {
-      this._markDirty();
-      this.log.info(`admin: peercenter entries deleted group=${groupKey} peers=[${r.removed.join(',')}]`);
-    }
-    return r;
-  }
-
-  /**
-   * 断开连接（管理端，支持批量）：body: {socketIds:[]}
-   * 已知客户端 IP 同时进入黑名单 socket 类（该 IP 的后续连接被拒）。
-   */
-  _closeSockets(body) {
-    const socketIds = Array.isArray(body && body.socketIds)
-      ? body.socketIds.map(Number).filter((n) => Number.isInteger(n) && n > 0)
-      : [];
-    if (!socketIds.length) {
-      return { ok: false, error: 'socketIds required' };
-    }
-    const wanted = new Set(socketIds);
-    const closed = [];
-    const notFound = [...wanted];
-    for (const ws of this.state.getWebSockets()) {
-      const id = ws._socketId;
-      if (id == null || !wanted.has(id)) continue;
-      // 黑名单（socket 类）：该客户端 IP 的后续连接被拒
-      if (ws._clientIp) {
-        this.audit.blacklistAdd('socket', ws._clientIp, {
-          reason: 'closed by admin', ...(id != null ? { socketId: id } : {}),
-        });
-      }
-      this._cleanupPeer(ws, 'admin-closed');
-      this._close(ws, WS_CLOSE.ADMIN_CLOSED, 'closed by admin');
-      closed.push(id);
-      const idx = notFound.indexOf(id);
-      if (idx >= 0) notFound.splice(idx, 1);
-    }
-    if (closed.length) this.log.info(`admin: sockets closed ids=[${closed.join(',')}]`);
-    return { ok: true, closed, notFound };
-  }
-
-  // -------------------------------------------------------------------
-  // 统计
-  // -------------------------------------------------------------------
-
-  _stats() {
-    const groups = {};
-    for (const [gk, g] of this.pm.groups) {
-      groups[gk] = {
-        networkName: g.networkName || gk.slice(0, gk.lastIndexOf(':')),
-        peers: Array.from(g.peers.keys()),
-        knownInfos: g.infos.size,
-      };
-    }
-    // 连接列表统计（v1.6.0 补齐：此前 JSON 只含 peers/groups 总数）
-    return {
-      ok: true,
-      startedAt: this.startedAt,
-      uptimeSec: Math.floor((Date.now() - this.startedAt) / 1000),
-      serverPeerId: this.config.serverPeerId,
-      totalPeers: this.pm.totalPeers(),
-      groupCount: this.pm.groupCount(),
-      groups,
-      counters: this.counters,
-      sockets: this._socketCounts(),
-      // v1.7 D5：黑名单降级态（prometheus gauge easytier_blacklist_degraded / 总览红显）
-      blDegraded: !!this.audit.blDegraded,
-      // v1.7 A5：额度 shed 激活态（prometheus gauge easytier_shed_active / 总览红显 +
-      // 额度卡横幅；激活期间新连接被 429 拒绝，存量会话不受影响）
-      shed: this.audit.shedActive === true,
-      audit: {
-        kvEnabled: !!this.audit.kv,
-        records: this.audit._counts(),
-        blacklist: this.audit.blacklistCounts(),
-        // v1.7 A4：KV 写日预算用量（date=UTC 日戳 / used=尝试数 / budget=上限）
-        kvBudget: { ...this.audit.kvBudget, budget: KV_WRITE_DAILY_BUDGET },
-      },
-      // v1.6.0：config 对齐管理端白名单（此前仅 6 项，落后多个版本）
-      config: this._configView(),
-    };
-  }
-
-  // -------------------------------------------------------------------
-  // 账号级真实额度（v1.6.0 A6）
-  // -------------------------------------------------------------------
-
-  /**
-   * 额度查询（恒 200，响应恒带 ok:true —— 管理端统一门禁字段，与 /internal/trends
-   * 同约定；前端按 source 渲染三态）：
-   * - unconfigured：未配置 CF_ACCOUNT_ID/CF_API_TOKEN（零配置行为不变）；
-   * - cloudflare：真实数据（DO storage 缓存 5 分钟，失败缓存 1 分钟）；
-   * - unavailable：查询失败（凭证失效/API 变更等），管理页回退估算。
-   * 响应体绝不包含 CF_API_TOKEN（仅聚合计数）。
-   */
-  async _handleQuota() {
-    const account = this.config.cfAccountId;
-    const token = this.config.cfApiToken;
-    if (!account || !token) {
-      return Response.json({ ok: true, source: 'unconfigured', dailyQuota: FREE_DAILY_REQUESTS });
-    }
-    const now = Date.now();
-    try {
-      const cached = await this.state.storage.get(QUOTA_CACHE_KEY);
-      if (cached && typeof cached.fetchedAt === 'number') {
-        const ttl = cached.source === 'cloudflare' ? QUOTA_CACHE_MS : QUOTA_FAIL_CACHE_MS;
-        if (now - cached.fetchedAt < ttl) {
-          return Response.json({ ok: true, ...cached, cached: true });
-        }
-      }
-    } catch { /* 缓存读失败 → 直接查询 */ }
-    const result = await this._fetchQuota(account, token, now);
-    try {
-      await this.state.storage.put(QUOTA_CACHE_KEY, result);
-    } catch { /* 缓存写失败不影响返回 */ }
-    return Response.json({ ok: true, ...result, cached: false });
-  }
-
-  /** 带超时的出站 fetch（额度查询 5s / AE 查询 8s 共用）：超时 abort，调用方负责解析响应 */
-  async _fetchWithTimeout(url, init, timeoutMs) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-    try {
-      return await fetch(url, { ...init, signal: ctrl.signal });
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
-  /** 出站调 Cloudflare GraphQL Analytics API（出站调用不消耗 100k 入站请求额度） */
-  async _fetchQuota(account, token, now) {
-    const untilDate = new Date(now);
-    // 统计窗口：当日 UTC 0 点 → 现在（免费计划额度每日 UTC 0 点重置 = 北京 8 点）
-    const since = new Date(Date.UTC(
-      untilDate.getUTCFullYear(), untilDate.getUTCMonth(), untilDate.getUTCDate()
-    ));
-    // 按小时桶取数（一天至多 24 行）后跨行求和：行数受控，limit 截断不再低估当日请求数；
-    // datetime_leq 为官方 schema 拼写（geq/leq 一对）
-    const query = `query($account: String!, $script: String!, $since: Time!, $until: Time!) {
-      viewer { accounts(filter: { accountTag: $account }) {
-        workersInvocationsAdaptive(
-          limit: 1000,
-          filter: { scriptName: $script, datetime_geq: $since, datetime_leq: $until },
-          orderBy: [datetimeHour_ASC]
-        ) { dimensions { datetimeHour } sum { requests subrequests errors } }
-      } }
-    }`;
-    try {
-      const res = await this._fetchWithTimeout('https://api.cloudflare.com/client/v4/graphql', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          query,
-          variables: {
-            account,
-            script: this.config.cfScriptName,
-            since: since.toISOString(),
-            until: untilDate.toISOString(),
-          },
-        }),
-      }, 5000);
-      const j = await res.json();
-      if (!res.ok || (j.errors && j.errors.length)) {
-        const msg = (j.errors && j.errors[0] && j.errors[0].message) || `HTTP ${res.status}`;
-        return { source: 'unavailable', error: String(msg).slice(0, 200), fetchedAt: now };
-      }
-      const rows = j && j.data && j.data.viewer && j.data.viewer.accounts
-        && j.data.viewer.accounts[0] && j.data.viewer.accounts[0].workersInvocationsAdaptive;
-      if (!Array.isArray(rows)) {
-        return { source: 'unavailable', error: 'unexpected graphql shape', fetchedAt: now };
-      }
-      let requests = 0; let subrequests = 0; let errors = 0;
-      for (const row of rows) {
-        const s = (row && row.sum) || {};
-        requests += Number(s.requests) || 0;
-        subrequests += Number(s.subrequests) || 0;
-        errors += Number(s.errors) || 0;
-      }
-      return {
-        source: 'cloudflare',
-        requests, subrequests, errors,
-        sinceIso: since.toISOString(),
-        untilIso: untilDate.toISOString(),
-        scriptName: this.config.cfScriptName,
-        fetchedAt: now,
-      };
-    } catch (e) {
-      return { source: 'unavailable', error: String((e && e.message) || e).slice(0, 200), fetchedAt: now };
-    }
-  }
-
-  // -------------------------------------------------------------------
-  // Analytics Engine 趋势打点与查询（v1.6.0 A5/D2）
-  // -------------------------------------------------------------------
-
-  /**
-   * alarm 周期打点：每 ≥60s 一个数据点（空闲退避时随 alarm 间隔自然变稀疏）。
-   * 列映射（后续 AE SQL 按列号引用，勿调换顺序）：
-   *   double1 在线节点数 | double2 分组数 | double3 收包累计 | double4 发包累计
-   *   double5 流量累计(字节) | double6 累计连接 | double7 协议错误 | double8 alarm 累计
-   * blob1 服务端版本（低基数）。计数器随 DO 重启归零属预期（趋势按增量/钳零展示）。
-   * 未绑定 AE（env.AE 缺失）时静默跳过——零配置行为不变。
-   */
-  _maybeWriteDot(now) {
-    const ae = this.env && this.env.AE;
-    if (!ae || typeof ae.writeDataPoint !== 'function') return;
-    if (now - (this._lastDotAt || 0) < AE_DOT_INTERVAL_MS) return;
-    this._lastDotAt = now;
-    try {
-      ae.writeDataPoint({
-        indexes: ['relay'],
-        blobs: [this.config.serverVersionStr || ''],
-        doubles: [
-          this.pm.totalPeers(),
-          this.pm.groupCount(),
-          this.counters.msgsIn || 0,
-          this.counters.msgsOut || 0,
-          (this.counters.bytesIn || 0) + (this.counters.bytesOut || 0),
-          this.counters.connsTotal || 0,
-          this.counters.errors || 0,
-          this.counters.alarmCount || 0,
-        ],
-      });
-    } catch (e) {
-      this.log.warn(`ae writeDataPoint failed: ${e && e.message || e}`);
-    }
-  }
-
-  /**
-   * 趋势查询（恒 200，前端按 source 渲染）：
-   * - unconfigured：未绑定 AE 或未配 CF 凭证（reason: ae_not_bound / credentials_missing）；
-   * - ae：返回分桶点列 [{t, peers, msgsPerMin}]。
-   * 首选 SQL 服务端分桶（intDiv/toUInt32）；该查询失败时回退原始点查询 +
-   * 服务端 JS 聚合（AE SQL 方言未文档化全部函数，防御式兼容）。
-   * 结果缓存 5 分钟（防 30s 自动刷新打爆 SQL API）。
-   */
-  async _handleTrends(url) {
-    const ae = this.env && this.env.AE;
-    const account = this.config.cfAccountId;
-    const token = this.config.cfApiToken;
-    if (!ae || !account || !token) {
-      return Response.json({
-        ok: true, source: 'unconfigured',
-        reason: !ae ? 'ae_not_bound' : 'credentials_missing',
-      });
-    }
-    const window = url.searchParams.get('window') === '7d' ? '7d' : '24h';
-    const now = Date.now();
-    const cacheKey = 'trends_cache_' + window;
-    try {
-      const cached = await this.state.storage.get(cacheKey);
-      if (cached && typeof cached.fetchedAt === 'number' && now - cached.fetchedAt < TRENDS_CACHE_MS) {
-        return Response.json({ ...cached, cached: true });
-      }
-    } catch { /* 缓存读失败 → 直接查询 */ }
-    const hours = window === '7d' ? 168 : 24;
-    const bucketSec = TRENDS_BUCKET_SEC[window];
-    let result;
-    try {
-      result = await this._trendsSqlBuckets(account, token, hours, bucketSec, now);
-    } catch (e) {
-      // SQL 分桶查询失败（方言差异/超时等）→ 回退原始点 JS 聚合
-      try {
-        result = await this._trendsRawFallback(account, token, hours, bucketSec, now);
-      } catch (e2) {
-        result = { source: 'unavailable', error: String((e2 && e2.message) || e2).slice(0, 200), fetchedAt: now };
-      }
-    }
-    const payload = { ok: true, window, bucketSec, ...result };
-    try {
-      await this.state.storage.put(cacheKey, payload);
-    } catch { /* 缓存写失败不影响返回 */ }
-    return Response.json(payload);
-  }
-
-  /**
-   * SQL 服务端分桶查询：返回 {source:'ae', points, fetchedAt} 或抛错。
-   * msgsPerMin = 桶内收包累计增量 / 桶长分钟（DO 重启导致负增量钳为 0）。
-   */
-  async _trendsSqlBuckets(account, token, hours, bucketSec, now) {
-    const { rows } = await this._aeSqlTry(token, this._trendsSqlForms(hours, bucketSec, 'buckets'));
-    const points = [];
-    const bucketMs = bucketSec * 1000;
-    for (const r of rows) {
-      // AE JSON 响应按列名取数（data 行对象），与列顺序无关；
-      // UInt64 列可能以字符串给出，Number() 对数字/字符串双兼容
-      const t = (Number(r.bucket) || 0) * 1000;
-      const peers = Number(r.peers) || 0;
-      const delta = Math.max(0, (Number(r.mi1) || 0) - (Number(r.mi0) || 0));
-      points.push({ t, peers: Math.round(peers * 10) / 10, msgsPerMin: Math.round(delta / (bucketMs / 60000)) });
-    }
-    return { source: 'ae', points, fetchedAt: now };
-  }
-
-  /** 回退：原始点查询（≤LIMIT 10000）+ 服务端 JS 分桶聚合 */
-  async _trendsRawFallback(account, token, hours, bucketSec, now) {
-    const { rows } = await this._aeSqlTry(token, this._trendsSqlForms(hours, bucketSec, 'raw'));
-    const buckets = new Map(); // bucketStartMs -> {peerSum, n, mi0, mi1}
-    for (const r of rows) {
-      const t = parseAeTimestamp(r.timestamp);
-      if (!Number.isFinite(t)) continue;
-      const b = Math.floor(t / (bucketSec * 1000)) * bucketSec * 1000;
-      const cur = buckets.get(b) || { peerSum: 0, n: 0, mi0: Infinity, mi1: -Infinity };
-      const peers = Number(r.double1) || 0;
-      const mi = Number(r.double3) || 0;
-      cur.peerSum += peers; cur.n += 1;
-      cur.mi0 = Math.min(cur.mi0, mi);
-      cur.mi1 = Math.max(cur.mi1, mi);
-      buckets.set(b, cur);
-    }
-    const points = [];
-    for (const [t, cur] of buckets) {
-      const delta = Math.max(0, cur.mi1 - cur.mi0);
-      points.push({
-        t,
-        peers: Math.round((cur.peerSum / Math.max(1, cur.n)) * 10) / 10,
-        msgsPerMin: Math.round(delta / (bucketSec / 60)),
-      });
-    }
-    points.sort((a, b) => a.t - b.t);
-    return { source: 'ae', points, fetchedAt: now, fallback: true };
-  }
-
-  /**
-   * AE 查询形态序列（端点 × 方言）：Cloudflare 2026-10 起新增 Analytics SQL API
-   * （POST /client/v4/analytics/sql，schema 限定名 events.analyticsEngine."<名>"，
-   * 含连字符的数据集名用双引号，WAE 数据集须带 accountTag 过滤）；而旧端点
-   * /accounts/<id>/analytics_engine/sql 仍用旧语法——裸名、无任何引号机制，
-   * 连字符数据集名在其语法中无法表达（422 Expected end of statement）。
-   * 按数据集名是否含连字符生成序列并依次尝试，成功形态在内存记忆
-   * （DO 重启后重探测，代价为至多 1 次失败请求/5min 缓存周期）。
-   */
-  _trendsSqlForms(hours, bucketSec, kind) {
-    const acct = this.config.cfAccountId;
-    const ds = this.config.aeDataset;
-    const OLD = `https://api.cloudflare.com/client/v4/accounts/${acct}/analytics_engine/sql`;
-    const NEW = 'https://api.cloudflare.com/client/v4/analytics/sql';
-    const time = `timestamp > NOW() - INTERVAL '${hours}' HOUR`;
-    const tag = `accountTag = '${acct}'`;
-    const dashless = /^[A-Za-z0-9_]+$/.test(ds);
-    const pairs = [];
-    if (kind === 'buckets') {
-      const agg = `intDiv(toUInt32(timestamp), ${bucketSec}) * ${bucketSec} AS bucket, `
-        + `avg(double1) AS peers, min(double3) AS mi0, max(double3) AS mi1`;
-      if (dashless) {
-        pairs.push({ url: OLD, sql: `SELECT ${agg} FROM ${ds} WHERE ${time} GROUP BY bucket ORDER BY bucket ASC FORMAT JSON` });
-      }
-      pairs.push({ url: NEW, sql: `SELECT ${agg} FROM events.analyticsEngine."${ds}" WHERE ${tag} AND ${time} GROUP BY bucket ORDER BY bucket ASC` });
-      if (!dashless) {
-        pairs.push({ url: OLD, sql: `SELECT ${agg} FROM ${ds} WHERE ${time} GROUP BY bucket ORDER BY bucket ASC FORMAT JSON` });
-      }
-    } else {
-      const sel = 'timestamp, double1, double3';
-      if (dashless) {
-        pairs.push({ url: OLD, sql: `SELECT ${sel} FROM ${ds} WHERE ${time} ORDER BY timestamp ASC LIMIT 10000 FORMAT JSON` });
-      }
-      pairs.push({ url: NEW, sql: `SELECT ${sel} FROM events.analyticsEngine."${ds}" WHERE ${tag} AND ${time} ORDER BY timestamp ASC LIMIT 10000` });
-      if (!dashless) {
-        pairs.push({ url: OLD, sql: `SELECT ${sel} FROM ${ds} WHERE ${time} ORDER BY timestamp ASC LIMIT 10000 FORMAT JSON` });
-      }
-    }
-    return pairs;
-  }
-
-  /** 依次尝试形态序列：成功即记忆形态下标并返回 {rows}；全败抛聚合错误（含各形态诊断原文） */
-  async _aeSqlTry(token, forms) {
-    const start = Math.max(0, Math.min(this._trendsFormIdx || 0, forms.length - 1));
-    const errs = [];
-    for (let k = 0; k < forms.length; k++) {
-      const i = (start + k) % forms.length;
-      try {
-        const rows = await this._aeSqlQuery(token, forms[i].url, forms[i].sql);
-        this._trendsFormIdx = i;
-        return { rows };
-      } catch (e) {
-        errs.push(`[${i}] ${e && e.message || e}`);
-      }
-    }
-    throw new Error(`全部 ${forms.length} 个 AE 查询形态失败: ${errs.join(' | ').slice(0, 400)}`);
-  }
-
-  /** 执行 AE SQL 查询并解析 JSON 响应（响应 {meta,data} 或顶层数组，返回 data 行对象，按列名取数） */
-  async _aeSqlQuery(token, url, sql) {
-    const res = await this._fetchWithTimeout(url, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'content-type': 'text/plain' },
-      body: sql,
-    }, 8000);
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new Error(`ae sql HTTP ${res.status}: ${String(body).replace(/\s+/g, ' ').slice(0, 160)}`);
-    }
-    const j = await res.json();
-    if (Array.isArray(j)) return j; // 防御：JSONEachRow 形状（顶层数组）
-    return j && Array.isArray(j.data) ? j.data : [];
-  }
-}
-
-/** AE SQL timestamp 解析：unix 秒数字串或 "YYYY-MM-DD HH:MM:SS"（UTC） */
-export function parseAeTimestamp(s) {
-  const v = String(s ?? '').trim();
-  if (/^\d+$/.test(v)) return Number(v) * 1000;
-  const m = v.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
-  if (!m) return NaN;
-  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
 }

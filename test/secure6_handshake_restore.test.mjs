@@ -57,7 +57,6 @@ function env(extra = {}) {
 async function makeRoom(state, extra = {}) {
   const room = new RelayRoom(state, env(extra));
   await room._initPromise;
-  await room._ensureAuditInit();
   return room;
 }
 

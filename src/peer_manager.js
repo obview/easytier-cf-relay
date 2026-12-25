@@ -21,7 +21,7 @@ import {
   MAX_ROUTES_PER_GROUP, MAX_ROUTE_INFO_BYTES,
 } from './constants.js';
 import { randomU64Long, longToString } from './proto.js';
-import { generateNetworkDigest, bytesToHex, randomBytes } from './siphash.js';
+import { bytesToHex, randomBytes } from './siphash.js';
 function tsFromMs(ms) {
   return { seconds: Long.fromNumber(Math.floor(ms / 1000)), nanos: (ms % 1000) * 1e6 };
 }
@@ -116,18 +116,6 @@ function base64ToBytes(b64) {
 /** 摘要注册表：同名网络不同摘要的处理 */
 export function resolveGroupKey(config, digestRegistry, networkName, digestHex) {
   const name = String(networkName || '');
-  if (config.networkSecrets && Object.prototype.hasOwnProperty.call(config.networkSecrets, name)) {
-    const expected = bytesToHex(
-      generateNetworkDigest(name, String(config.networkSecrets[name] ?? ''))
-    );
-    if (expected !== digestHex) {
-      return { error: 'digest_mismatch' };
-    }
-    // 加固：已登记密钥的网络以服务端摘要为准（自愈注册表），
-    // 先占者写入的错误摘要无法封锁持正确密钥的后来者。
-    digestRegistry.set(name, expected);
-    return { groupKey: `${name}:${expected}` };
-  }
   if (config.strictDigest) {
     const existing = digestRegistry.get(name);
     if (existing && existing !== digestHex) {
@@ -191,19 +179,6 @@ export class PeerManager {
     this.onWarn = null;
     this._lastSessionClean = 0;
     this._lastPeerCenterClean = 0;
-    /**
-     * 可选事件回调（room 层挂接，用于 KV 审计记录；纯逻辑层不依赖审计）：
-     * onEvent({kind, ...}) kind ∈ route-add|route-remove|group-remove|
-     *   pc-report|pc-remove
-     */
-    this.onEvent = null;
-  }
-
-  /** 发射事件（无回调时为无操作，保持纯逻辑可测性） */
-  _emit(ev) {
-    if (typeof this.onEvent === 'function') {
-      try { this.onEvent(ev); } catch { /* 审计失败不影响协议行为 */ }
-    }
   }
 
   // ---------- 服务端身份 ----------
@@ -281,6 +256,9 @@ export class PeerManager {
         isCredentialPeer: false,
         needP2p: false,
         disableP2p: true,
+        // 官方 v2.7.2：本职转发数据 → disableRelayData=false；
+        // overlayOwnerPeerId 专属同机 overlay 辅助身份，中继不填。
+        disableRelayData: false,
       },
       networkLength: 24,
       peerRouteId: id.peerRouteId,
@@ -618,7 +596,6 @@ export class PeerManager {
     g.infoReporters.delete(pid);
     if (g.restoreGrace) g.restoreGrace.delete(pid);
     this._invalidateRouteTable(g);
-    this._emit({ kind: 'route-remove', groupKey: this._keyOfGroup(g), peerId: pid, reason });
   }
 
   /** 从该分组所有 transit 条目的上报者集合中移除 reporterPid，清理失去来源的条目 */
@@ -1007,7 +984,6 @@ export class PeerManager {
       // 批量路径（deferBump/deferEmit）由调用方每帧统一 bump / 按帧聚合 emit
       if (!(opts && opts.deferBump)) this.bumpAllConnVersions(groupKey);
       if (!(opts && opts.deferEmit)) {
-        this._emit({ kind: 'route-add', groupKey, peerId: pid, source });
       }
       return { isNew: true, changed: true, rejected: false };
     }
@@ -2160,7 +2136,6 @@ export class PeerManager {
         if (now - (e.lastSeen || 0) > PEER_CENTER_TTL_MS) {
           g.peerCenter.globalPeerMap.delete(pid);
           g.peerCenter.dirty = true; // 缓存失效（脏标）
-          this._emit({ kind: 'pc-remove', groupKey: this._keyOfGroup(g), peerId: Number(pid), cause: 'expire' });
         }
       }
     }
@@ -2185,7 +2160,6 @@ export class PeerManager {
     pc.dirty = true; // 脏标：下次 GetGlobalPeerMap 重建快照与摘要
     this._invalidateRouteTable(this.getGroup(groupKey));
     // 审计：仅记录新增/移除，周期性刷新不记录（避免刷屏）
-    if (isNew) this._emit({ kind: 'pc-report', groupKey, peerId: Number(myPeerId) });
   }
 
   /**
@@ -2230,7 +2204,6 @@ export class PeerManager {
       }
       if (!hasSibling) this.digestRegistry.delete(networkName);
     }
-    this._emit({ kind: 'group-remove', groupKey, networkName, cause, routeInfos: g.infos.size });
     return { existed: true, peerIds, networkName };
   }
 
@@ -2295,7 +2268,6 @@ export class PeerManager {
       if (!Number.isInteger(pid) || pid <= 0) continue;
       if (g.peerCenter.globalPeerMap.delete(String(pid))) {
         removed.push(pid);
-        this._emit({ kind: 'pc-remove', groupKey, peerId: pid, cause: 'admin' });
       }
     }
     g.peerCenter.digest = '0'; // 失效缓存

@@ -1,16 +1,14 @@
 /**
  * 本地开发/验收用 Node 运行时垫片（不用于生产）。
  *
- * 背景：本容器内核为 39-bit VA（aarch64 5.15），而 wrangler 自带的 workerd
- * 链接的 tcmalloc 硬编码 48-bit VA 假设，workerd 无法启动（见 REPORT.md
- * 「环境限制」）。本脚本在 Node 中加载未修改的业务代码 (
+ * 本脚本在 Node 中加载未修改的业务代码 (
  * src/room.js + wasm/pkg)，用最小的 Durable Object/WebSocket 垫片暴露
  * 127.0.0.1:8787，行为与 Workers Hibernation API 对齐：
  * - state.acceptWebSocket / getWebSockets / serializeAttachment / deserializeAttachment；
  * - state.storage.get/put/delete/getAlarm/setAlarm（alarm 触发 room.alarm()）；
  * - 任意路径 WS 升级 -> RelayRoom._acceptSocket（Secure Mode 同上）；
  * - POST /__dev/rehydrate -> room._devForceRehydrate()（仅 DEV_FORCE_REHYDRATE=1）；
- * - GET /__dev/stats -> room._stats()。
+ * - GET /__dev/stats -> 当前连接数（本地验收用）。
  *
  * 运行：node --import ./tools/node_wasm_register.mjs tools/dev_server.mjs [log-file]
  */
@@ -175,7 +173,12 @@ const server = http.createServer(async (req, res) => {
     return sendJson(200, { ok: true, pushed });
   }
   if (url.pathname === '/__dev/stats' && req.method === 'GET') {
-    return sendJson(200, room._stats());
+    const sockets = state.getWebSockets();
+    return sendJson(200, {
+      ok: true,
+      sockets: sockets.length,
+      ready: sockets.filter((ws) => ws._securePhase === 'ready').length,
+    });
   }
   res.writeHead(404, { 'content-type': 'text/plain' });
   res.end('Not found');

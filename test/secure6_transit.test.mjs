@@ -53,7 +53,6 @@ async function makeRoom() {
     LOG_LEVEL: 'error',
   });
   await room._initPromise;
-  await room._ensureAuditInit();
   return { room, state };
 }
 

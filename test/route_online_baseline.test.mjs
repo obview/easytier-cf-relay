@@ -326,7 +326,6 @@ test('secure.7: /__dev/evict closes sockets, drops unflushed memory, reloads sto
   };
   const room = new RelayRoom(state, env);
   await room._initPromise;
-  await room._ensureAuditInit();
   const wsa = new FakeWs();
   const wsb = new FakeWs();
   state.acceptWebSocket(wsa);
@@ -385,7 +384,6 @@ test('secure.7: alarm refreshes online baseline, flushes within 30s throttle, an
     };
     const room = new RelayRoom(state, env);
     await room._initPromise;
-    await room._ensureAuditInit();
     const wsa = new FakeWs();
     const wsb = new FakeWs();
     state.acceptWebSocket(wsa);

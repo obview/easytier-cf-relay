@@ -266,7 +266,6 @@ test('K6: oversized sync frame is truncated with warning, connection is not clos
   const state = new FakeState();
   const room = new RelayRoom(state, env);
   await room._initPromise;
-  await room._ensureAuditInit();
   const ws = new FakeWs();
   state.acceptWebSocket(ws);
   assert.equal(room._registerHandshakedPeer(ws, {

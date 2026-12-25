@@ -144,7 +144,6 @@ test('secure.5: 3 online devices + 2×3660s + wake/deserialize: monotonic versio
     const state = new FakeState();
     const room = new RelayRoom(state, makeEnv());
     await room._initPromise;
-    await room._ensureAuditInit();
 
     const wsA = new FakeWs();
     const wsB = new FakeWs();
@@ -309,7 +308,6 @@ test('secure.5: without wake, 2×3660s periodic bumps happen every ≤3600s and 
     const state = new FakeState();
     const room = new RelayRoom(state, makeEnv());
     await room._initPromise;
-    await room._ensureAuditInit();
     const devices = [
       { pid: A, sid: 1001, isInitiator: true, ver: 1, nextBump: t0 + PERIOD },
       { pid: B, sid: 2002, isInitiator: false, ver: 1, nextBump: t0 + PERIOD },
@@ -389,7 +387,6 @@ test('secure.5: responder session rebinds new session generation for direct peer
   const state = new FakeState();
   const room = new RelayRoom(state, makeEnv());
   await room._initPromise;
-  await room._ensureAuditInit();
   const ws = new FakeWs();
   registerPeer(room, state, ws, A);
   // 先由中继推送预建 responder 会话（双方无角色、dstSessionId=null）

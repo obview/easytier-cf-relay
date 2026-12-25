@@ -62,7 +62,6 @@ class FakeWs {
 async function makeRoom(state = new FakeState()) {
   const room = new RelayRoom(state, makeEnv());
   await room._initPromise;
-  await room._ensureAuditInit();
   return { room, state };
 }
 

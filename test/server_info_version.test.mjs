@@ -210,7 +210,6 @@ test('E14: existing member info update (v1 -> v2) is broadcast to other members'
   const state = new FakeState();
   const room = new RelayRoom(state, env);
   await room._initPromise;
-  await room._ensureAuditInit();
   const gk = 'unit-net:' + 'a'.repeat(64);
 
   // 直接登记两个已握手连接（绕过 Noise，仅测路由同步逻辑）

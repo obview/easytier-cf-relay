@@ -41,7 +41,6 @@ async function makeRoom(env) {
     ...env,
   });
   await room._initPromise;
-  await room._ensureAuditInit();
   return { room, state };
 }
 

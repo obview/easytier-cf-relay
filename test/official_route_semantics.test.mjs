@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { PeerManager } from '../src/peer_manager.js';
 import { extractConnRows } from '../src/rpc.js';
 
-// 官方语义回归（照魔改版 peer_ospf_route.rs）：
+// 官方语义回归（照官方 peer_ospf_route.rs）：
 // 中继是普通节点——存/转发设备上报的真实连接行，版本号归设备自己，
 // 只补自己一行；不再编星形表、不再用大版本号覆盖设备行。
 const SERVER_ID = 4294967294;
