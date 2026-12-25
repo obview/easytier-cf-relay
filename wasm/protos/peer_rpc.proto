@@ -187,8 +187,6 @@ message GetIpListResponse {
   common.Ipv6Addr public_ipv6 = 3;
   repeated common.Ipv6Addr interface_ipv6s = 4;
   repeated common.Url listeners = 5;
-  // HTTP3 aliases for UDP listeners accepting both protocols on the same socket.
-  repeated common.Url udp_http3_listeners = 50006;
 }
 
 message SendUdpHolePunchPacketRequest {
@@ -206,19 +204,12 @@ service DirectConnectorRpc {
 message SelectPunchListenerRequest {
   bool force_new = 1;
   bool prefer_port_mapping = 2;
-  // Empty keeps the official raw-UDP punch protocol compatible.
-  string scheme = 50003;
-  // Always set with http3; receivers no longer read it.
-  bool native_http3 = 50004;
   // Register source observation before returning the listener address.
   optional uint32 transaction_id = 3;
 }
 
 message SelectPunchListenerResponse {
   common.SocketAddr listener_mapped_addr = 1;
-  // Empty keeps the official raw-UDP punch protocol compatible.
-  string scheme = 50002;
-  bool native_http3 = 50003;
   // Echoed only after source observation is registered; absent on older peers.
   optional uint32 transaction_id = 2;
 }
@@ -263,16 +254,12 @@ message SendPunchPacketBothEasySymRequest {
 
   uint32 dst_port_num = 4;
   uint32 wait_time_ms = 5;
-  string scheme = 50006;
-  bool native_http3 = 50007;
 }
 
 message SendPunchPacketBothEasySymResponse {
   // is doing punch with other peer
   bool is_busy = 1;
   common.SocketAddr base_mapped_addr = 2;
-  string scheme = 50003;
-  bool native_http3 = 50004;
 }
 
 service UdpHolePunchRpc {
@@ -293,42 +280,9 @@ service UdpHolePunchRpc {
       returns (SendPunchPacketBothEasySymResponse);
 }
 
-// Direction in which an easy-symmetric NAT allocates public port numbers.
-enum PortSequenceDirection {
-  UNKNOWN = 0;
-  INCREMENTAL = 1;
-  DECREMENTAL = 2;
-}
+message TcpHolePunchRequest { common.SocketAddr connector_mapped_addr = 1; }
 
-// Port prediction window advertised by an easy-symmetric TCP hole-punch
-// responder so the cone initiator can spray the predicted public ports.
-message TcpHolePunchPredictedPorts {
-  // STUN observed base mapping of the responder; predicted ports continue
-  // from this address in `direction`.
-  common.SocketAddr base_mapped_addr = 50001;
-  // Number of ports to spray starting at base_mapped_addr (k = 0..max-1).
-  uint32 max_port_num = 50002;
-  PortSequenceDirection direction = 50003;
-}
-
-message TcpHolePunchRequest {
-  common.SocketAddr connector_mapped_addr = 1;
-  // Empty means the original TCP hole punch. wss upgrades the punched socket.
-  string scheme = 50002;
-  // Set by nodes that understand `TcpHolePunchPredictedPorts`. When false
-  // (e.g. upstream peers) the response must not carry prediction info.
-  bool supports_port_prediction = 50003;
-  // Echoed into both possible TCP dial roles for one parallel pool slot.
-  string parallel_member = 50004;
-}
-
-message TcpHolePunchResponse {
-  common.SocketAddr listener_mapped_addr = 1;
-  string scheme = 50002;
-  // Only present when the request advertised `supports_port_prediction` and
-  // the responder is an easy-symmetric NAT.
-  TcpHolePunchPredictedPorts predicted_ports = 50003;
-}
+message TcpHolePunchResponse { common.SocketAddr listener_mapped_addr = 1; }
 
 service TcpHolePunchRpc {
   rpc ExchangeMappedAddr(TcpHolePunchRequest) returns (TcpHolePunchResponse);
@@ -402,6 +356,7 @@ message PeerConnNoiseMsg1Pb {
   common.UUID a_conn_id = 4;
   string client_encryption_algorithm = 5;
   repeated string features = 6;
+  optional bytes client_static_pubkey = 7;
 }
 
 message PeerConnNoiseMsg2Pb {
@@ -416,6 +371,7 @@ message PeerConnNoiseMsg2Pb {
   optional bytes secret_proof_32 = 9;
   string server_encryption_algorithm = 10;
   repeated string features = 11;
+  optional bytes encrypted_root_key = 12;
 }
 
 message RelayNoiseMsg1Pb {
@@ -423,6 +379,7 @@ message RelayNoiseMsg1Pb {
   optional uint32 a_session_generation = 3;
   common.UUID a_conn_id = 4;
   string client_encryption_algorithm = 5;
+  bool protected_session = 6;
 }
 
 message RelayNoiseMsg2Pb {
@@ -433,6 +390,7 @@ message RelayNoiseMsg2Pb {
   common.UUID b_conn_id = 7;
   common.UUID a_conn_id_echo = 8;
   string server_encryption_algorithm = 10;
+  bool protected_session = 11;
 }
 
 message PeerConnNoiseMsg3Pb {

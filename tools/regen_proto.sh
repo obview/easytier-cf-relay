@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 从 EasyTier 魔改版（2.7.0-custom-0fefd3bb）proto 重新生成静态 Protobuf 模块
+# 从官方 EasyTier v2.7.2 proto 重新生成静态 Protobuf 模块
 # （src/proto_gen.js）。
 #
 # 背景：Cloudflare Workers 禁止 eval / new Function，protobufjs 反射模式
@@ -7,7 +7,7 @@
 #
 # 用法：
 #   ./tools/regen_proto.sh [proto 目录]
-#   默认目录：wasm/protos（随仓库 vendored 的魔改版 peer_rpc/common/error +
+#   默认目录：wasm/protos（随仓库 vendored 的官方 v2.7.2 peer_rpc/common/error +
 #   annotations 依赖，WASM 构建与 JS 静态生成共用同一份 schema）
 #
 # 说明：
@@ -32,7 +32,7 @@ fi
 
 cd "$ROOT"
 
-SRC_LABEL="${PROTO_SOURCE_LABEL:-EasyTier-Custom 2.7.0-custom-0fefd3bb (easytier-proto/proto vendored at wasm/protos)}"
+SRC_LABEL="${PROTO_SOURCE_LABEL:-EasyTier official v2.7.2 (easytier-proto/proto vendored at wasm/protos)}"
 DIGEST_PEER_RPC="$(sha256sum "$SRC_DIR/peer_rpc.proto" | cut -c1-12)"
 DIGEST_COMMON="$(sha256sum "$SRC_DIR/common.proto" | cut -c1-12)"
 DIGEST_ERROR="$(sha256sum "$SRC_DIR/error.proto" | cut -c1-12)"

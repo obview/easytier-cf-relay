@@ -43,6 +43,10 @@ use crate::{
 };
 
 const NOISE_PATTERN: &str = "Noise_XX_25519_ChaChaPoly_SHA256";
+// 官方 v2.7.2 encrypted-root-v1（peer_conn.rs:69-70）：客户端 msg1 声明静态
+// 公钥时，msg2 的 session root 用 Noise N 加密到该公钥下发，不再明文。
+const ROOT_FEATURE: &str = "encrypted-root-v1";
+const ROOT_PATTERN: &str = "Noise_N_25519_ChaChaPoly_SHA256";
 const NOISE_PROLOGUE: &[u8] = b"easytier-peerconn-noise";
 const EASYTIER_PROTOCOL_VERSION: u32 = 1;
 const SERVER_ENCRYPTION_ALGORITHM: &str = "aes-gcm";
@@ -276,6 +280,8 @@ pub struct SecurePeer {
     a_session_generation: Option<u32>,
     a_conn_id: Option<Uuid>,
     b_conn_id: Option<Uuid>,
+    declared_client_key: Option<[u8; 32]>,
+    msg1_hash: Vec<u8>,
     handshake: Option<HandshakeState>,
     root_key: Option<[u8; 32]>,
     session_key: Option<SessionKey>,
@@ -320,6 +326,8 @@ impl SecurePeer {
             a_session_generation: None,
             a_conn_id: None,
             b_conn_id: None,
+            declared_client_key: None,
+            msg1_hash: Vec::new(),
             handshake: None,
             root_key: None,
             session_key: None,
@@ -371,6 +379,12 @@ impl SecurePeer {
             return Err(js_error("invalid network_name"));
         }
         validate_algorithm(&message.client_encryption_algorithm)?;
+        // 官方 declared_key() 配对校验：feature 与 client_static_pubkey 必须
+        // 同时有或同时无，有则还须带 a_conn_id 且公钥恰好 32 字节。
+        let declared = declared_client_key(&message)?;
+        // root 加密 prologue 绑定 msg1 后的握手哈希（官方 RootContext）。
+        self.msg1_hash = handshake.get_handshake_hash().to_vec();
+        self.declared_client_key = declared;
 
         self.peer_id = Some(header.from_peer_id);
         self.network_name = Some(message.a_network_name.clone());
@@ -389,7 +403,7 @@ impl SecurePeer {
 
     /// 以共享节点身份生成 Noise 消息二。
     ///
-    /// 不接收、不持有网络密钥：b_network_name 按魔改版服务端 1105–1112 行规则回
+    /// 不接收、不持有网络密钥：b_network_name 按官方服务端规则回
     /// `fg-<client_network_name>`（始终不等于客户端网络名，且不泄露中继真实网络名），
     /// role_hint = 2，secret_proof_32 = None。
     /// `server_network_name` 仅用于强制校验「客户端网络名 != 中继配置网络名」。
@@ -431,22 +445,44 @@ impl SecurePeer {
             client_algorithm,
         )?;
         let b_conn_id = random_uuid()?;
-        let message = PeerConnNoiseMsg2Pb {
+        // J5：官方 local_features() 恒携带 liveness-echo-v1（peer_conn.rs
+        // local_features；peer_conn_liveness.rs FEATURE）。客户端据此启用
+        // liveness PROBE/ECHO，不再因空 features 关闭回退。
+        let mut features = vec!["liveness-echo-v1".to_owned()];
+        let mut message = PeerConnNoiseMsg2Pb {
             b_network_name: format!("fg-{network_name}"),
             role_hint: 2,
             action: session.action,
             b_session_generation: session.generation,
-            root_key_32: session.root_key_for_peer.map(|key| key.to_vec()),
+            root_key_32: None,
+            encrypted_root_key: None,
             initial_epoch: session.initial_epoch,
             b_conn_id: Some(b_conn_id.clone()),
             a_conn_id_echo: self.a_conn_id.clone(),
             secret_proof_32: None,
             server_encryption_algorithm: SERVER_ENCRYPTION_ALGORITHM.to_string(),
-            // J5：官方 local_features() 恒携带 liveness-echo-v1（peer_conn.rs:452-457,
-            // 1155；peer_conn_liveness.rs:10）。客户端据此启用 liveness PROBE/ECHO，
-            // 不再因空 features 关闭回退。
-            features: vec!["liveness-echo-v1".to_owned()],
+            features: Vec::new(),
         };
+        // 官方 v2.7.2：msg1 声明了公钥就回 encrypted-root-v1 并把 root
+        // 加密到声明公钥（Join 时 root 为空、feature 照带）；没声明的旧
+        // 客户端走明文 root_key_32 且不带 feature。混搭会被客户端拒绝。
+        if let Some(client_key) = self.declared_client_key {
+            features.push(ROOT_FEATURE.to_owned());
+            if let Some(root) = session.root_key_for_peer {
+                message.encrypted_root_key = Some(encrypt_root_key(
+                    &self.msg1_hash,
+                    &network_name,
+                    peer_id,
+                    self.server_peer_id,
+                    &client_key,
+                    &message,
+                    &root,
+                )?);
+            }
+        } else {
+            message.root_key_32 = session.root_key_for_peer.map(|key| key.to_vec());
+        }
+        message.features = features;
         let mut noise_message = vec![0_u8; 4096];
         let len = handshake
             .write_message(&message.encode_to_vec(), &mut noise_message)
@@ -501,6 +537,13 @@ impl SecurePeer {
         let remote_public_key: [u8; 32] = remote_public
             .try_into()
             .map_err(|_| js_error("client Noise static public key must be 32 bytes"))?;
+        // 官方校验：msg1 声明公钥必须等于 XX msg3 实际证明的静态公钥。
+        if self
+            .declared_client_key
+            .is_some_and(|key| key != remote_public_key)
+        {
+            return Err(js_error("noise client key mismatch"));
+        }
         let session_key = self
             .session_key
             .as_ref()
@@ -1281,6 +1324,80 @@ fn random_32() -> Result<[u8; 32], JsValue> {
     let mut bytes = [0_u8; 32];
     getrandom::fill(&mut bytes).map_err(display_error)?;
     Ok(bytes)
+}
+
+fn declared_client_key(
+    message: &PeerConnNoiseMsg1Pb,
+) -> Result<Option<[u8; 32]>, JsValue> {
+    let encrypted = message.features.iter().any(|f| f == ROOT_FEATURE);
+    match (encrypted, message.client_static_pubkey.as_deref()) {
+        (false, None) => Ok(None),
+        (true, Some(key)) if message.a_conn_id.is_some() => key
+            .try_into()
+            .map(Some)
+            .map_err(|_| js_error("invalid client key declaration")),
+        _ => Err(js_error("invalid client key declaration")),
+    }
+}
+
+fn uuid_bytes(id: &Uuid) -> [u8; 16] {
+    let mut bytes = [0_u8; 16];
+    bytes[0..4].copy_from_slice(&id.part1.to_be_bytes());
+    bytes[4..8].copy_from_slice(&id.part2.to_be_bytes());
+    bytes[8..12].copy_from_slice(&id.part3.to_be_bytes());
+    bytes[12..16].copy_from_slice(&id.part4.to_be_bytes());
+    bytes
+}
+
+/// 官方 RootContext::encrypt：Noise N 把 session root 加密到客户端声明
+/// 公钥，prologue 绑定 msg1 哈希、客户端网络名、双端 peer_id、双 conn_id、
+/// 客户端公钥、action、generation、initial_epoch。
+fn encrypt_root_key(
+    msg1_hash: &[u8],
+    network_name: &str,
+    client_id: u32,
+    server_id: u32,
+    client_key: &[u8; 32],
+    message: &PeerConnNoiseMsg2Pb,
+    root: &[u8; 32],
+) -> Result<Vec<u8>, JsValue> {
+    let a_conn_id = message
+        .a_conn_id_echo
+        .as_ref()
+        .ok_or_else(|| js_error("missing connection id"))?;
+    let b_conn_id = message
+        .b_conn_id
+        .as_ref()
+        .ok_or_else(|| js_error("missing connection id"))?;
+    let mut prologue = b"easytier-peerconn-root-v1/server-to-client".to_vec();
+    prologue.extend_from_slice(msg1_hash);
+    prologue.extend_from_slice(&(network_name.len() as u32).to_be_bytes());
+    prologue.extend_from_slice(network_name.as_bytes());
+    prologue.extend_from_slice(&client_id.to_be_bytes());
+    prologue.extend_from_slice(&server_id.to_be_bytes());
+    prologue.extend_from_slice(&uuid_bytes(a_conn_id));
+    prologue.extend_from_slice(&uuid_bytes(b_conn_id));
+    prologue.extend_from_slice(client_key);
+    prologue.extend_from_slice(&message.action.to_be_bytes());
+    prologue.extend_from_slice(&message.b_session_generation.to_be_bytes());
+    prologue.extend_from_slice(&message.initial_epoch.to_be_bytes());
+
+    let params: NoiseParams = ROOT_PATTERN.parse().map_err(display_error)?;
+    let mut sender = Builder::new(params)
+        .prologue(&prologue)
+        .map_err(display_error)?
+        .remote_public_key(client_key)
+        .map_err(display_error)?
+        .build_initiator()
+        .map_err(display_error)?;
+    let mut ciphertext = vec![0_u8; 80];
+    let len = sender
+        .write_message(root, &mut ciphertext)
+        .map_err(display_error)?;
+    if len != 80 {
+        return Err(js_error("invalid sealed root length"));
+    }
+    Ok(ciphertext)
 }
 
 fn random_uuid() -> Result<Uuid, JsValue> {

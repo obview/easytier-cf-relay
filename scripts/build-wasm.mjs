@@ -4,7 +4,7 @@
  *
  * 输出到 wasm/pkg/（Wrangler CompiledWasm 静态导入，见 src/wasm_secure.js）。
  * 构建产物包含 JS glue + .wasm + d.ts；Rust 源码在 wasm/，proto 随仓库 vendored
- * 在 wasm/protos/（魔改版 2.7.0-custom-0fefd3bb）。
+ * 在 wasm/protos/（官方 v2.7.2）。
  *
  * 环境：需 Rust 1.95 + wasm32-unknown-unknown 目标（本机用 `. /opt/data/repos/et-env.sh`，
  * 并把 CARGO_TARGET_DIR 指向仓库外层 target-wasm，避免污染共享 target 目录）。

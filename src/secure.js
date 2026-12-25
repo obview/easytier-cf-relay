@@ -4,7 +4,7 @@
  * 本模块不直接 import WASM，便于在 Node 单测中注入真实/测试实现；
  * 生产加载入口见 src/wasm_secure.js（Wrangler CompiledWasm 规则）。
  *
- * 协议语义（以 EasyTier-Custom 2.7.0-custom-0fefd3bb 为准）：
+ * 协议语义（以官方 EasyTier v2.7.2 为准）：
  * - 中继以 SharedNode 身份应答 msg2（role_hint=2、不携带网络密钥证明）；
  * - Worker 不持有网络密钥：只按 ALLOWED_NETWORKS（network_name + digest_hex）
  *   校验客户端 msg3 携带的 secret_digest；

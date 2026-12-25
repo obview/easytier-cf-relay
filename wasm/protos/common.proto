@@ -5,16 +5,8 @@ import "error.proto";
 
 package common;
 
-message ParallelConnectionStatus {
-  uint32 target = 50001;
-  repeated string active_conn_ids = 50002;
-  string protocol = 50003;
-  string fallback_reason = 50004;
-}
-
 message Flags {
-  // Defaults to "udp" in configuration; explicit "tcp" is preserved.
-  string default_protocol = 1 [(easytier.flag) = { default: "udp", api: { field: "p2p_prefer_protocol" }, form: true }];
+  string default_protocol = 1 [(easytier.flag) = { default: "tcp" }];
   string dev_name = 2 [(easytier.flag) = { default: "", form: true }];
   bool enable_encryption = 3 [(easytier.flag) = { default: "true", api: { field: "disable_encryption", negate: true } }];
   bool enable_ipv6 = 4 [(easytier.flag) = { default: "true", api: { field: "disable_ipv6", negate: true } }];
@@ -44,7 +36,7 @@ message Flags {
   // enable magic dns or not
   bool accept_dns = 22 [(easytier.flag) = { default: "false", api: { field: "enable_magic_dns" } }];
   // enable private mode
-  bool private_mode = 23 [(easytier.flag) = { default: "true", api: { field: "enable_private_mode" } }];
+  bool private_mode = 23 [(easytier.flag) = { default: "false", api: { field: "enable_private_mode" } }];
 
   // should we convert all tcp streams into quic streams
   bool enable_quic_proxy = 24 [(easytier.flag) = { default: "false" }];
@@ -100,40 +92,6 @@ message Flags {
   bool enable_udp_fec = 45 [(easytier.flag) = { default: "false" }];
   bool enable_udp_fec_kcp = 46 [(easytier.flag) = { default: "false" }];
   bool enable_udp_fec_quic = 47 [(easytier.flag) = { default: "false" }];
-
-  // Former disguise booleans, replaced by p2p_disguise_mode.
-  reserved 50045, 50046, 50047;
-  reserved "only_use_wss_http3_for_hole_punching", "prefer_wss_http3_for_p2p", "disable_wss_http3_for_p2p";
-
-  // Enabled by default in configuration. Requires both peers to negotiate cleanup support and
-  // confirm usability with a round trip. Keep one manually configured initial
-  // peer connection, chosen in a shared deterministic order, and close all other
-  // connections to that peer, including other manual connections. Otherwise,
-  // established WSS/HTTP3 outrank bare TCP/UDP even when disguise is not initiated;
-  // explicit disguise disablement keeps ordinary protocol ordering. Manual
-  // connections retain highest priority regardless of disguise policy.
-  // TCP preference favors WSS and UDP preference favors HTTP3 among automatic
-  // connections. Equally ranked automatic connections remain. This does not
-  // change disguise policy for dialing. Legacy/unsupported peers are not cleaned up.
-  bool close_redundant_conns_when_disguised = 50049 [(easytier.flag) = { default: "true" }];
-
-  // Automatic P2P disguise policy: prefer, off, disabled, or only.
-  string p2p_disguise_mode = 50050 [(easytier.flag) = { default: "prefer", form: true }];
-
-  // Redundancy of the FEC below HTTP3 tunnels, in repair datagrams per 100
-  // QUIC datagrams (1..=100). Zero follows the loss the peer measures. Takes
-  // effect where enable_http3_fec is set on either end of the tunnel.
-  uint32 http3_fec_ratio = 50051 [(easytier.flag) = { default: "0", form: true }];
-
-  // Reliable streams an HTTP3 tunnel spreads flows over (1..=32). Each flow
-  // stays on one stream, so a lost packet only holds back the flows on its
-  // stream. 1 keeps everything on one stream. A tunnel uses the smaller end's.
-  uint32 http3_streams = 50052 [(easytier.flag) = { default: "8", form: true }];
-
-  // FEC below HTTP3 tunnels, independent of enable_udp_fec. Either end asking
-  // protects both directions. In adaptive mode a clean path sends no repairs,
-  // so the cost is a trailer per datagram and a report every 50 ms.
-  bool enable_http3_fec = 50053 [(easytier.flag) = { default: "true", api: { field: "disable_http3_fec", negate: true } }];
 }
 
 
@@ -305,9 +263,8 @@ message PeerFeatureFlag {
   bool need_p2p = 9;
   bool disable_p2p = 10;
   bool ipv6_public_addr_provider = 11;
-  bool prefer_wss_http3_for_p2p = 50012;
-  bool disable_wss_http3_for_p2p = 50013;
-  bool only_use_wss_http3_for_p2p = 50014;
+  optional uint32 overlay_owner_peer_id = 14;
+  bool disable_relay_data = 13;
 }
 
 enum SocketType {
@@ -319,6 +276,9 @@ message PortForwardConfigPb {
   SocketAddr bind_addr = 1;
   SocketAddr dst_addr = 2;
   SocketType socket_type = 3;
+  optional string comment = 4;
+  uint32 bind_scope_id = 5;
+  uint32 dst_scope_id = 6;
 }
 
 message ProxyDstInfo { SocketAddr dst_addr = 1; }

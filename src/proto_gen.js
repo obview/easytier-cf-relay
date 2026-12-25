@@ -1,9 +1,9 @@
 /**
  * 静态 Protobuf 模块（pbjs 生成，勿手改）——由 tools/regen_proto.sh 重新生成。
  *
- * proto 来源：EasyTier-Custom 2.7.0-custom-0fefd3bb (easytier-proto/proto vendored at wasm/protos)；
- * 生成日期：2026-12-20
- * 输入摘要：peer_rpc=e07253209b4e common=0492c2907f62 error=b188bc24d665 annotations=c0db045733a2
+ * proto 来源：EasyTier official v2.7.2 (easytier-proto/proto vendored at wasm/protos)；
+ * 生成日期：2026-12-25
+ * 输入摘要：peer_rpc=dcec5e9de854 common=257377457241 error=b188bc24d665 annotations=c0db045733a2
  */
 /*eslint-disable block-scoped-var, id-length, no-control-regex, no-magic-numbers, no-mixed-operators, no-prototype-builtins, no-redeclare, no-shadow, no-var, sort-vars, default-case, jsdoc/require-param*/
 import $protobuf from "protobufjs/minimal.js";
@@ -4408,7 +4408,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @property {common.Ipv6Addr.$Properties|null} [publicIpv6] GetIpListResponse publicIpv6
          * @property {Array.<common.Ipv6Addr.$Properties>|null} [interfaceIpv6s] GetIpListResponse interfaceIpv6s
          * @property {Array.<common.Url.$Properties>|null} [listeners] GetIpListResponse listeners
-         * @property {Array.<common.Url.$Properties>|null} [udpHttp3Listeners] GetIpListResponse udpHttp3Listeners
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -4437,7 +4436,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
             this.interfaceIpv4s = [];
             this.interfaceIpv6s = [];
             this.listeners = [];
-            this.udpHttp3Listeners = [];
             if (properties)
                 for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                     if (properties[keys[i]] != null && keys[i] !== "__proto__")
@@ -4485,14 +4483,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
         GetIpListResponse.prototype.listeners = $util.emptyArray;
 
         /**
-         * GetIpListResponse udpHttp3Listeners.
-         * @member {Array.<common.Url.$Properties>} udpHttp3Listeners
-         * @memberof peer_rpc.GetIpListResponse
-         * @instance
-         */
-        GetIpListResponse.prototype.udpHttp3Listeners = $util.emptyArray;
-
-        /**
          * Encodes the specified GetIpListResponse message. Does not implicitly {@link peer_rpc.GetIpListResponse.verify|verify} messages.
          * @function encode
          * @memberof peer_rpc.GetIpListResponse
@@ -4521,9 +4511,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
             if (message.listeners != null && message.listeners.length)
                 for (let i = 0; i < message.listeners.length; ++i)
                     $root.common.Url.encode(message.listeners[i], writer.uint32(/* id 5, wireType 2 =*/42).fork(), _depth + 1).ldelim();
-            if (message.udpHttp3Listeners != null && message.udpHttp3Listeners.length)
-                for (let i = 0; i < message.udpHttp3Listeners.length; ++i)
-                    $root.common.Url.encode(message.udpHttp3Listeners[i], writer.uint32(/* id 50006, wireType 2 =*/400050).fork(), _depth + 1).ldelim();
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -4602,14 +4589,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         if (!(message.listeners && message.listeners.length))
                             message.listeners = [];
                         message.listeners.push($root.common.Url.decode(reader, reader.uint32(), $undefined, _depth + 1));
-                        continue;
-                    }
-                case 50006: {
-                        if (wireType !== 2)
-                            break;
-                        if (!(message.udpHttp3Listeners && message.udpHttp3Listeners.length))
-                            message.udpHttp3Listeners = [];
-                        message.udpHttp3Listeners.push($root.common.Url.decode(reader, reader.uint32(), $undefined, _depth + 1));
                         continue;
                     }
                 }
@@ -4836,8 +4815,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @typedef {Object} peer_rpc.SelectPunchListenerRequest.$Properties
          * @property {boolean|null} [forceNew] SelectPunchListenerRequest forceNew
          * @property {boolean|null} [preferPortMapping] SelectPunchListenerRequest preferPortMapping
-         * @property {string|null} [scheme] SelectPunchListenerRequest scheme
-         * @property {boolean|null} [nativeHttp3] SelectPunchListenerRequest nativeHttp3
          * @property {number|null} [transactionId] SelectPunchListenerRequest transactionId
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
@@ -4887,22 +4864,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
         SelectPunchListenerRequest.prototype.preferPortMapping = false;
 
         /**
-         * SelectPunchListenerRequest scheme.
-         * @member {string} scheme
-         * @memberof peer_rpc.SelectPunchListenerRequest
-         * @instance
-         */
-        SelectPunchListenerRequest.prototype.scheme = "";
-
-        /**
-         * SelectPunchListenerRequest nativeHttp3.
-         * @member {boolean} nativeHttp3
-         * @memberof peer_rpc.SelectPunchListenerRequest
-         * @instance
-         */
-        SelectPunchListenerRequest.prototype.nativeHttp3 = false;
-
-        /**
          * SelectPunchListenerRequest transactionId.
          * @member {number|null|undefined} transactionId
          * @memberof peer_rpc.SelectPunchListenerRequest
@@ -4941,10 +4902,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 writer.uint32(/* id 2, wireType 0 =*/16).bool(message.preferPortMapping);
             if (message.transactionId != null && $Object.hasOwnProperty.call(message, "transactionId"))
                 writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.transactionId);
-            if (message.scheme != null && $Object.hasOwnProperty.call(message, "scheme") && message.scheme !== "")
-                writer.uint32(/* id 50003, wireType 2 =*/400026).string(message.scheme);
-            if (message.nativeHttp3 != null && $Object.hasOwnProperty.call(message, "nativeHttp3") && message.nativeHttp3 !== false)
-                writer.uint32(/* id 50004, wireType 0 =*/400032).bool(message.nativeHttp3);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -5007,24 +4964,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                             delete message.preferPortMapping;
                         continue;
                     }
-                case 50003: {
-                        if (wireType !== 2)
-                            break;
-                        if ((value = reader.stringVerify()).length)
-                            message.scheme = value;
-                        else
-                            delete message.scheme;
-                        continue;
-                    }
-                case 50004: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.bool())
-                            message.nativeHttp3 = value;
-                        else
-                            delete message.nativeHttp3;
-                        continue;
-                    }
                 case 3: {
                         if (wireType !== 0)
                             break;
@@ -5058,8 +4997,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * Properties of a SelectPunchListenerResponse.
          * @typedef {Object} peer_rpc.SelectPunchListenerResponse.$Properties
          * @property {common.SocketAddr.$Properties|null} [listenerMappedAddr] SelectPunchListenerResponse listenerMappedAddr
-         * @property {string|null} [scheme] SelectPunchListenerResponse scheme
-         * @property {boolean|null} [nativeHttp3] SelectPunchListenerResponse nativeHttp3
          * @property {number|null} [transactionId] SelectPunchListenerResponse transactionId
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
@@ -5076,8 +5013,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * Shape of a SelectPunchListenerResponse.
          * @typedef {{
          *   listenerMappedAddr?: common.SocketAddr.$Shape|null;
-         *   scheme?: string|null;
-         *   nativeHttp3?: boolean|null;
          *   transactionId?: number|null;
          *   $unknowns?: Array.<Uint8Array>;
          * }} peer_rpc.SelectPunchListenerResponse.$Shape
@@ -5105,22 +5040,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @instance
          */
         SelectPunchListenerResponse.prototype.listenerMappedAddr = null;
-
-        /**
-         * SelectPunchListenerResponse scheme.
-         * @member {string} scheme
-         * @memberof peer_rpc.SelectPunchListenerResponse
-         * @instance
-         */
-        SelectPunchListenerResponse.prototype.scheme = "";
-
-        /**
-         * SelectPunchListenerResponse nativeHttp3.
-         * @member {boolean} nativeHttp3
-         * @memberof peer_rpc.SelectPunchListenerResponse
-         * @instance
-         */
-        SelectPunchListenerResponse.prototype.nativeHttp3 = false;
 
         /**
          * SelectPunchListenerResponse transactionId.
@@ -5159,10 +5078,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 $root.common.SocketAddr.encode(message.listenerMappedAddr, writer.uint32(/* id 1, wireType 2 =*/10).fork(), _depth + 1).ldelim();
             if (message.transactionId != null && $Object.hasOwnProperty.call(message, "transactionId"))
                 writer.uint32(/* id 2, wireType 0 =*/16).uint32(message.transactionId);
-            if (message.scheme != null && $Object.hasOwnProperty.call(message, "scheme") && message.scheme !== "")
-                writer.uint32(/* id 50002, wireType 2 =*/400018).string(message.scheme);
-            if (message.nativeHttp3 != null && $Object.hasOwnProperty.call(message, "nativeHttp3") && message.nativeHttp3 !== false)
-                writer.uint32(/* id 50003, wireType 0 =*/400024).bool(message.nativeHttp3);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -5211,24 +5126,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         if (wireType !== 2)
                             break;
                         message.listenerMappedAddr = $root.common.SocketAddr.decode(reader, reader.uint32(), $undefined, _depth + 1, message.listenerMappedAddr);
-                        continue;
-                    }
-                case 50002: {
-                        if (wireType !== 2)
-                            break;
-                        if ((value = reader.stringVerify()).length)
-                            message.scheme = value;
-                        else
-                            delete message.scheme;
-                        continue;
-                    }
-                case 50003: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.bool())
-                            message.nativeHttp3 = value;
-                        else
-                            delete message.nativeHttp3;
                         continue;
                     }
                 case 2: {
@@ -6105,8 +6002,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @property {number|null} [transactionId] SendPunchPacketBothEasySymRequest transactionId
          * @property {number|null} [dstPortNum] SendPunchPacketBothEasySymRequest dstPortNum
          * @property {number|null} [waitTimeMs] SendPunchPacketBothEasySymRequest waitTimeMs
-         * @property {string|null} [scheme] SendPunchPacketBothEasySymRequest scheme
-         * @property {boolean|null} [nativeHttp3] SendPunchPacketBothEasySymRequest nativeHttp3
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -6179,22 +6074,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
         SendPunchPacketBothEasySymRequest.prototype.waitTimeMs = 0;
 
         /**
-         * SendPunchPacketBothEasySymRequest scheme.
-         * @member {string} scheme
-         * @memberof peer_rpc.SendPunchPacketBothEasySymRequest
-         * @instance
-         */
-        SendPunchPacketBothEasySymRequest.prototype.scheme = "";
-
-        /**
-         * SendPunchPacketBothEasySymRequest nativeHttp3.
-         * @member {boolean} nativeHttp3
-         * @memberof peer_rpc.SendPunchPacketBothEasySymRequest
-         * @instance
-         */
-        SendPunchPacketBothEasySymRequest.prototype.nativeHttp3 = false;
-
-        /**
          * Encodes the specified SendPunchPacketBothEasySymRequest message. Does not implicitly {@link peer_rpc.SendPunchPacketBothEasySymRequest.verify|verify} messages.
          * @function encode
          * @memberof peer_rpc.SendPunchPacketBothEasySymRequest
@@ -6220,10 +6099,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 writer.uint32(/* id 4, wireType 0 =*/32).uint32(message.dstPortNum);
             if (message.waitTimeMs != null && $Object.hasOwnProperty.call(message, "waitTimeMs") && message.waitTimeMs !== 0)
                 writer.uint32(/* id 5, wireType 0 =*/40).uint32(message.waitTimeMs);
-            if (message.scheme != null && $Object.hasOwnProperty.call(message, "scheme") && message.scheme !== "")
-                writer.uint32(/* id 50006, wireType 2 =*/400050).string(message.scheme);
-            if (message.nativeHttp3 != null && $Object.hasOwnProperty.call(message, "nativeHttp3") && message.nativeHttp3 !== false)
-                writer.uint32(/* id 50007, wireType 0 =*/400056).bool(message.nativeHttp3);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -6310,24 +6185,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                             delete message.waitTimeMs;
                         continue;
                     }
-                case 50006: {
-                        if (wireType !== 2)
-                            break;
-                        if ((value = reader.stringVerify()).length)
-                            message.scheme = value;
-                        else
-                            delete message.scheme;
-                        continue;
-                    }
-                case 50007: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.bool())
-                            message.nativeHttp3 = value;
-                        else
-                            delete message.nativeHttp3;
-                        continue;
-                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
@@ -6355,8 +6212,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @typedef {Object} peer_rpc.SendPunchPacketBothEasySymResponse.$Properties
          * @property {boolean|null} [isBusy] SendPunchPacketBothEasySymResponse isBusy
          * @property {common.SocketAddr.$Properties|null} [baseMappedAddr] SendPunchPacketBothEasySymResponse baseMappedAddr
-         * @property {string|null} [scheme] SendPunchPacketBothEasySymResponse scheme
-         * @property {boolean|null} [nativeHttp3] SendPunchPacketBothEasySymResponse nativeHttp3
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -6373,8 +6228,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @typedef {{
          *   isBusy?: boolean|null;
          *   baseMappedAddr?: common.SocketAddr.$Shape|null;
-         *   scheme?: string|null;
-         *   nativeHttp3?: boolean|null;
          *   $unknowns?: Array.<Uint8Array>;
          * }} peer_rpc.SendPunchPacketBothEasySymResponse.$Shape
          */
@@ -6411,22 +6264,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
         SendPunchPacketBothEasySymResponse.prototype.baseMappedAddr = null;
 
         /**
-         * SendPunchPacketBothEasySymResponse scheme.
-         * @member {string} scheme
-         * @memberof peer_rpc.SendPunchPacketBothEasySymResponse
-         * @instance
-         */
-        SendPunchPacketBothEasySymResponse.prototype.scheme = "";
-
-        /**
-         * SendPunchPacketBothEasySymResponse nativeHttp3.
-         * @member {boolean} nativeHttp3
-         * @memberof peer_rpc.SendPunchPacketBothEasySymResponse
-         * @instance
-         */
-        SendPunchPacketBothEasySymResponse.prototype.nativeHttp3 = false;
-
-        /**
          * Encodes the specified SendPunchPacketBothEasySymResponse message. Does not implicitly {@link peer_rpc.SendPunchPacketBothEasySymResponse.verify|verify} messages.
          * @function encode
          * @memberof peer_rpc.SendPunchPacketBothEasySymResponse
@@ -6446,10 +6283,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 writer.uint32(/* id 1, wireType 0 =*/8).bool(message.isBusy);
             if (message.baseMappedAddr != null && $Object.hasOwnProperty.call(message, "baseMappedAddr"))
                 $root.common.SocketAddr.encode(message.baseMappedAddr, writer.uint32(/* id 2, wireType 2 =*/18).fork(), _depth + 1).ldelim();
-            if (message.scheme != null && $Object.hasOwnProperty.call(message, "scheme") && message.scheme !== "")
-                writer.uint32(/* id 50003, wireType 2 =*/400026).string(message.scheme);
-            if (message.nativeHttp3 != null && $Object.hasOwnProperty.call(message, "nativeHttp3") && message.nativeHttp3 !== false)
-                writer.uint32(/* id 50004, wireType 0 =*/400032).bool(message.nativeHttp3);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -6509,24 +6342,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         message.baseMappedAddr = $root.common.SocketAddr.decode(reader, reader.uint32(), $undefined, _depth + 1, message.baseMappedAddr);
                         continue;
                     }
-                case 50003: {
-                        if (wireType !== 2)
-                            break;
-                        if ((value = reader.stringVerify()).length)
-                            message.scheme = value;
-                        else
-                            delete message.scheme;
-                        continue;
-                    }
-                case 50004: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.bool())
-                            message.nativeHttp3 = value;
-                        else
-                            delete message.nativeHttp3;
-                        continue;
-                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
@@ -6547,209 +6362,12 @@ export const peer_rpc = $root.peer_rpc = (() => {
         return SendPunchPacketBothEasySymResponse;
     })();
 
-    /**
-     * PortSequenceDirection enum.
-     * @name peer_rpc.PortSequenceDirection
-     * @enum {number}
-     * @property {number} UNKNOWN=0 UNKNOWN value
-     * @property {number} INCREMENTAL=1 INCREMENTAL value
-     * @property {number} DECREMENTAL=2 DECREMENTAL value
-     */
-    peer_rpc.PortSequenceDirection = (function() {
-        const valuesById = $Object.create(null), values = $Object.create(valuesById);
-        values[valuesById[0] = "UNKNOWN"] = 0;
-        values[valuesById[1] = "INCREMENTAL"] = 1;
-        values[valuesById[2] = "DECREMENTAL"] = 2;
-        return values;
-    })();
-
-    peer_rpc.TcpHolePunchPredictedPorts = (function() {
-
-        /**
-         * Properties of a TcpHolePunchPredictedPorts.
-         * @typedef {Object} peer_rpc.TcpHolePunchPredictedPorts.$Properties
-         * @property {common.SocketAddr.$Properties|null} [baseMappedAddr] TcpHolePunchPredictedPorts baseMappedAddr
-         * @property {number|null} [maxPortNum] TcpHolePunchPredictedPorts maxPortNum
-         * @property {peer_rpc.PortSequenceDirection|null} [direction] TcpHolePunchPredictedPorts direction
-         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
-         */
-
-        /**
-         * Properties of a TcpHolePunchPredictedPorts.
-         * @memberof peer_rpc
-         * @interface ITcpHolePunchPredictedPorts
-         * @augments peer_rpc.TcpHolePunchPredictedPorts.$Properties
-         * @deprecated Use peer_rpc.TcpHolePunchPredictedPorts.$Properties instead.
-         */
-
-        /**
-         * Shape of a TcpHolePunchPredictedPorts.
-         * @typedef {{
-         *   baseMappedAddr?: common.SocketAddr.$Shape|null;
-         *   maxPortNum?: number|null;
-         *   direction?: peer_rpc.PortSequenceDirection|null;
-         *   $unknowns?: Array.<Uint8Array>;
-         * }} peer_rpc.TcpHolePunchPredictedPorts.$Shape
-         */
-
-        /**
-         * Constructs a new TcpHolePunchPredictedPorts.
-         * @memberof peer_rpc
-         * @classdesc Represents a TcpHolePunchPredictedPorts.
-         * @constructor
-         * @param {peer_rpc.TcpHolePunchPredictedPorts.$Properties=} [properties] Properties to set
-         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
-         */
-        const TcpHolePunchPredictedPorts = function (properties) {
-            if (properties)
-                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
-                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                        this[keys[i]] = properties[keys[i]];
-        };
-
-        /**
-         * TcpHolePunchPredictedPorts baseMappedAddr.
-         * @member {common.SocketAddr.$Properties|null|undefined} baseMappedAddr
-         * @memberof peer_rpc.TcpHolePunchPredictedPorts
-         * @instance
-         */
-        TcpHolePunchPredictedPorts.prototype.baseMappedAddr = null;
-
-        /**
-         * TcpHolePunchPredictedPorts maxPortNum.
-         * @member {number} maxPortNum
-         * @memberof peer_rpc.TcpHolePunchPredictedPorts
-         * @instance
-         */
-        TcpHolePunchPredictedPorts.prototype.maxPortNum = 0;
-
-        /**
-         * TcpHolePunchPredictedPorts direction.
-         * @member {peer_rpc.PortSequenceDirection} direction
-         * @memberof peer_rpc.TcpHolePunchPredictedPorts
-         * @instance
-         */
-        TcpHolePunchPredictedPorts.prototype.direction = 0;
-
-        /**
-         * Encodes the specified TcpHolePunchPredictedPorts message. Does not implicitly {@link peer_rpc.TcpHolePunchPredictedPorts.verify|verify} messages.
-         * @function encode
-         * @memberof peer_rpc.TcpHolePunchPredictedPorts
-         * @static
-         * @param {peer_rpc.TcpHolePunchPredictedPorts.$Properties} message TcpHolePunchPredictedPorts message or plain object to encode
-         * @param {$protobuf.Writer} [writer] Writer to encode to
-         * @returns {$protobuf.Writer} Writer
-         */
-        TcpHolePunchPredictedPorts.encode = function (message, writer, _depth) {
-            if (!writer)
-                writer = $Writer.create();
-            if (_depth === $undefined)
-                _depth = 0;
-            if (_depth > $util.recursionLimit)
-                throw $Error("max depth exceeded");
-            if (message.baseMappedAddr != null && $Object.hasOwnProperty.call(message, "baseMappedAddr"))
-                $root.common.SocketAddr.encode(message.baseMappedAddr, writer.uint32(/* id 50001, wireType 2 =*/400010).fork(), _depth + 1).ldelim();
-            if (message.maxPortNum != null && $Object.hasOwnProperty.call(message, "maxPortNum") && message.maxPortNum !== 0)
-                writer.uint32(/* id 50002, wireType 0 =*/400016).uint32(message.maxPortNum);
-            if (message.direction != null && $Object.hasOwnProperty.call(message, "direction") && message.direction !== 0)
-                writer.uint32(/* id 50003, wireType 0 =*/400024).int32(message.direction);
-            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
-                for (let i = 0; i < message.$unknowns.length; ++i)
-                    writer.raw(message.$unknowns[i]);
-            return writer;
-        };
-
-        /**
-         * Decodes a TcpHolePunchPredictedPorts message from the specified reader or buffer.
-         * @function decode
-         * @memberof peer_rpc.TcpHolePunchPredictedPorts
-         * @static
-         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-         * @param {number} [length] Message length if known beforehand
-         * @returns {peer_rpc.TcpHolePunchPredictedPorts & peer_rpc.TcpHolePunchPredictedPorts.$Shape} TcpHolePunchPredictedPorts
-         * @throws {Error} If the payload is not a reader or valid buffer
-         * @throws {$protobuf.util.ProtocolError} If required fields are missing
-         */
-        TcpHolePunchPredictedPorts.decode = function (reader, length, _end, _depth, _target) {
-            if (!(reader instanceof $Reader))
-                reader = $Reader.create(reader);
-            if (_depth === $undefined)
-                _depth = 0;
-            if (_depth > $Reader.recursionLimit)
-                throw $Error("max depth exceeded");
-            let end, message, value;
-            if (length === $undefined)
-                end = reader.len;
-            else {
-                end = reader.pos + length;
-                if (end > reader.len)
-                    throw $RangeError("index out of range");
-                length = reader.len;
-                reader.len = end;
-            }
-            message = _target || new $root.peer_rpc.TcpHolePunchPredictedPorts();
-            while (reader.pos < end) {
-                let start = reader.pos;
-                let tag = reader.tag();
-                if (tag === _end) {
-                    _end = $undefined;
-                    break;
-                }
-                let wireType = tag & 7;
-                switch (tag >>>= 3) {
-                case 50001: {
-                        if (wireType !== 2)
-                            break;
-                        message.baseMappedAddr = $root.common.SocketAddr.decode(reader, reader.uint32(), $undefined, _depth + 1, message.baseMappedAddr);
-                        continue;
-                    }
-                case 50002: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.uint32())
-                            message.maxPortNum = value;
-                        else
-                            delete message.maxPortNum;
-                        continue;
-                    }
-                case 50003: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.int32())
-                            message.direction = value;
-                        else
-                            delete message.direction;
-                        continue;
-                    }
-                }
-                reader.skipType(wireType, _depth, tag);
-                if (!reader.discardUnknown) {
-                    $util.makeProp(message, "$unknowns", false);
-                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
-                }
-            }
-            if (length !== $undefined) {
-                if (reader.pos !== end)
-                    throw $RangeError("index out of range");
-                reader.len = length;
-            }
-            if (_end !== $undefined)
-                throw $Error("missing end group");
-            return message;
-        };
-
-        return TcpHolePunchPredictedPorts;
-    })();
-
     peer_rpc.TcpHolePunchRequest = (function() {
 
         /**
          * Properties of a TcpHolePunchRequest.
          * @typedef {Object} peer_rpc.TcpHolePunchRequest.$Properties
          * @property {common.SocketAddr.$Properties|null} [connectorMappedAddr] TcpHolePunchRequest connectorMappedAddr
-         * @property {string|null} [scheme] TcpHolePunchRequest scheme
-         * @property {boolean|null} [supportsPortPrediction] TcpHolePunchRequest supportsPortPrediction
-         * @property {string|null} [parallelMember] TcpHolePunchRequest parallelMember
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -6765,9 +6383,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * Shape of a TcpHolePunchRequest.
          * @typedef {{
          *   connectorMappedAddr?: common.SocketAddr.$Shape|null;
-         *   scheme?: string|null;
-         *   supportsPortPrediction?: boolean|null;
-         *   parallelMember?: string|null;
          *   $unknowns?: Array.<Uint8Array>;
          * }} peer_rpc.TcpHolePunchRequest.$Shape
          */
@@ -6796,30 +6411,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
         TcpHolePunchRequest.prototype.connectorMappedAddr = null;
 
         /**
-         * TcpHolePunchRequest scheme.
-         * @member {string} scheme
-         * @memberof peer_rpc.TcpHolePunchRequest
-         * @instance
-         */
-        TcpHolePunchRequest.prototype.scheme = "";
-
-        /**
-         * TcpHolePunchRequest supportsPortPrediction.
-         * @member {boolean} supportsPortPrediction
-         * @memberof peer_rpc.TcpHolePunchRequest
-         * @instance
-         */
-        TcpHolePunchRequest.prototype.supportsPortPrediction = false;
-
-        /**
-         * TcpHolePunchRequest parallelMember.
-         * @member {string} parallelMember
-         * @memberof peer_rpc.TcpHolePunchRequest
-         * @instance
-         */
-        TcpHolePunchRequest.prototype.parallelMember = "";
-
-        /**
          * Encodes the specified TcpHolePunchRequest message. Does not implicitly {@link peer_rpc.TcpHolePunchRequest.verify|verify} messages.
          * @function encode
          * @memberof peer_rpc.TcpHolePunchRequest
@@ -6837,12 +6428,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 throw $Error("max depth exceeded");
             if (message.connectorMappedAddr != null && $Object.hasOwnProperty.call(message, "connectorMappedAddr"))
                 $root.common.SocketAddr.encode(message.connectorMappedAddr, writer.uint32(/* id 1, wireType 2 =*/10).fork(), _depth + 1).ldelim();
-            if (message.scheme != null && $Object.hasOwnProperty.call(message, "scheme") && message.scheme !== "")
-                writer.uint32(/* id 50002, wireType 2 =*/400018).string(message.scheme);
-            if (message.supportsPortPrediction != null && $Object.hasOwnProperty.call(message, "supportsPortPrediction") && message.supportsPortPrediction !== false)
-                writer.uint32(/* id 50003, wireType 0 =*/400024).bool(message.supportsPortPrediction);
-            if (message.parallelMember != null && $Object.hasOwnProperty.call(message, "parallelMember") && message.parallelMember !== "")
-                writer.uint32(/* id 50004, wireType 2 =*/400034).string(message.parallelMember);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -6893,33 +6478,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         message.connectorMappedAddr = $root.common.SocketAddr.decode(reader, reader.uint32(), $undefined, _depth + 1, message.connectorMappedAddr);
                         continue;
                     }
-                case 50002: {
-                        if (wireType !== 2)
-                            break;
-                        if ((value = reader.stringVerify()).length)
-                            message.scheme = value;
-                        else
-                            delete message.scheme;
-                        continue;
-                    }
-                case 50003: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.bool())
-                            message.supportsPortPrediction = value;
-                        else
-                            delete message.supportsPortPrediction;
-                        continue;
-                    }
-                case 50004: {
-                        if (wireType !== 2)
-                            break;
-                        if ((value = reader.stringVerify()).length)
-                            message.parallelMember = value;
-                        else
-                            delete message.parallelMember;
-                        continue;
-                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
@@ -6946,8 +6504,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * Properties of a TcpHolePunchResponse.
          * @typedef {Object} peer_rpc.TcpHolePunchResponse.$Properties
          * @property {common.SocketAddr.$Properties|null} [listenerMappedAddr] TcpHolePunchResponse listenerMappedAddr
-         * @property {string|null} [scheme] TcpHolePunchResponse scheme
-         * @property {peer_rpc.TcpHolePunchPredictedPorts.$Properties|null} [predictedPorts] TcpHolePunchResponse predictedPorts
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -6963,8 +6519,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * Shape of a TcpHolePunchResponse.
          * @typedef {{
          *   listenerMappedAddr?: common.SocketAddr.$Shape|null;
-         *   scheme?: string|null;
-         *   predictedPorts?: peer_rpc.TcpHolePunchPredictedPorts.$Shape|null;
          *   $unknowns?: Array.<Uint8Array>;
          * }} peer_rpc.TcpHolePunchResponse.$Shape
          */
@@ -6993,22 +6547,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
         TcpHolePunchResponse.prototype.listenerMappedAddr = null;
 
         /**
-         * TcpHolePunchResponse scheme.
-         * @member {string} scheme
-         * @memberof peer_rpc.TcpHolePunchResponse
-         * @instance
-         */
-        TcpHolePunchResponse.prototype.scheme = "";
-
-        /**
-         * TcpHolePunchResponse predictedPorts.
-         * @member {peer_rpc.TcpHolePunchPredictedPorts.$Properties|null|undefined} predictedPorts
-         * @memberof peer_rpc.TcpHolePunchResponse
-         * @instance
-         */
-        TcpHolePunchResponse.prototype.predictedPorts = null;
-
-        /**
          * Encodes the specified TcpHolePunchResponse message. Does not implicitly {@link peer_rpc.TcpHolePunchResponse.verify|verify} messages.
          * @function encode
          * @memberof peer_rpc.TcpHolePunchResponse
@@ -7026,10 +6564,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 throw $Error("max depth exceeded");
             if (message.listenerMappedAddr != null && $Object.hasOwnProperty.call(message, "listenerMappedAddr"))
                 $root.common.SocketAddr.encode(message.listenerMappedAddr, writer.uint32(/* id 1, wireType 2 =*/10).fork(), _depth + 1).ldelim();
-            if (message.scheme != null && $Object.hasOwnProperty.call(message, "scheme") && message.scheme !== "")
-                writer.uint32(/* id 50002, wireType 2 =*/400018).string(message.scheme);
-            if (message.predictedPorts != null && $Object.hasOwnProperty.call(message, "predictedPorts"))
-                $root.peer_rpc.TcpHolePunchPredictedPorts.encode(message.predictedPorts, writer.uint32(/* id 50003, wireType 2 =*/400026).fork(), _depth + 1).ldelim();
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -7078,21 +6612,6 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         if (wireType !== 2)
                             break;
                         message.listenerMappedAddr = $root.common.SocketAddr.decode(reader, reader.uint32(), $undefined, _depth + 1, message.listenerMappedAddr);
-                        continue;
-                    }
-                case 50002: {
-                        if (wireType !== 2)
-                            break;
-                        if ((value = reader.stringVerify()).length)
-                            message.scheme = value;
-                        else
-                            delete message.scheme;
-                        continue;
-                    }
-                case 50003: {
-                        if (wireType !== 2)
-                            break;
-                        message.predictedPorts = $root.peer_rpc.TcpHolePunchPredictedPorts.decode(reader, reader.uint32(), $undefined, _depth + 1, message.predictedPorts);
                         continue;
                     }
                 }
@@ -8627,6 +8146,7 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @property {common.UUID.$Properties|null} [aConnId] PeerConnNoiseMsg1Pb aConnId
          * @property {string|null} [clientEncryptionAlgorithm] PeerConnNoiseMsg1Pb clientEncryptionAlgorithm
          * @property {Array.<string>|null} [features] PeerConnNoiseMsg1Pb features
+         * @property {Uint8Array|null} [clientStaticPubkey] PeerConnNoiseMsg1Pb clientStaticPubkey
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -8707,12 +8227,26 @@ export const peer_rpc = $root.peer_rpc = (() => {
          */
         PeerConnNoiseMsg1Pb.prototype.features = $util.emptyArray;
 
+        /**
+         * PeerConnNoiseMsg1Pb clientStaticPubkey.
+         * @member {Uint8Array|null|undefined} clientStaticPubkey
+         * @memberof peer_rpc.PeerConnNoiseMsg1Pb
+         * @instance
+         */
+        PeerConnNoiseMsg1Pb.prototype.clientStaticPubkey = null;
+
         // OneOf field names bound to virtual getters and setters
         let $oneOfFields;
 
         // Virtual OneOf for proto3 optional field
         $Object.defineProperty(PeerConnNoiseMsg1Pb.prototype, "_aSessionGeneration", {
             get: $util.oneOfGetter($oneOfFields = ["aSessionGeneration"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(PeerConnNoiseMsg1Pb.prototype, "_clientStaticPubkey", {
+            get: $util.oneOfGetter($oneOfFields = ["clientStaticPubkey"]),
             set: $util.oneOfSetter($oneOfFields)
         });
 
@@ -8745,6 +8279,8 @@ export const peer_rpc = $root.peer_rpc = (() => {
             if (message.features != null && message.features.length)
                 for (let i = 0; i < message.features.length; ++i)
                     writer.uint32(/* id 6, wireType 2 =*/50).string(message.features[i]);
+            if (message.clientStaticPubkey != null && $Object.hasOwnProperty.call(message, "clientStaticPubkey"))
+                writer.uint32(/* id 7, wireType 2 =*/58).bytes(message.clientStaticPubkey);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -8837,6 +8373,13 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         message.features.push(reader.stringVerify());
                         continue;
                     }
+                case 7: {
+                        if (wireType !== 2)
+                            break;
+                        message.clientStaticPubkey = reader.bytes();
+                        message._clientStaticPubkey = "clientStaticPubkey";
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
@@ -8873,6 +8416,7 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @property {Uint8Array|null} [secretProof_32] PeerConnNoiseMsg2Pb secretProof_32
          * @property {string|null} [serverEncryptionAlgorithm] PeerConnNoiseMsg2Pb serverEncryptionAlgorithm
          * @property {Array.<string>|null} [features] PeerConnNoiseMsg2Pb features
+         * @property {Uint8Array|null} [encryptedRootKey] PeerConnNoiseMsg2Pb encryptedRootKey
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -8993,6 +8537,14 @@ export const peer_rpc = $root.peer_rpc = (() => {
          */
         PeerConnNoiseMsg2Pb.prototype.features = $util.emptyArray;
 
+        /**
+         * PeerConnNoiseMsg2Pb encryptedRootKey.
+         * @member {Uint8Array|null|undefined} encryptedRootKey
+         * @memberof peer_rpc.PeerConnNoiseMsg2Pb
+         * @instance
+         */
+        PeerConnNoiseMsg2Pb.prototype.encryptedRootKey = null;
+
         // OneOf field names bound to virtual getters and setters
         let $oneOfFields;
 
@@ -9005,6 +8557,12 @@ export const peer_rpc = $root.peer_rpc = (() => {
         // Virtual OneOf for proto3 optional field
         $Object.defineProperty(PeerConnNoiseMsg2Pb.prototype, "_secretProof_32", {
             get: $util.oneOfGetter($oneOfFields = ["secretProof_32"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(PeerConnNoiseMsg2Pb.prototype, "_encryptedRootKey", {
+            get: $util.oneOfGetter($oneOfFields = ["encryptedRootKey"]),
             set: $util.oneOfSetter($oneOfFields)
         });
 
@@ -9047,6 +8605,8 @@ export const peer_rpc = $root.peer_rpc = (() => {
             if (message.features != null && message.features.length)
                 for (let i = 0; i < message.features.length; ++i)
                     writer.uint32(/* id 11, wireType 2 =*/90).string(message.features[i]);
+            if (message.encryptedRootKey != null && $Object.hasOwnProperty.call(message, "encryptedRootKey"))
+                writer.uint32(/* id 12, wireType 2 =*/98).bytes(message.encryptedRootKey);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -9179,6 +8739,13 @@ export const peer_rpc = $root.peer_rpc = (() => {
                         message.features.push(reader.stringVerify());
                         continue;
                     }
+                case 12: {
+                        if (wireType !== 2)
+                            break;
+                        message.encryptedRootKey = reader.bytes();
+                        message._encryptedRootKey = "encryptedRootKey";
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
@@ -9208,6 +8775,7 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @property {number|null} [aSessionGeneration] RelayNoiseMsg1Pb aSessionGeneration
          * @property {common.UUID.$Properties|null} [aConnId] RelayNoiseMsg1Pb aConnId
          * @property {string|null} [clientEncryptionAlgorithm] RelayNoiseMsg1Pb clientEncryptionAlgorithm
+         * @property {boolean|null} [protectedSession] RelayNoiseMsg1Pb protectedSession
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -9271,6 +8839,14 @@ export const peer_rpc = $root.peer_rpc = (() => {
          */
         RelayNoiseMsg1Pb.prototype.clientEncryptionAlgorithm = "";
 
+        /**
+         * RelayNoiseMsg1Pb protectedSession.
+         * @member {boolean} protectedSession
+         * @memberof peer_rpc.RelayNoiseMsg1Pb
+         * @instance
+         */
+        RelayNoiseMsg1Pb.prototype.protectedSession = false;
+
         // OneOf field names bound to virtual getters and setters
         let $oneOfFields;
 
@@ -9304,6 +8880,8 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 $root.common.UUID.encode(message.aConnId, writer.uint32(/* id 4, wireType 2 =*/34).fork(), _depth + 1).ldelim();
             if (message.clientEncryptionAlgorithm != null && $Object.hasOwnProperty.call(message, "clientEncryptionAlgorithm") && message.clientEncryptionAlgorithm !== "")
                 writer.uint32(/* id 5, wireType 2 =*/42).string(message.clientEncryptionAlgorithm);
+            if (message.protectedSession != null && $Object.hasOwnProperty.call(message, "protectedSession") && message.protectedSession !== false)
+                writer.uint32(/* id 6, wireType 0 =*/48).bool(message.protectedSession);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -9379,6 +8957,15 @@ export const peer_rpc = $root.peer_rpc = (() => {
                             delete message.clientEncryptionAlgorithm;
                         continue;
                     }
+                case 6: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.protectedSession = value;
+                        else
+                            delete message.protectedSession;
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
@@ -9411,6 +8998,7 @@ export const peer_rpc = $root.peer_rpc = (() => {
          * @property {common.UUID.$Properties|null} [bConnId] RelayNoiseMsg2Pb bConnId
          * @property {common.UUID.$Properties|null} [aConnIdEcho] RelayNoiseMsg2Pb aConnIdEcho
          * @property {string|null} [serverEncryptionAlgorithm] RelayNoiseMsg2Pb serverEncryptionAlgorithm
+         * @property {boolean|null} [protectedSession] RelayNoiseMsg2Pb protectedSession
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -9498,6 +9086,14 @@ export const peer_rpc = $root.peer_rpc = (() => {
          */
         RelayNoiseMsg2Pb.prototype.serverEncryptionAlgorithm = "";
 
+        /**
+         * RelayNoiseMsg2Pb protectedSession.
+         * @member {boolean} protectedSession
+         * @memberof peer_rpc.RelayNoiseMsg2Pb
+         * @instance
+         */
+        RelayNoiseMsg2Pb.prototype.protectedSession = false;
+
         // OneOf field names bound to virtual getters and setters
         let $oneOfFields;
 
@@ -9537,6 +9133,8 @@ export const peer_rpc = $root.peer_rpc = (() => {
                 $root.common.UUID.encode(message.aConnIdEcho, writer.uint32(/* id 8, wireType 2 =*/66).fork(), _depth + 1).ldelim();
             if (message.serverEncryptionAlgorithm != null && $Object.hasOwnProperty.call(message, "serverEncryptionAlgorithm") && message.serverEncryptionAlgorithm !== "")
                 writer.uint32(/* id 10, wireType 2 =*/82).string(message.serverEncryptionAlgorithm);
+            if (message.protectedSession != null && $Object.hasOwnProperty.call(message, "protectedSession") && message.protectedSession !== false)
+                writer.uint32(/* id 11, wireType 0 =*/88).bool(message.protectedSession);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -9634,6 +9232,15 @@ export const peer_rpc = $root.peer_rpc = (() => {
                             message.serverEncryptionAlgorithm = value;
                         else
                             delete message.serverEncryptionAlgorithm;
+                        continue;
+                    }
+                case 11: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.protectedSession = value;
+                        else
+                            delete message.protectedSession;
                         continue;
                     }
                 }
@@ -17898,203 +17505,6 @@ export const common = $root.common = (() => {
      */
     const common = {};
 
-    common.ParallelConnectionStatus = (function() {
-
-        /**
-         * Properties of a ParallelConnectionStatus.
-         * @typedef {Object} common.ParallelConnectionStatus.$Properties
-         * @property {number|null} [target] ParallelConnectionStatus target
-         * @property {Array.<string>|null} [activeConnIds] ParallelConnectionStatus activeConnIds
-         * @property {string|null} [protocol] ParallelConnectionStatus protocol
-         * @property {string|null} [fallbackReason] ParallelConnectionStatus fallbackReason
-         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
-         */
-
-        /**
-         * Properties of a ParallelConnectionStatus.
-         * @memberof common
-         * @interface IParallelConnectionStatus
-         * @augments common.ParallelConnectionStatus.$Properties
-         * @deprecated Use common.ParallelConnectionStatus.$Properties instead.
-         */
-
-        /**
-         * Shape of a ParallelConnectionStatus.
-         * @typedef {common.ParallelConnectionStatus.$Properties} common.ParallelConnectionStatus.$Shape
-         */
-
-        /**
-         * Constructs a new ParallelConnectionStatus.
-         * @memberof common
-         * @classdesc Represents a ParallelConnectionStatus.
-         * @constructor
-         * @param {common.ParallelConnectionStatus.$Properties=} [properties] Properties to set
-         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
-         */
-        const ParallelConnectionStatus = function (properties) {
-            this.activeConnIds = [];
-            if (properties)
-                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
-                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
-                        this[keys[i]] = properties[keys[i]];
-        };
-
-        /**
-         * ParallelConnectionStatus target.
-         * @member {number} target
-         * @memberof common.ParallelConnectionStatus
-         * @instance
-         */
-        ParallelConnectionStatus.prototype.target = 0;
-
-        /**
-         * ParallelConnectionStatus activeConnIds.
-         * @member {Array.<string>} activeConnIds
-         * @memberof common.ParallelConnectionStatus
-         * @instance
-         */
-        ParallelConnectionStatus.prototype.activeConnIds = $util.emptyArray;
-
-        /**
-         * ParallelConnectionStatus protocol.
-         * @member {string} protocol
-         * @memberof common.ParallelConnectionStatus
-         * @instance
-         */
-        ParallelConnectionStatus.prototype.protocol = "";
-
-        /**
-         * ParallelConnectionStatus fallbackReason.
-         * @member {string} fallbackReason
-         * @memberof common.ParallelConnectionStatus
-         * @instance
-         */
-        ParallelConnectionStatus.prototype.fallbackReason = "";
-
-        /**
-         * Encodes the specified ParallelConnectionStatus message. Does not implicitly {@link common.ParallelConnectionStatus.verify|verify} messages.
-         * @function encode
-         * @memberof common.ParallelConnectionStatus
-         * @static
-         * @param {common.ParallelConnectionStatus.$Properties} message ParallelConnectionStatus message or plain object to encode
-         * @param {$protobuf.Writer} [writer] Writer to encode to
-         * @returns {$protobuf.Writer} Writer
-         */
-        ParallelConnectionStatus.encode = function (message, writer, _depth) {
-            if (!writer)
-                writer = $Writer.create();
-            if (_depth === $undefined)
-                _depth = 0;
-            if (_depth > $util.recursionLimit)
-                throw $Error("max depth exceeded");
-            if (message.target != null && $Object.hasOwnProperty.call(message, "target") && message.target !== 0)
-                writer.uint32(/* id 50001, wireType 0 =*/400008).uint32(message.target);
-            if (message.activeConnIds != null && message.activeConnIds.length)
-                for (let i = 0; i < message.activeConnIds.length; ++i)
-                    writer.uint32(/* id 50002, wireType 2 =*/400018).string(message.activeConnIds[i]);
-            if (message.protocol != null && $Object.hasOwnProperty.call(message, "protocol") && message.protocol !== "")
-                writer.uint32(/* id 50003, wireType 2 =*/400026).string(message.protocol);
-            if (message.fallbackReason != null && $Object.hasOwnProperty.call(message, "fallbackReason") && message.fallbackReason !== "")
-                writer.uint32(/* id 50004, wireType 2 =*/400034).string(message.fallbackReason);
-            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
-                for (let i = 0; i < message.$unknowns.length; ++i)
-                    writer.raw(message.$unknowns[i]);
-            return writer;
-        };
-
-        /**
-         * Decodes a ParallelConnectionStatus message from the specified reader or buffer.
-         * @function decode
-         * @memberof common.ParallelConnectionStatus
-         * @static
-         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
-         * @param {number} [length] Message length if known beforehand
-         * @returns {common.ParallelConnectionStatus & common.ParallelConnectionStatus.$Shape} ParallelConnectionStatus
-         * @throws {Error} If the payload is not a reader or valid buffer
-         * @throws {$protobuf.util.ProtocolError} If required fields are missing
-         */
-        ParallelConnectionStatus.decode = function (reader, length, _end, _depth, _target) {
-            if (!(reader instanceof $Reader))
-                reader = $Reader.create(reader);
-            if (_depth === $undefined)
-                _depth = 0;
-            if (_depth > $Reader.recursionLimit)
-                throw $Error("max depth exceeded");
-            let end, message, value;
-            if (length === $undefined)
-                end = reader.len;
-            else {
-                end = reader.pos + length;
-                if (end > reader.len)
-                    throw $RangeError("index out of range");
-                length = reader.len;
-                reader.len = end;
-            }
-            message = _target || new $root.common.ParallelConnectionStatus();
-            while (reader.pos < end) {
-                let start = reader.pos;
-                let tag = reader.tag();
-                if (tag === _end) {
-                    _end = $undefined;
-                    break;
-                }
-                let wireType = tag & 7;
-                switch (tag >>>= 3) {
-                case 50001: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.uint32())
-                            message.target = value;
-                        else
-                            delete message.target;
-                        continue;
-                    }
-                case 50002: {
-                        if (wireType !== 2)
-                            break;
-                        if (!(message.activeConnIds && message.activeConnIds.length))
-                            message.activeConnIds = [];
-                        message.activeConnIds.push(reader.stringVerify());
-                        continue;
-                    }
-                case 50003: {
-                        if (wireType !== 2)
-                            break;
-                        if ((value = reader.stringVerify()).length)
-                            message.protocol = value;
-                        else
-                            delete message.protocol;
-                        continue;
-                    }
-                case 50004: {
-                        if (wireType !== 2)
-                            break;
-                        if ((value = reader.stringVerify()).length)
-                            message.fallbackReason = value;
-                        else
-                            delete message.fallbackReason;
-                        continue;
-                    }
-                }
-                reader.skipType(wireType, _depth, tag);
-                if (!reader.discardUnknown) {
-                    $util.makeProp(message, "$unknowns", false);
-                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
-                }
-            }
-            if (length !== $undefined) {
-                if (reader.pos !== end)
-                    throw $RangeError("index out of range");
-                reader.len = length;
-            }
-            if (_end !== $undefined)
-                throw $Error("missing end group");
-            return message;
-        };
-
-        return ParallelConnectionStatus;
-    })();
-
     common.Flags = (function() {
 
         /**
@@ -18146,11 +17556,6 @@ export const common = $root.common = (() => {
          * @property {boolean|null} [enableUdpFec] Flags enableUdpFec
          * @property {boolean|null} [enableUdpFecKcp] Flags enableUdpFecKcp
          * @property {boolean|null} [enableUdpFecQuic] Flags enableUdpFecQuic
-         * @property {boolean|null} [closeRedundantConnsWhenDisguised] Flags closeRedundantConnsWhenDisguised
-         * @property {string|null} [p2pDisguiseMode] Flags p2pDisguiseMode
-         * @property {number|null} [http3FecRatio] Flags http3FecRatio
-         * @property {number|null} [http3Streams] Flags http3Streams
-         * @property {boolean|null} [enableHttp3Fec] Flags enableHttp3Fec
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -18550,46 +17955,6 @@ export const common = $root.common = (() => {
          */
         Flags.prototype.enableUdpFecQuic = false;
 
-        /**
-         * Flags closeRedundantConnsWhenDisguised.
-         * @member {boolean} closeRedundantConnsWhenDisguised
-         * @memberof common.Flags
-         * @instance
-         */
-        Flags.prototype.closeRedundantConnsWhenDisguised = false;
-
-        /**
-         * Flags p2pDisguiseMode.
-         * @member {string} p2pDisguiseMode
-         * @memberof common.Flags
-         * @instance
-         */
-        Flags.prototype.p2pDisguiseMode = "";
-
-        /**
-         * Flags http3FecRatio.
-         * @member {number} http3FecRatio
-         * @memberof common.Flags
-         * @instance
-         */
-        Flags.prototype.http3FecRatio = 0;
-
-        /**
-         * Flags http3Streams.
-         * @member {number} http3Streams
-         * @memberof common.Flags
-         * @instance
-         */
-        Flags.prototype.http3Streams = 0;
-
-        /**
-         * Flags enableHttp3Fec.
-         * @member {boolean} enableHttp3Fec
-         * @memberof common.Flags
-         * @instance
-         */
-        Flags.prototype.enableHttp3Fec = false;
-
         // OneOf field names bound to virtual getters and setters
         let $oneOfFields;
 
@@ -18707,16 +18072,6 @@ export const common = $root.common = (() => {
                 writer.uint32(/* id 46, wireType 0 =*/368).bool(message.enableUdpFecKcp);
             if (message.enableUdpFecQuic != null && $Object.hasOwnProperty.call(message, "enableUdpFecQuic") && message.enableUdpFecQuic !== false)
                 writer.uint32(/* id 47, wireType 0 =*/376).bool(message.enableUdpFecQuic);
-            if (message.closeRedundantConnsWhenDisguised != null && $Object.hasOwnProperty.call(message, "closeRedundantConnsWhenDisguised") && message.closeRedundantConnsWhenDisguised !== false)
-                writer.uint32(/* id 50049, wireType 0 =*/400392).bool(message.closeRedundantConnsWhenDisguised);
-            if (message.p2pDisguiseMode != null && $Object.hasOwnProperty.call(message, "p2pDisguiseMode") && message.p2pDisguiseMode !== "")
-                writer.uint32(/* id 50050, wireType 2 =*/400402).string(message.p2pDisguiseMode);
-            if (message.http3FecRatio != null && $Object.hasOwnProperty.call(message, "http3FecRatio") && message.http3FecRatio !== 0)
-                writer.uint32(/* id 50051, wireType 0 =*/400408).uint32(message.http3FecRatio);
-            if (message.http3Streams != null && $Object.hasOwnProperty.call(message, "http3Streams") && message.http3Streams !== 0)
-                writer.uint32(/* id 50052, wireType 0 =*/400416).uint32(message.http3Streams);
-            if (message.enableHttp3Fec != null && $Object.hasOwnProperty.call(message, "enableHttp3Fec") && message.enableHttp3Fec !== false)
-                writer.uint32(/* id 50053, wireType 0 =*/400424).bool(message.enableHttp3Fec);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -19171,51 +18526,6 @@ export const common = $root.common = (() => {
                             message.enableUdpFecQuic = value;
                         else
                             delete message.enableUdpFecQuic;
-                        continue;
-                    }
-                case 50049: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.bool())
-                            message.closeRedundantConnsWhenDisguised = value;
-                        else
-                            delete message.closeRedundantConnsWhenDisguised;
-                        continue;
-                    }
-                case 50050: {
-                        if (wireType !== 2)
-                            break;
-                        if ((value = reader.stringVerify()).length)
-                            message.p2pDisguiseMode = value;
-                        else
-                            delete message.p2pDisguiseMode;
-                        continue;
-                    }
-                case 50051: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.uint32())
-                            message.http3FecRatio = value;
-                        else
-                            delete message.http3FecRatio;
-                        continue;
-                    }
-                case 50052: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.uint32())
-                            message.http3Streams = value;
-                        else
-                            delete message.http3Streams;
-                        continue;
-                    }
-                case 50053: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.bool())
-                            message.enableHttp3Fec = value;
-                        else
-                            delete message.enableHttp3Fec;
                         continue;
                     }
                 }
@@ -22722,9 +22032,8 @@ export const common = $root.common = (() => {
          * @property {boolean|null} [needP2p] PeerFeatureFlag needP2p
          * @property {boolean|null} [disableP2p] PeerFeatureFlag disableP2p
          * @property {boolean|null} [ipv6PublicAddrProvider] PeerFeatureFlag ipv6PublicAddrProvider
-         * @property {boolean|null} [preferWssHttp3ForP2p] PeerFeatureFlag preferWssHttp3ForP2p
-         * @property {boolean|null} [disableWssHttp3ForP2p] PeerFeatureFlag disableWssHttp3ForP2p
-         * @property {boolean|null} [onlyUseWssHttp3ForP2p] PeerFeatureFlag onlyUseWssHttp3ForP2p
+         * @property {number|null} [overlayOwnerPeerId] PeerFeatureFlag overlayOwnerPeerId
+         * @property {boolean|null} [disableRelayData] PeerFeatureFlag disableRelayData
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -22845,28 +22154,29 @@ export const common = $root.common = (() => {
         PeerFeatureFlag.prototype.ipv6PublicAddrProvider = false;
 
         /**
-         * PeerFeatureFlag preferWssHttp3ForP2p.
-         * @member {boolean} preferWssHttp3ForP2p
+         * PeerFeatureFlag overlayOwnerPeerId.
+         * @member {number|null|undefined} overlayOwnerPeerId
          * @memberof common.PeerFeatureFlag
          * @instance
          */
-        PeerFeatureFlag.prototype.preferWssHttp3ForP2p = false;
+        PeerFeatureFlag.prototype.overlayOwnerPeerId = null;
 
         /**
-         * PeerFeatureFlag disableWssHttp3ForP2p.
-         * @member {boolean} disableWssHttp3ForP2p
+         * PeerFeatureFlag disableRelayData.
+         * @member {boolean} disableRelayData
          * @memberof common.PeerFeatureFlag
          * @instance
          */
-        PeerFeatureFlag.prototype.disableWssHttp3ForP2p = false;
+        PeerFeatureFlag.prototype.disableRelayData = false;
 
-        /**
-         * PeerFeatureFlag onlyUseWssHttp3ForP2p.
-         * @member {boolean} onlyUseWssHttp3ForP2p
-         * @memberof common.PeerFeatureFlag
-         * @instance
-         */
-        PeerFeatureFlag.prototype.onlyUseWssHttp3ForP2p = false;
+        // OneOf field names bound to virtual getters and setters
+        let $oneOfFields;
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(PeerFeatureFlag.prototype, "_overlayOwnerPeerId", {
+            get: $util.oneOfGetter($oneOfFields = ["overlayOwnerPeerId"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
 
         /**
          * Encodes the specified PeerFeatureFlag message. Does not implicitly {@link common.PeerFeatureFlag.verify|verify} messages.
@@ -22906,12 +22216,10 @@ export const common = $root.common = (() => {
                 writer.uint32(/* id 10, wireType 0 =*/80).bool(message.disableP2p);
             if (message.ipv6PublicAddrProvider != null && $Object.hasOwnProperty.call(message, "ipv6PublicAddrProvider") && message.ipv6PublicAddrProvider !== false)
                 writer.uint32(/* id 11, wireType 0 =*/88).bool(message.ipv6PublicAddrProvider);
-            if (message.preferWssHttp3ForP2p != null && $Object.hasOwnProperty.call(message, "preferWssHttp3ForP2p") && message.preferWssHttp3ForP2p !== false)
-                writer.uint32(/* id 50012, wireType 0 =*/400096).bool(message.preferWssHttp3ForP2p);
-            if (message.disableWssHttp3ForP2p != null && $Object.hasOwnProperty.call(message, "disableWssHttp3ForP2p") && message.disableWssHttp3ForP2p !== false)
-                writer.uint32(/* id 50013, wireType 0 =*/400104).bool(message.disableWssHttp3ForP2p);
-            if (message.onlyUseWssHttp3ForP2p != null && $Object.hasOwnProperty.call(message, "onlyUseWssHttp3ForP2p") && message.onlyUseWssHttp3ForP2p !== false)
-                writer.uint32(/* id 50014, wireType 0 =*/400112).bool(message.onlyUseWssHttp3ForP2p);
+            if (message.disableRelayData != null && $Object.hasOwnProperty.call(message, "disableRelayData") && message.disableRelayData !== false)
+                writer.uint32(/* id 13, wireType 0 =*/104).bool(message.disableRelayData);
+            if (message.overlayOwnerPeerId != null && $Object.hasOwnProperty.call(message, "overlayOwnerPeerId"))
+                writer.uint32(/* id 14, wireType 0 =*/112).uint32(message.overlayOwnerPeerId);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -23055,31 +22363,20 @@ export const common = $root.common = (() => {
                             delete message.ipv6PublicAddrProvider;
                         continue;
                     }
-                case 50012: {
+                case 14: {
                         if (wireType !== 0)
                             break;
-                        if (value = reader.bool())
-                            message.preferWssHttp3ForP2p = value;
-                        else
-                            delete message.preferWssHttp3ForP2p;
+                        message.overlayOwnerPeerId = reader.uint32();
+                        message._overlayOwnerPeerId = "overlayOwnerPeerId";
                         continue;
                     }
-                case 50013: {
+                case 13: {
                         if (wireType !== 0)
                             break;
                         if (value = reader.bool())
-                            message.disableWssHttp3ForP2p = value;
+                            message.disableRelayData = value;
                         else
-                            delete message.disableWssHttp3ForP2p;
-                        continue;
-                    }
-                case 50014: {
-                        if (wireType !== 0)
-                            break;
-                        if (value = reader.bool())
-                            message.onlyUseWssHttp3ForP2p = value;
-                        else
-                            delete message.onlyUseWssHttp3ForP2p;
+                            delete message.disableRelayData;
                         continue;
                     }
                 }
@@ -23124,6 +22421,9 @@ export const common = $root.common = (() => {
          * @property {common.SocketAddr.$Properties|null} [bindAddr] PortForwardConfigPb bindAddr
          * @property {common.SocketAddr.$Properties|null} [dstAddr] PortForwardConfigPb dstAddr
          * @property {common.SocketType|null} [socketType] PortForwardConfigPb socketType
+         * @property {string|null} [comment] PortForwardConfigPb comment
+         * @property {number|null} [bindScopeId] PortForwardConfigPb bindScopeId
+         * @property {number|null} [dstScopeId] PortForwardConfigPb dstScopeId
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -23141,6 +22441,9 @@ export const common = $root.common = (() => {
          *   bindAddr?: common.SocketAddr.$Shape|null;
          *   dstAddr?: common.SocketAddr.$Shape|null;
          *   socketType?: common.SocketType|null;
+         *   comment?: string|null;
+         *   bindScopeId?: number|null;
+         *   dstScopeId?: number|null;
          *   $unknowns?: Array.<Uint8Array>;
          * }} common.PortForwardConfigPb.$Shape
          */
@@ -23185,6 +22488,39 @@ export const common = $root.common = (() => {
         PortForwardConfigPb.prototype.socketType = 0;
 
         /**
+         * PortForwardConfigPb comment.
+         * @member {string|null|undefined} comment
+         * @memberof common.PortForwardConfigPb
+         * @instance
+         */
+        PortForwardConfigPb.prototype.comment = null;
+
+        /**
+         * PortForwardConfigPb bindScopeId.
+         * @member {number} bindScopeId
+         * @memberof common.PortForwardConfigPb
+         * @instance
+         */
+        PortForwardConfigPb.prototype.bindScopeId = 0;
+
+        /**
+         * PortForwardConfigPb dstScopeId.
+         * @member {number} dstScopeId
+         * @memberof common.PortForwardConfigPb
+         * @instance
+         */
+        PortForwardConfigPb.prototype.dstScopeId = 0;
+
+        // OneOf field names bound to virtual getters and setters
+        let $oneOfFields;
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(PortForwardConfigPb.prototype, "_comment", {
+            get: $util.oneOfGetter($oneOfFields = ["comment"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        /**
          * Encodes the specified PortForwardConfigPb message. Does not implicitly {@link common.PortForwardConfigPb.verify|verify} messages.
          * @function encode
          * @memberof common.PortForwardConfigPb
@@ -23206,6 +22542,12 @@ export const common = $root.common = (() => {
                 $root.common.SocketAddr.encode(message.dstAddr, writer.uint32(/* id 2, wireType 2 =*/18).fork(), _depth + 1).ldelim();
             if (message.socketType != null && $Object.hasOwnProperty.call(message, "socketType") && message.socketType !== 0)
                 writer.uint32(/* id 3, wireType 0 =*/24).int32(message.socketType);
+            if (message.comment != null && $Object.hasOwnProperty.call(message, "comment"))
+                writer.uint32(/* id 4, wireType 2 =*/34).string(message.comment);
+            if (message.bindScopeId != null && $Object.hasOwnProperty.call(message, "bindScopeId") && message.bindScopeId !== 0)
+                writer.uint32(/* id 5, wireType 0 =*/40).uint32(message.bindScopeId);
+            if (message.dstScopeId != null && $Object.hasOwnProperty.call(message, "dstScopeId") && message.dstScopeId !== 0)
+                writer.uint32(/* id 6, wireType 0 =*/48).uint32(message.dstScopeId);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -23269,6 +22611,31 @@ export const common = $root.common = (() => {
                             message.socketType = value;
                         else
                             delete message.socketType;
+                        continue;
+                    }
+                case 4: {
+                        if (wireType !== 2)
+                            break;
+                        message.comment = reader.stringVerify();
+                        message._comment = "comment";
+                        continue;
+                    }
+                case 5: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.uint32())
+                            message.bindScopeId = value;
+                        else
+                            delete message.bindScopeId;
+                        continue;
+                    }
+                case 6: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.uint32())
+                            message.dstScopeId = value;
+                        else
+                            delete message.dstScopeId;
                         continue;
                     }
                 }

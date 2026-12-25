@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Custom fork protos (EasyTier 2.7.0-custom-0fefd3bb) vendored under protos/.
+    // Official EasyTier v2.7.2 protos vendored under protos/.
     let proto_dir: PathBuf = ["protos"].iter().collect();
     let proto_files = [
         proto_dir.join("peer_rpc.proto"),
